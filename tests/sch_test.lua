@@ -162,8 +162,8 @@ test('UI: a buff row shows the stratagems that fit it, and act.mod turns one on 
     end
     local r = rows()
     eq({ r.has_mods, chips(r.Protect), chips(r.spikes), chips(r.storm), r['Light Arts'] and r['Light Arts'].mods },
-       { true, { 'Penury', 'Celerity', 'Accession', 'Perpetuance' }, { 'Parsimony', 'Alacrity' },
-         { 'Penury', 'Celerity', 'Accession', 'Perpetuance' }, nil })
+       { true, { 'Penury', 'Celerity', 'Accession', 'Tranquility', 'Perpetuance' }, { 'Parsimony', 'Alacrity' },
+         { 'Penury', 'Celerity', 'Accession', 'Tranquility', 'Perpetuance' }, nil })
     eq(r.Protect.mods[3].note, 'on everyone near you, at twice the MP')
     local function heal_view(list)
         return model.build(fake.snap({}), list, cfg, { running = false, sent = {} }, names).heal
@@ -173,7 +173,7 @@ test('UI: a buff row shows the stratagems that fit it, and act.mod turns one on 
     local n = 0
     local act = model.actions(cfg, {}, function () n = n + 1 end)
     act.mod('Protect', 'Accession')
-    eq({ cfg.rows.Protect, chips(rows().Protect) }, { { on = false, mods = { Accession = true } }, { 'Penury', 'Celerity', 'Accession+', 'Perpetuance' } })
+    eq({ cfg.rows.Protect, chips(rows().Protect) }, { { on = false, mods = { Accession = true } }, { 'Penury', 'Celerity', 'Accession+', 'Tranquility', 'Perpetuance' } })
     act.mod('Protect', 'Accession')
     eq({ cfg.rows.Protect.mods, n }, { {}, 2 })
     -- Jobs without stratagems: no chips.
@@ -294,7 +294,7 @@ test('loaded outside either Arts: the stratagems are still there, each waiting o
     end
     local chips = {}
     for i, m in ipairs(rows.Protect.mods) do chips[i] = m.label end
-    eq(chips, { 'Penury', 'Celerity', 'Accession' })
+    eq(chips, { 'Penury', 'Celerity', 'Accession', 'Tranquility' })
     eq({ rows.Rapture.ready, rows.Rapture.avail, rows.addendum.avail }, { false, 'needs Light Arts', 'pick one' })
     eq(view.heal.stratagems, true)
     -- Under Light Arts, but the client doesn't list it (a merit not taken): never sent.
@@ -337,4 +337,177 @@ test('Addendum: White goes first too, once Light Arts is up', function ()
     local cmd, intent = decide(snap({ LIGHT_ARTS }, hurt), cfg, {})
     eq({ cmd, intent.behavior }, { '/ja "Addendum: White" <me>', 'buff' })
     eq(decide(snap({ ADDENDUM_WHITE }, hurt), cfg, {}):match('^/ma "Cure'), '/ma "Cure')
+end)
+
+-- A heal row's stratagems (behaviors/heal.lua): rows[key].mods on Cure, Curaga, Regen, set with act.heal_mod.
+local function status_of(name) return named(cat, name, 'modifier').status[1] end
+-- Healing's rows `rows` on, Regen's off (it would take an efficient member's need first).
+local function heal_cfg(rows)
+    local cfg = cfg_with(rows)
+    cfg.rows.Regen = { on = false }
+    return cfg
+end
+
+test('a heal row\'s stratagems go first, then the cure; a cure never waits for one', function ()
+    local cfg = heal_cfg({ Cure = { on = true, mods = { Penury = true, Tranquility = true } } })
+    local A = { { name = 'A', hpp = 70 } }  -- efficient
+    local mem = {}
+    local cmd, intent = step(snap({ LIGHT_ARTS }, A), cfg, mem)
+    eq({ cmd, intent.behavior }, { '/ja "Penury" <me>', 'heal' })
+    local g = snap({ LIGHT_ARTS }, A)
+    g.now = 1001.5
+    eq(step(g, cfg, mem), '/ja "Tranquility" <me>')
+    g = snap({ LIGHT_ARTS, status_of('Penury') }, A)  -- Penury's read, Tranquility's expected
+    g.now = 1002.5
+    eq((step(g, cfg, mem)):match('^/ma "Cure[ IV]*" 101$') ~= nil, true)
+    -- Dark Arts, or no charge: the cure alone.
+    eq((decide(snap({ DARK_ARTS }, A), cfg, {})):match('^/ma "Cure') ~= nil, true)
+    eq((decide(snap({ LIGHT_ARTS }, A, { Penury = 30, Tranquility = 30 }), cfg, {})):match('^/ma "Cure') ~= nil, true)
+    -- Not listed by the client (Tranquility, a merit not taken): skipped, Penury still goes.
+    g = snap({ LIGHT_ARTS, status_of('Penury') }, A)
+    g.listed = function (a) return a.name ~= 'Tranquility' end
+    eq((decide(g, cfg, {})):match('^/ma "Cure') ~= nil, true)
+end)
+
+test('Penury\'s half MP is counted: a Cure IV you can only afford with it, fired with it', function ()
+    local A = { { name = 'A', hpp = 40 } }  -- danger
+    local function low(buffs)
+        local g = snap(buffs, A)
+        g.me.mp = 50  -- Cure IV is 88, 44 under Penury
+        return g
+    end
+    eq(decide(low({ LIGHT_ARTS }), settings.defaults(), {}), '/ma "Cure III" 101')
+    local cfg = cfg_with({ Cure = { on = true, mods = { Penury = true } } })
+    local cmd, intent = decide(low({ LIGHT_ARTS }), cfg, {})
+    eq({ cmd, intent.why }, { '/ja "Penury" <me>', 'for Cure IV -> A: danger: A 40%' })
+    eq(decide(low({ LIGHT_ARTS, status_of('Penury') }), cfg, {}), '/ma "Cure IV" 101')
+    -- Penury can't go (no charge): Cure IV is out of reach again.
+    local g = low({ LIGHT_ARTS })
+    g.recast = function (a) return a.name == 'Penury' and 30 or 0 end
+    eq(decide(g, cfg, {}), '/ma "Cure III" 101')
+end)
+
+test('heal.reserve: efficient healing leaves the last charge, danger and critical spend it', function ()
+    local cfg = heal_cfg({ Cure = { on = true, mods = { Penury = true } } })
+    cfg.heal.reserve = true
+    local function at(hpp, charges)
+        local g = snap({ LIGHT_ARTS }, { { name = 'A', hpp = hpp } })
+        g.stratagems = charges
+        return (decide(g, cfg, {}))
+    end
+    eq({ at(70, 2), at(40, 2), at(40, 1) }, { '/ja "Penury" <me>', '/ja "Penury" <me>', '/ja "Penury" <me>' })
+    eq(at(70, 1):match('^/ma "Cure') ~= nil, true)
+end)
+
+test('UI: a heal row shows the stratagems that fit its heals, no Accession and no Hold; act.heal_mod keeps it on', function ()
+    local names = { job = function () return 'SCH' end, statuses = fake.res.statuses }
+    local cfg = settings.defaults()
+    local function rows()
+        local view = model.build(snap({}), cat, cfg, { running = false, sent = {} }, names)
+        local out = {}
+        for _, s in ipairs(view.sections) do
+            if s.id == 'heal' then
+                out.has_mods = s.has_mods
+                for _, r in ipairs(s.rows) do out[r.key] = r end
+            end
+        end
+        return out
+    end
+    local function chips(r)
+        local out = {}
+        for i, m in ipairs(r.mods or {}) do out[i] = m.name .. (m.on and '+' or '') end
+        return out
+    end
+    local r = rows()
+    eq({ r.has_mods, chips(r.Cure), chips(r.Regen), r.Cure.heal_mods, r.Cure.hold, r.Rapture.mods },
+       { true, { 'Penury', 'Celerity', 'Rapture', 'Tranquility' }, { 'Penury', 'Celerity', 'Tranquility', 'Perpetuance' },
+         true, nil, nil })
+    local act = model.actions(cfg, {}, function () end)
+    act.heal_mod('Cure', 'Penury')
+    eq({ cfg.rows.Cure, chips(rows().Cure) }, { { on = true, mods = { Penury = true } },
+                                                { 'Penury+', 'Celerity', 'Rapture', 'Tranquility' } })
+    act.heal_mod('Cure', 'Penury', false)
+    eq(cfg.rows.Cure, { on = true, mods = {} })
+    -- From another session: only a stratagem that fits one of the row's heals, never Accession.
+    local function apply(key, name, on) return model.apply(act, cfg, { 'heal_mod', key, name, on, n = 3 }, cat) end
+    eq({ apply('Cure', 'Rapture', true), apply('Cure', 'Accession', true), apply('Protect', 'Penury', true),
+         apply('Cure', 'Parsimony', true) }, { true, false, false, false })
+    eq(cfg.rows.Cure.mods, { Rapture = true })
+    -- Without stratagems: no chips on heal rows.
+    local view = model.build(fake.snap({}), fake.catalog(WHM, 75, BLM, 37), settings.defaults(), { running = false, sent = {} }, names)
+    for _, s in ipairs(view.sections) do
+        if s.id == 'heal' then eq(s.has_mods, false) end
+    end
+end)
+
+test('Rapture on a heal row is ranked at its x1.5: never fired for a cure that would then overheal', function ()
+    local cfg = heal_cfg({ Cure = { on = true, mods = { Rapture = true } } })
+    local fired = 0
+    for _, max_hp in ipairs({ 200, 300, 400, 600 }) do
+        for hpp = 50, 84, 2 do
+            local function g_(up)
+                local g = snap(up and { LIGHT_ARTS, status_of('Rapture') } or { LIGHT_ARTS },
+                    { { name = 'A', hpp = hpp, max_hp = max_hp } })
+                return g
+            end
+            if decide(g_(false), cfg, {}) == '/ja "Rapture" <me>' then
+                fired = fired + 1
+                eq((decide(g_(true), cfg, {}) or ''):match('^/ma "Cure') ~= nil, true, ('%d max HP at %d%%'):format(max_hp, hpp))
+            end
+        end
+    end
+    eq(fired > 0, true)
+end)
+
+test('Accession with one charge left counts no Penury it may not get: Cure IV spread only on MP for it alone', function ()
+    local cfg = cfg_with({ Cure = { on = true, mods = { Penury = true } } })
+    local three = { { name = 'A', hpp = 45 }, { name = 'B', hpp = 45 }, { name = 'C', hpp = 45 } }
+    local function g_(buffs)
+        local g = snap(buffs, three)
+        g.me.mp = 120  -- Cure IV spread: 176, 88 under Penury
+        return g
+    end
+    local _, intent = decide(g_({ LIGHT_ARTS }), cfg, {})
+    eq(intent.why:find('for Cure IV', 1, true), nil)
+    -- Penury up already: the spread Cure IV fits.
+    local cmd
+    cmd, intent = decide(g_({ LIGHT_ARTS, status_of('Penury') }), cfg, {})
+    eq({ cmd, intent.why:find('for Cure IV', 1, true) ~= nil }, { '/ja "Accession" <me>', true })
+end)
+
+test('heal rows take only the modifiers marked for them: RUN\'s Embolden stays off Regen', function ()
+    local RUN = 22
+    local run = fake.catalog(RUN, 75, WHM, 37, { 'Embolden' })
+    local names = { job = function () return 'RUN' end, statuses = fake.res.statuses }
+    local cfg = settings.defaults()
+    local view = model.build(fake.snap({}, { main = RUN, sub = WHM }), run, cfg, { running = false, sent = {} }, names)
+    for _, s in ipairs(view.sections) do
+        if s.id == 'heal' then
+            for _, r in ipairs(s.rows) do eq(r.mods, nil, r.key) end
+        end
+    end
+    local act = model.actions(cfg, {}, function () end)
+    eq(model.apply(act, cfg, { 'heal_mod', 'Regen', 'Embolden', true, n = 3 }, run), false)
+    cfg.rows.Regen = { on = true, mods = { Embolden = true } }  -- saved by hand: still never fired for healing
+    cfg.rows.Cure = { on = false }
+    local g = fake.snap({ { name = 'A', hpp = 70 } }, { main = RUN, sub = WHM })
+    eq((fake.decide(g, run, cfg, {})), '/ma "Regen II" 101')
+end)
+
+test('critical: a heal row\'s stratagems are never sent first, the cure goes at once; one up already still counts', function ()
+    local cfg = heal_cfg({ Cure = { on = true, mods = { Penury = true, Tranquility = true, Rapture = true } } })
+    -- Rapture's and Tranquility's own emergency rows (fired on their own in critical, as before) aside.
+    cfg.rows.Rapture, cfg.rows.Tranquility = { on = false }, { on = false }
+    local A = { { name = 'A', hpp = 20 } }
+    eq((decide(snap({ LIGHT_ARTS }, A), cfg, {})):match('^/ma "Cure') ~= nil, true)
+    local _, intent = decide(snap({ LIGHT_ARTS }, A), cfg, {})
+    eq(intent.mods, nil)
+    -- 50 MP: Cure IV only with Penury, here only when it is up already.
+    local function low(buffs)
+        local g = snap(buffs, A)
+        g.me.mp = 50
+        return g
+    end
+    eq({ (decide(low({ LIGHT_ARTS }), cfg, {})), (decide(low({ LIGHT_ARTS, status_of('Penury') }), cfg, {})) },
+       { '/ma "Cure III" 101', '/ma "Cure IV" 101' })
 end)

@@ -46,6 +46,7 @@ ja.words = {
     ['Absorb'] = 'アブゾ系', ['Indi'] = 'インデ系', ['Geo debuff'] = '風水（弱体）',  -- 'Geo' is the behavior's, above
     -- what a modifier does
     ['half the MP'] = '消費MP半減', ['half the casting time'] = '詠唱時間半減', ['longer duration'] = '効果時間延長',
+    ['heals half as much again'] = '回復量1.5倍', ['less enmity'] = '敵対心軽減',
     ['on everyone near you'] = '近くの全員に', ['on everyone near you, at twice the MP'] = '近くの全員に、消費MP2倍',
     ['more potent'] = '効果アップ', ['the next die rolls 1'] = '次の出目が1', ['the next song on one member'] = '次の歌を1人に',
     ['when you are critical'] = '自分が瀕死の時', ['before a -na spell'] = 'ナ系魔法の前に',
@@ -180,8 +181,8 @@ ja.words = {
         'オフにすると回復には使いません。他の段階は使います。睡眠中のメンバーを起こすのには使います。',
     ['Untick to never heal with it; the other tiers still go.'] = 'オフにすると回復には使いません。他の段階は使います。',
     ['Keep a stratagem for healing'] = '回復用に戦術魔道書を1回残す',
-    ['Buff rows never spend the last stratagem charge, so healing has one for Accession or Rapture.'] =
-        '強化の行は戦術魔道書の最後の1回を使わず、女神降臨の章や意気昂然の章のために回復用に残します。',
+    ['Buff rows and efficient healing never spend the last stratagem charge, so danger healing has one for Accession, Rapture or the stratagems on heal rows.'] =
+        '強化の行と効率回復は戦術魔道書の最後の1回を使わず、女神降臨の章や意気昂然の章、回復の行の戦術魔道書のために危険時の回復用に残します。',
 
     -- MP and TP, pet, follow, resting, AFK
     ['MP under'] = 'MP回復ライン', ['Recover MP under this MP % (yours; a member\'s for Devotion).'] =

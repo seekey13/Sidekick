@@ -1194,7 +1194,8 @@ local function draw_heal_settings(view, pg)
     slider(pg, 'Regen potency +', 'heal.regen_potency', h.regen_potency, 'HP per Regen tick from gear.')
     if h.stratagems then
         switch(pg, 'Keep a stratagem for healing', 'heal.reserve', h.reserve,
-            'Buff rows never spend the last stratagem charge, so healing has one for Accession or Rapture.')
+            'Buff rows and efficient healing never spend the last stratagem charge, so danger healing has one for '
+                .. 'Accession, Rapture or the stratagems on heal rows.')
     end
     heal_targets(pg, h)
 end
@@ -1799,8 +1800,8 @@ end
 
 -- One row per settings key: its name (and how many you carry), ready or why not, its switch. Under that, on their
 -- own lines: its pick, then its targets a row at a time (ME P1-P5, then B0-B5, C0-C5 and tracked; no empty slot), then its
--- modifiers fired before its spell (Penury, Celerity, Accession, Embolden...) and Hold, then a heal's tiers as
--- checkboxes. Its gate's pills (Combat, Idle) follow its name, pick or not.
+-- modifiers fired before its spell (Penury, Celerity, Accession, Embolden...) and Hold (a heal row's stratagems
+-- have none: healing never waits), then a heal's tiers as checkboxes. Its gate's pills (Combat, Idle) follow its name, pick or not.
 local function family_row(pg, sid, r)
     local id = sid .. '_' .. r.key
     local n = r.count or r.tools
@@ -1814,7 +1815,7 @@ local function family_row(pg, sid, r)
     end
     local mods = {}
     for _, m in ipairs(r.mods or {}) do mods[#mods + 1] = { w = kit.chip_width(m.label), m = m } end
-    if r.mods then mods[#mods + 1] = { w = kit.chip_width(hold), hold = true } end
+    if r.mods and not r.heal_mods then mods[#mods + 1] = { w = kit.chip_width(hold), hold = true } end
     local mod_lines = #mods > 0 and flow(mods, pg.lx, pg.right, S(4)) or 0
     local tiers, px_tier = {}, S(SMALL + 0.5)
     for _, tr in ipairs(r.tiers or {}) do
@@ -1880,7 +1881,7 @@ local function family_row(pg, sid, r)
         else
             local m = it.m
             if kit.chip(m.label .. '##' .. id .. '_mod_' .. m.name, it.x, icy, it.w, m.label, m.on and 'on' or 'off', true, pg.alpha) then
-                act.mod(r.key, m.name, not m.on)
+                if r.heal_mods then act.heal_mod(r.key, m.name, not m.on) else act.mod(r.key, m.name, not m.on) end
             end
             kit.tip(m.note and f('%s first: %s', lang.name(m.name), m.note) or lang.name(m.name))
         end
