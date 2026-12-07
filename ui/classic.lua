@@ -234,7 +234,7 @@ local TIP = {
         .. 'trigger while you\'re in combat.',
     stratagem = 'Scholar Stratagem: apply a stratagem to this spell to\nreduce MP cost or boost its effect. Click to choose which\n'
         .. 'stratagems to spend. Lit when one is assigned.',
-    heal_stratagem = 'Scholar Stratagem: fire one before each cure of this row\nto cut its MP (Penury), its casting time (Celerity) or\n'
+    heal_stratagem = 'Scholar Stratagem: fire those ticked before each cure of\nthis row to cut its MP (Penury), its casting time (Celerity) or\n'
         .. 'its enmity (Tranquility), or heal more (Rapture).\nSkipped when it is not ready: healing never waits.\n'
         .. 'Lit when one is assigned.',
     stratagem_hold = 'On: skip this spell until the stratagem is ready.\n'
@@ -614,13 +614,15 @@ local function check_row(c, sid, r, opts)
     opts = opts or NONE
     local id = sid .. '_' .. r.key
     local colors = row_colors(r, locked(r))
-    if r.heal_mods then mods_button(c, sid, r) end
+    -- Rows without that button, in a section where one has it (opts.pad), start where its rows' checkboxes do.
+    local function pad()
+        imgui.Dummy({ SLOT_W, 0 })
+        imgui.SameLine(0, GAP)
+    end
+    if r.heal_mods then mods_button(c, sid, r) elseif opts.pad then pad() end
     if r.tiers then
         for i, tr in ipairs(r.tiers) do
-            if i > 1 and r.heal_mods then
-                imgui.Dummy({ SLOT_W, 0 })
-                imgui.SameLine(0, GAP)
-            end
+            if i > 1 and (r.heal_mods or opts.pad) then pad() end
             local tid = id .. '_' .. tr.name
             tint(colors)
             local changed, on = check(tr.label .. '##sk_' .. tid, r.on and tr.on)
@@ -998,7 +1000,7 @@ local function heal_body(c)
         imgui.SameLine()
         text('Group Targets')
     end
-    section_rows(c, 'heal', c.sections.heal)
+    section_rows(c, 'heal', c.sections.heal, { pad = c.sections.heal.has_mods })
     if h.stratagems then
         local changed, on = check('Hold a Stratagem for Healing##sk_heal_reserve', h.reserve)
         if changed then c.act.set('heal.reserve', on) end

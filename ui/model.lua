@@ -233,13 +233,13 @@ end
 
 -- Modifier chips (SCH's stratagems, RUN's Embolden): each one in the catalog that fits one of
 -- the row's spells, labelled with its full name ('Penury', 簡素清貧の章). A heal row's (`heal`): those that fit
--- one of its heals, none that spreads (Accession: healing fires it on its own).
+-- one of its heals and are marked `heal` (SCH's stratagems), none that spreads (Accession: healing's own call).
 local function mod_chips(acts, r, modifiers, heal)
     local on, out = r.mods or {}, {}
     for _, m in ipairs(modifiers) do
         local fits = false
         for _, a in ipairs(acts) do
-            fits = fits or (not heal or a.role == 'heal' and not m.spreads) and m.applies(a)
+            fits = fits or (not heal or a.role == 'heal' and m.heal and not m.spreads) and m.applies(a)
         end
         if fits then
             out[#out + 1] = { name = m.name, label = lang.name(m.name, m.jp), note = m.note and lang.t(m.note), on = on[m.name] == true }
@@ -950,11 +950,11 @@ local function chipped(cat, key)
     return false
 end
 
--- Whether `name` is a modifier of this job's that fits one of the heals on row `key` (none that spreads):
+-- Whether `name` is a modifier of this job's a heal row takes (`heal`, none that spreads) that fits one of row `key`'s heals:
 -- act.heal_mod makes a heal row on, as it is by default.
 local function heal_modded(cat, key, name)
     for _, m in ipairs(cat or {}) do
-        if m.role == 'modifier' and m.name == name and m.applies and not m.spreads then
+        if m.role == 'modifier' and m.name == name and m.applies and m.heal and not m.spreads then
             for _, a in ipairs(cat) do
                 if a.role == 'heal' and settings.key(a) == key and m.applies(a) then return true end
             end

@@ -439,3 +439,57 @@ test('UI: a heal row shows the stratagems that fit its heals, no Accession and n
         if s.id == 'heal' then eq(s.has_mods, false) end
     end
 end)
+
+test('Rapture on a heal row is ranked at its x1.5: never fired for a cure that would then overheal', function ()
+    local cfg = heal_cfg({ Cure = { on = true, mods = { Rapture = true } } })
+    local fired = 0
+    for _, max_hp in ipairs({ 200, 300, 400, 600 }) do
+        for hpp = 50, 84, 2 do
+            local function g_(up)
+                local g = snap(up and { LIGHT_ARTS, status_of('Rapture') } or { LIGHT_ARTS },
+                    { { name = 'A', hpp = hpp, max_hp = max_hp } })
+                return g
+            end
+            if decide(g_(false), cfg, {}) == '/ja "Rapture" <me>' then
+                fired = fired + 1
+                eq((decide(g_(true), cfg, {}) or ''):match('^/ma "Cure') ~= nil, true, ('%d max HP at %d%%'):format(max_hp, hpp))
+            end
+        end
+    end
+    eq(fired > 0, true)
+end)
+
+test('Accession with one charge left counts no Penury it may not get: Cure IV spread only on MP for it alone', function ()
+    local cfg = cfg_with({ Cure = { on = true, mods = { Penury = true } } })
+    local three = { { name = 'A', hpp = 45 }, { name = 'B', hpp = 45 }, { name = 'C', hpp = 45 } }
+    local function g_(buffs)
+        local g = snap(buffs, three)
+        g.me.mp = 120  -- Cure IV spread: 176, 88 under Penury
+        return g
+    end
+    local _, intent = decide(g_({ LIGHT_ARTS }), cfg, {})
+    eq(intent.why:find('for Cure IV', 1, true), nil)
+    -- Penury up already: the spread Cure IV fits.
+    local cmd
+    cmd, intent = decide(g_({ LIGHT_ARTS, status_of('Penury') }), cfg, {})
+    eq({ cmd, intent.why:find('for Cure IV', 1, true) ~= nil }, { '/ja "Accession" <me>', true })
+end)
+
+test('heal rows take only the modifiers marked for them: RUN\'s Embolden stays off Regen', function ()
+    local RUN = 22
+    local run = fake.catalog(RUN, 75, WHM, 37, { 'Embolden' })
+    local names = { job = function () return 'RUN' end, statuses = fake.res.statuses }
+    local cfg = settings.defaults()
+    local view = model.build(fake.snap({}, { main = RUN, sub = WHM }), run, cfg, { running = false, sent = {} }, names)
+    for _, s in ipairs(view.sections) do
+        if s.id == 'heal' then
+            for _, r in ipairs(s.rows) do eq(r.mods, nil, r.key) end
+        end
+    end
+    local act = model.actions(cfg, {}, function () end)
+    eq(model.apply(act, cfg, { 'heal_mod', 'Regen', 'Embolden', true, n = 3 }, run), false)
+    cfg.rows.Regen = { on = true, mods = { Embolden = true } }  -- saved by hand: still never fired for healing
+    cfg.rows.Cure = { on = false }
+    local g = fake.snap({ { name = 'A', hpp = 70 } }, { main = RUN, sub = WHM })
+    eq((fake.decide(g, run, cfg, {})), '/ma "Regen II" 101')
+end)
