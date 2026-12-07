@@ -6,7 +6,7 @@
     use ("Regen (keep up)", when one family has several):
         rows[key] = { on = bool, pick = action name or nil (= best tier),
                       targets = { [party or alliance slot] = true, [tracked name] = true },  -- buffs only
-                      mods = { [modifier name] = true },  -- buffs only: stratagems, Embolden fired first
+                      mods = { [modifier name] = true },  -- buffs and heals: stratagems, Embolden fired first
                       hold = true,  -- buffs only: the spell waits while one of its mods can't go
                       match = true }  -- enspells, storms: Auto, the tier matching the sky, `pick` when none does (core/sky.lua)
     A tracked player's name stays on the row after they're untracked, so tracking
@@ -36,7 +36,7 @@ local DEFAULTS = {
              focus = '', focus_threshold = 85, focus_danger = 60, focus_critical = 40, skip = {}, never = {},
              cure_potency = 0, waltz_potency = 0,  -- +% from gear
              regen_potency = 0,                    -- +HP per Regen tick from gear
-             reserve = false },  -- SCH: buff rows leave the last stratagem charge for healing (as v2's, opt-in)
+             reserve = false },  -- SCH: buff rows and efficient healing leave the last stratagem charge for danger healing (as v2's, opt-in)
     -- skip = { [status name] = true }: debuffs left on everyone without a set of their own.
     -- off = { [name] = true }: removal leaves that player alone, Doom too.
     -- own = { [name] = { set = true, skip = { [status] = true } } }: that player's debuffs, instead of skip.

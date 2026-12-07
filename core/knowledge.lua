@@ -74,8 +74,10 @@
                nothing else but danger healing goes (core/engine.lua)
     duration   seconds a buff lasts (or per tier), for statuses read off packets (trusts)
     mob_skill  the id a jug pet's move carries in its action packet (the server's mob skill)
-    applies    a modifier's test of a catalog record: which spells a buff row may turn it on for
-               (a remove_mod's: which removals it goes before)
+    applies    a modifier's test of a catalog record: which spells a buff row, or a heal row (one
+               without `spreads`), may turn it on for (a remove_mod's: which removals it goes before)
+    cost       a modifier's factor on the spell's MP (Penury, Parsimony: 0.5): healing counts it
+               while the modifier will go (behaviors/heal.lua)
     spreads    { area =, mp =, others = }: the modifier makes a single-target spell land on everyone
                in your party within `area` yalms of you, at `mp` x the cost (Accession, Diffusion);
                `others`: only while someone but you lacks it (Diffusion's long recast)
@@ -196,10 +198,7 @@ local K = {
     ['Martyr']       = { role = 'emergency' },
     ['Contradance']  = { role = 'emergency', boost = { 'waltz', 2 } },
     ['Apogee']       = { role = 'emergency', pet = { 'Carbuncle' } },
-    ['Rapture']      = { role = 'emergency', requires = LIGHT, boost = { 'healing', 1.5 }, learn = { [SCH] = 55 } },
-    -- Accession: jobs/sch.lua
-    -- A merit: listed at 75 whether merited or not, sent only once the client lists it.
-    ['Tranquility']  = { role = 'emergency', requires = LIGHT, learn = { [SCH] = 75 } },
+    -- Rapture, Accession, Tranquility: jobs/sch.lua
     -- Mana Wall: for you alone; in combat only and never while weakened, so a raise's low HP never spends
     -- its 10 minutes.
     -- ponytail: no MP floor: retail's takes the damage from MP, LSB's is a flat -50% with no MP; check CatsEyeXI's in game.

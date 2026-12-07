@@ -164,8 +164,8 @@ local TIP = {
     danger_hp = 'Under this HP%, heal fastest instead, and\nwait for a heal nearly ready.',
     critical_hp = 'Under this HP%, boost the heal first (Divine\nSeal) or save them (Martyr) -- before Focus\nor Group healing.',
     group_target = '\nUntick to never heal them for their own sake;\nan area heal may still land on them.',
-    reserve = 'Keep one stratagem in reserve for healing.\nBuff rows never spend the last charge, so\n'
-        .. 'healing has one for Accession or Rapture.',
+    reserve = 'Keep one stratagem in reserve for healing.\nBuff rows and efficient healing never spend\n'
+        .. 'the last charge, so danger healing has one\nfor Accession, Rapture or a heal row\'s stratagems.',
     wake = 'Wakes a sleeping member with a cure or waltz;\nan area one when two or more are asleep.\nYou cannot wake yourself.',
     remove = 'Removes debuffs with the spells, abilities\nand items checked, from the Removal Targets.\n'
         .. 'Debuffs to Remove picks which debuffs are\nworth removing, for everyone or one player.',
@@ -234,6 +234,9 @@ local TIP = {
         .. 'trigger while you\'re in combat.',
     stratagem = 'Scholar Stratagem: apply a stratagem to this spell to\nreduce MP cost or boost its effect. Click to choose which\n'
         .. 'stratagems to spend. Lit when one is assigned.',
+    heal_stratagem = 'Scholar Stratagem: fire one before each cure of this row\nto cut its MP (Penury), its casting time (Celerity) or\n'
+        .. 'its enmity (Tranquility), or heal more (Rapture).\nSkipped when it is not ready: healing never waits.\n'
+        .. 'Lit when one is assigned.',
     stratagem_hold = 'On: skip this spell until the stratagem is ready.\n'
         .. 'Off (default): cast the spell without the stratagem when it is on cooldown.',
     debug = 'Print each action Sidekick sends to chat\n(/sk log). This session only: off at load.',
@@ -602,14 +605,22 @@ local function tier_click(a, r, tr, want)
     a.row(r.key, false)
 end
 
+local mods_button  -- below
+
 -- 2.9.1's ability checkbox: a row on or off, or a heal row's tiers one box each. Tinted by its gate, grey when it
--- isn't yours to use now.
+-- isn't yours to use now. A heal row with stratagems that fit it leads with their S button; its other tiers line
+-- up under the first.
 local function check_row(c, sid, r, opts)
     opts = opts or NONE
     local id = sid .. '_' .. r.key
     local colors = row_colors(r, locked(r))
+    if r.heal_mods then mods_button(c, sid, r) end
     if r.tiers then
-        for _, tr in ipairs(r.tiers) do
+        for i, tr in ipairs(r.tiers) do
+            if i > 1 and r.heal_mods then
+                imgui.Dummy({ SLOT_W, 0 })
+                imgui.SameLine(0, GAP)
+            end
             local tid = id .. '_' .. tr.name
             tint(colors)
             local changed, on = check(tr.label .. '##sk_' .. tid, r.on and tr.on)
@@ -722,7 +733,8 @@ local function onoff_width(c)
 end
 
 -- The S button (or E, N, D...) at the head of a row with modifiers: a popup of them and Hold, lit while one is on.
-local function mods_button(c, sid, r)
+-- A heal row's has no Hold: healing never waits for a stratagem.
+function mods_button(c, sid, r)
     local id = sid .. '_' .. r.key
     local strat, any = false, false
     for _, m in ipairs(r.mods) do
@@ -735,21 +747,26 @@ local function mods_button(c, sid, r)
     tint(any and NONE or OFF_BUTTON)
     if imgui.Button((strat and 'S' or first.name:sub(1, 1)) .. '##sk_mods_' .. id, { SLOT_W, 0 }) then imgui.OpenPopup(popup) end
     untint()
-    tip(strat and TIP.stratagem or ('%s: fire %s before this spell to boost\nit. Click to configure. Lit when enabled.'):format(first.label, first.label))
+    tip(r.heal_mods and TIP.heal_stratagem or strat and TIP.stratagem
+        or ('%s: fire %s before this spell to boost\nit. Click to configure. Lit when enabled.'):format(first.label, first.label))
     if begin_popup(popup) then
         colored(POPUP_TITLE, strat and 'Scholar Stratagem' or first.label)
         imgui.Separator()
         for _, m in ipairs(r.mods) do
             local label = single and 'Enable' or (m.note and ('%s  (%s)'):format(m.label, m.note) or m.label)
             local changed, on = check(label .. '##sk_mod_' .. id .. '_' .. m.name, m.on)
-            if changed then c.act.mod(r.key, m.name, on) end
+            if changed then
+                if r.heal_mods then c.act.heal_mod(r.key, m.name, on) else c.act.mod(r.key, m.name, on) end
+            end
             if single then tip('Fire ' .. m.label .. ' before this spell.') end
         end
-        imgui.Separator()
-        local changed, on = check((strat and 'Hold for Stratagem' or 'Hold for ' .. first.label) .. '##sk_hold_' .. id, r.hold == true)
-        if changed then c.act.hold(r.key, on) end
-        tip(strat and TIP.stratagem_hold or ('On: skip this spell until %s is ready.\n'
-            .. 'Off (default): cast the spell without it when it is on cooldown.'):format(first.label))
+        if not r.heal_mods then
+            imgui.Separator()
+            local changed, on = check((strat and 'Hold for Stratagem' or 'Hold for ' .. first.label) .. '##sk_hold_' .. id, r.hold == true)
+            if changed then c.act.hold(r.key, on) end
+            tip(strat and TIP.stratagem_hold or ('On: skip this spell until %s is ready.\n'
+                .. 'Off (default): cast the spell without it when it is on cooldown.'):format(first.label))
+        end
         end_popup()
     end
     imgui.SameLine(0, GAP)

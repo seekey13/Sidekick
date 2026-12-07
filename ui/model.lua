@@ -232,12 +232,15 @@ local function chips(acts, r, units, outsiders)
 end
 
 -- Modifier chips (SCH's stratagems, RUN's Embolden): each one in the catalog that fits one of
--- the row's spells, labelled with its full name ('Penury', 簡素清貧の章).
-local function mod_chips(acts, r, modifiers)
+-- the row's spells, labelled with its full name ('Penury', 簡素清貧の章). A heal row's (`heal`): those that fit
+-- one of its heals, none that spreads (Accession: healing fires it on its own).
+local function mod_chips(acts, r, modifiers, heal)
     local on, out = r.mods or {}, {}
     for _, m in ipairs(modifiers) do
         local fits = false
-        for _, a in ipairs(acts) do fits = fits or m.applies(a) end
+        for _, a in ipairs(acts) do
+            fits = fits or (not heal or a.role == 'heal' and not m.spreads) and m.applies(a)
+        end
         if fits then
             out[#out + 1] = { name = m.name, label = lang.name(m.name, m.jp), note = m.note and lang.t(m.note), on = on[m.name] == true }
         end
@@ -286,8 +289,8 @@ local function gate_of(row, acts, cfg)
     end
 end
 
--- `modifiers` (a list, maybe empty) only for buff and luopan rows.
-local function build_row(key, acts, cfg, g, units, modifiers, outsiders)
+-- `modifiers` (a list, maybe empty) only for buff and luopan rows; `heal_mods` the same list, only for healing's rows.
+local function build_row(key, acts, cfg, g, units, modifiers, outsiders, heal_mods)
     local r = settings.row(cfg, acts[1])
     local notes = distinct(acts, 'note')
     local note = #notes == 1 and notes[1] or nil
@@ -298,6 +301,10 @@ local function build_row(key, acts, cfg, g, units, modifiers, outsiders)
         row.targets = chips(acts, r, units, outsiders)
         row.mods = mod_chips(acts, r, modifiers)
         if row.mods then row.hold = r.hold == true end  -- wait for them, or go without
+    elseif heal_mods then
+        -- A heal row's stratagems (behaviors/heal.lua): set with act.heal_mod; no Hold, healing never waits.
+        row.mods = mod_chips(acts, r, heal_mods, true)
+        row.heal_mods = row.mods and true or nil
     end
     if row.choices then
         row.pick = r.pick
@@ -417,7 +424,8 @@ local function build_rows(s, g, cat, cfg, units, outsiders, statuses)
     end
     for _, key in ipairs(order) do
         local chipped = s.id == 'buff' or s.id == 'geo'
-        local row = build_row(key, acts_of[key], cfg, g, units, chipped and modifiers, outsiders)
+        local row = build_row(key, acts_of[key], cfg, g, units, chipped and modifiers, outsiders,
+            s.id == 'heal' and modifiers or nil)
         row.also = elsewhere[key]  -- its `on` and gate are that row's too: one key
         if s.id == 'remove' and not row.count then
             row.remover = true
@@ -858,7 +866,7 @@ end
 -- HUD's (its labels and sizes) and the views it shows of others itself,
 -- with the view's `version`, VIEW: raise it when a field the window draws changes,
 -- so a session still running older code isn't drawn from a view it can't read.
-model.VIEW = 13
+model.VIEW = 14
 function model.published(view)
     local out = util.shallow_copy(view)
     out.pointer, out.others, out.ui, out.remote, out.sessions, out.themes = nil, nil, nil, nil, nil, nil
@@ -879,6 +887,7 @@ local REMOTE = {
     debuffs = { 'table', 'boolean', 'string|nil' },
     pick = { 'string', 'string|nil' }, target = { 'string', 'number|string', 'boolean' },
     mod = { 'string', 'string', 'boolean' }, hold = { 'string', 'boolean' }, match = { 'string', 'boolean' },
+    heal_mod = { 'string', 'string', 'boolean' },
     gate = { 'string', 'string|nil' },
     profile = { 'string|nil' }, save_profile = { 'string', 'boolean|nil' },
     new_profile = {}, delete_profile = { 'string' }, track = { 'string' }, untrack = { 'string' },
@@ -941,6 +950,19 @@ local function chipped(cat, key)
     return false
 end
 
+-- Whether `name` is a modifier of this job's that fits one of the heals on row `key` (none that spreads):
+-- act.heal_mod makes a heal row on, as it is by default.
+local function heal_modded(cat, key, name)
+    for _, m in ipairs(cat or {}) do
+        if m.role == 'modifier' and m.name == name and m.applies and not m.spreads then
+            for _, a in ipairs(cat) do
+                if a.role == 'heal' and settings.key(a) == key and m.applies(a) then return true end
+            end
+        end
+    end
+    return false
+end
+
 -- Whether `key` is a row of this job's whose gate can be set: one of its actions makes a row (SECTION_OF: a song has
 -- none) and has no gate built in (a modifier, a chip and not a row, never takes one: can.gate).
 local function gated(cat, key)
@@ -975,6 +997,7 @@ function model.apply(act, cfg, call, cat)
     if fn == 'section' and (a == 'ui' or type(cfg[a]) ~= 'table' or type(cfg[a].on) ~= 'boolean') then return false end
     if CHIPS[fn] and not chipped(cat, a) then return false end
     if fn == 'match' and not matchable(cat, a) then return false end
+    if fn == 'heal_mod' and not heal_modded(cat, a, b) then return false end
     if fn == 'gate' and not (gated(cat, a) and (b == nil or GATES[b])) then return false end
     -- A target's slot is an integer 0-17, or a tracked player's name.
     if fn == 'target' and type(b) == 'number' and (b % 1 ~= 0 or b < 0 or b > 17) then return false end
@@ -1097,6 +1120,13 @@ function model.actions(cfg, status, changed, tracking, send, theme)
     end)
     act.mod = saving(function (key, name, on)
         local r = saved_row(cfg, key, false)
+        r.mods = r.mods or {}
+        flag(r.mods, name, on)
+    end)
+    -- A heal row's modifier (a stratagem: 'Penury', 'Tranquility'...), fired before each of its heals that it fits
+    -- (behaviors/heal.lua), on or off by `on` (toggled without it). A heal row is on by default, so it's made on.
+    act.heal_mod = saving(function (key, name, on)
+        local r = saved_row(cfg, key, true)
         r.mods = r.mods or {}
         flag(r.mods, name, on)
     end)

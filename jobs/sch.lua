@@ -22,8 +22,9 @@ function sch.read(g, timer) g.stratagems = sch.POOL:now(g, timer) end
 -- Whether `a` spends a stratagem charge, which heal.reserve keeps the last of.
 function sch.reserves(a) return sch.POOL:spends(a) end
 
--- Whether a buff row may spend stratagem action `a` (a modifier, an Addendum):
--- with heal.reserve on, the last charge is kept for healing's Accession and Rapture.
+-- Whether a buff row, or efficient healing, may spend stratagem action `a` (a modifier,
+-- an Addendum): with heal.reserve on, the last charge is kept for danger and critical
+-- healing (Accession, Rapture, a heal row's own stratagems).
 function sch.spare(a, g, cfg)
     if not (cfg.heal.reserve and sch.reserves(a)) then return true end
     return g.stratagems == nil or g.stratagems > 1
@@ -41,12 +42,14 @@ function sch.short(mods, g, cfg)
 end
 
 local WHITE, BLACK = 1, 2  -- spell types
-local ENHANCING = 34       -- spell skill
+local HEALING, ENHANCING = 33, 34  -- spell skills
 
 function sch.white(a) return a.kind == 'ma' and a.type == WHITE end
 function sch.black(a) return a.kind == 'ma' and a.type == BLACK end
 -- Perpetuance lengthens white enhancing magic only (not Blaze Spikes, which is black).
 function sch.enhancing(a) return sch.white(a) and a.skill == ENHANCING end
+-- Rapture boosts healing magic (Cure, Curaga): its boost is the emergency's, as up on you.
+function sch.healing(a) return sch.white(a) and a.skill == HEALING end
 
 -- What Accession spreads, as the server flags it (spell_list AOE 4, v2's list):
 -- the buffs among it here, by family or pick-one group. Not Raise, Reraise, Haste,
@@ -73,10 +76,24 @@ sch.knowledge = {
         { role = 'modifier', requires = LIGHT, applies = sch.spreads, spreads = { area = 10, mp = 2 },
           note = 'on everyone near you, at twice the MP', learn = { [SCH] = 40 } },
     },
-    ['Penury']      = { role = 'modifier', requires = LIGHT, applies = sch.white, note = 'half the MP', learn = { [SCH] = 10 } },
+    -- Rapture, Tranquility: emergencies healing fires on its own when someone is critical (Tranquility, a merit,
+    -- listed at 75 whether merited or not, is sent only once the client lists it), and chips on a heal row
+    -- (or a buff row: Tranquility) that fire them before each cast of it.
+    ['Rapture'] = {
+        { role = 'emergency', requires = LIGHT, boost = { 'healing', 1.5 }, learn = { [SCH] = 55 } },
+        { role = 'modifier', requires = LIGHT, applies = sch.healing, note = 'heals half as much again',
+          learn = { [SCH] = 55 } },
+    },
+    ['Tranquility'] = {
+        { role = 'emergency', requires = LIGHT, learn = { [SCH] = 75 } },
+        { role = 'modifier', requires = LIGHT, applies = sch.white, note = 'less enmity', learn = { [SCH] = 75 } },
+    },
+    ['Penury']      = { role = 'modifier', requires = LIGHT, applies = sch.white, note = 'half the MP', cost = 0.5,
+                        learn = { [SCH] = 10 } },
     ['Celerity']    = { role = 'modifier', requires = LIGHT, applies = sch.white, note = 'half the casting time', learn = { [SCH] = 25 } },
     ['Perpetuance'] = { role = 'modifier', requires = LIGHT, applies = sch.enhancing, note = 'longer duration', learn = { [SCH] = 87 } },
-    ['Parsimony']   = { role = 'modifier', requires = DARK, applies = sch.black, note = 'half the MP', learn = { [SCH] = 10 } },
+    ['Parsimony']   = { role = 'modifier', requires = DARK, applies = sch.black, note = 'half the MP', cost = 0.5,
+                        learn = { [SCH] = 10 } },
     ['Alacrity']    = { role = 'modifier', requires = DARK, applies = sch.black, note = 'half the casting time', learn = { [SCH] = 25 } },
 }
 
