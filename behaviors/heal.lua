@@ -21,10 +21,11 @@
     spread Cure counts them alone and Accession is never fired for them.
     A heal row's modifiers (SCH's Penury, Celerity, Rapture, Tranquility: rows[key].mods)
     go with its heal, fired first by the engine when they can go; never Accession, which
-    healing fires itself. A modifier that cuts the MP (Penury) is counted in ranking and
-    in what you can afford while it will go. Efficient healing spends only what a job
-    module calls spare (with heal.reserve on, never SCH's last charge); danger and
-    critical spend any. A heal never waits for one.
+    healing fires itself. A modifier that cuts the MP (Penury) or boosts the heal (Rapture)
+    is counted in ranking and in what you can afford while it will go. Efficient healing
+    spends only what a job module calls spare (with heal.reserve on, never SCH's last
+    charge), danger any; critical none: its cure goes at once, counting only those up. A
+    heal never waits for one.
 ]]--
 
 local can = require('core.can')
@@ -116,18 +117,19 @@ local function lockout(a)
 end
 
 -- The modifiers on heal `a`'s row that may go with it in `band` (none that spreads: Accession is healing's own
--- call; efficient's only spare ones, unless up on you already), and from those that will (up, or usable now): the
+-- call; efficient's only spare ones, unless up on you already; critical's only those up already: the cure goes
+-- now, with no stratagem sent before it), and from those that will (up, or usable now): the
 -- factor on its MP (`cost`, Penury), the factor on what it heals that isn't up yet (`heals`, Rapture: once up, its
 -- emergency's boost counts it), and the MP factor from those up alone (what an Accession fired first can count on:
 -- it may take the last charge). Kept per heal and band.
 local function row_mods(a, ctx, band)
-    local key = band == 'efficient' and 'mods_efficient' or 'mods_urgent'
+    local key = 'mods_' .. band
     local memo = ctx[key][a]
     if memo then return memo.list, memo.cost, memo.more, memo.cost_up end
     local g, list, cost, more, cost_up = ctx.g, {}, 1, 1, 1
     for _, m in ipairs(settings.mods(ctx.cat, ctx.cfg, a)) do
         local up = any(g.me.buffs, m.status)
-        if m.heal and not m.spreads and (up or band ~= 'efficient' or spare(m, g, ctx.cfg)) then
+        if m.heal and not m.spreads and (up or band == 'danger' or band == 'efficient' and spare(m, g, ctx.cfg)) then
             list[#list + 1] = m
             if up or can.use(m, g) then
                 cost = cost * (m.cost or 1)
@@ -374,7 +376,7 @@ end
 -- What's up on you (boosts by status) and what healing may fire (Accession).
 local function context(g, cat, cfg, emergencies)
     local ctx = { g = g, s = cfg.heal, up = {}, sky = heal.sky(g), focus = util.named(g.units, cfg.heal.focus),
-                  cat = cat, cfg = cfg, mods_efficient = {}, mods_urgent = {} }
+                  cat = cat, cfg = cfg, mods_critical = {}, mods_danger = {}, mods_efficient = {} }
     for _, a in ipairs(cat) do
         if a.boost and any(g.me.buffs, a.status) then
             ctx.up[#ctx.up + 1] = a.boost

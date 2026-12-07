@@ -235,8 +235,9 @@ local TIP = {
     stratagem = 'Scholar Stratagem: apply a stratagem to this spell to\nreduce MP cost or boost its effect. Click to choose which\n'
         .. 'stratagems to spend. Lit when one is assigned.',
     heal_stratagem = 'Scholar Stratagem: fire those ticked before each cure of\nthis row to cut its MP (Penury), its casting time (Celerity) or\n'
-        .. 'its enmity (Tranquility), or heal more (Rapture).\nSkipped when it is not ready: healing never waits.\n'
-        .. 'Lit when one is assigned.',
+        .. 'its enmity (Tranquility), or heal more (Rapture).\nSkipped when it is not ready: healing never waits,\n'
+        .. 'and under Critical the cure goes at once, without them.\nEach spends a charge: with Hold a Stratagem for Healing\n'
+        .. 'off, top-up cures can spend the last one.\nLit when one is assigned.',
     stratagem_hold = 'On: skip this spell until the stratagem is ready.\n'
         .. 'Off (default): cast the spell without the stratagem when it is on cooldown.',
     debug = 'Print each action Sidekick sends to chat\n(/sk log). This session only: off at load.',

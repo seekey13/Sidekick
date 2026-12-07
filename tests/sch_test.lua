@@ -493,3 +493,21 @@ test('heal rows take only the modifiers marked for them: RUN\'s Embolden stays o
     local g = fake.snap({ { name = 'A', hpp = 70 } }, { main = RUN, sub = WHM })
     eq((fake.decide(g, run, cfg, {})), '/ma "Regen II" 101')
 end)
+
+test('critical: a heal row\'s stratagems are never sent first, the cure goes at once; one up already still counts', function ()
+    local cfg = heal_cfg({ Cure = { on = true, mods = { Penury = true, Tranquility = true, Rapture = true } } })
+    -- Rapture's and Tranquility's own emergency rows (fired on their own in critical, as before) aside.
+    cfg.rows.Rapture, cfg.rows.Tranquility = { on = false }, { on = false }
+    local A = { { name = 'A', hpp = 20 } }
+    eq((decide(snap({ LIGHT_ARTS }, A), cfg, {})):match('^/ma "Cure') ~= nil, true)
+    local _, intent = decide(snap({ LIGHT_ARTS }, A), cfg, {})
+    eq(intent.mods, nil)
+    -- 50 MP: Cure IV only with Penury, here only when it is up already.
+    local function low(buffs)
+        local g = snap(buffs, A)
+        g.me.mp = 50
+        return g
+    end
+    eq({ (decide(low({ LIGHT_ARTS }), cfg, {})), (decide(low({ LIGHT_ARTS, status_of('Penury') }), cfg, {})) },
+       { '/ma "Cure III" 101', '/ma "Cure IV" 101' })
+end)
