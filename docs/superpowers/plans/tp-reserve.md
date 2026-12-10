@@ -1,14 +1,15 @@
 # TP reserve for Dancer and /DNC
 
-Drafted 2026-12-10. Status: plan, not started. Phase: 4 follow-up (DNC, [masterplan](masterplan.md)).
+Drafted 2026-12-10. Status: plan, not started; questions answered 2026-12-10. Phase: 4 follow-up (DNC, [masterplan](masterplan.md)).
 
 ## Goal
 
 Waltzes heal with TP, and today healing spends every point of it: a DNC or /DNC
 healing chip damage can sit at 200 TP all fight and never weapon skill, Step or
 Samba. A **TP reserve** is a floor that healing leaves alone: a waltz goes only
-when the TP left after it is at least the reserve. Under your critical line the
-reserve gives way, so a dying member is still saved.
+when the TP left after it is at least the reserve. Two switches say which healing
+bands keep it (efficient, danger); under your critical line it always gives way,
+so a dying member is still saved.
 
 Example, reserve 1000: at 1350 TP Curing Waltz III (500) waits; Curing Waltz II
 (350) goes, leaving 1000. Under Trance every waltz costs nothing, so the reserve
@@ -29,26 +30,39 @@ never holds one back.
 
 ## Design
 
-### Setting
+### Settings
 
-`cfg.heal.tp_reserve`, a number 0 to 3000, default 0 (off: today's behaviour, so
-nobody's waltzes change on upgrade). It lives in `heal`, per job pair like every
-other heal setting, so DNC/WAR and WHM/DNC each keep their own. Ashita's settings
-library should fill the missing key from `settings.defaults()` in an older file;
-verify that it merges nested keys (`heal` already exists there), and read it as
-`cfg.heal.tp_reserve or 0` everywhere either way.
+In `cfg.heal` (`core/settings.lua`'s defaults):
+
+| Key | Value | Default | Meaning |
+|---|---|---|---|
+| `tp_reserve` | 0 to 3000, flat TP | 0 (off: today's behaviour, so nobody's waltzes change on upgrade) | the TP healing leaves |
+| `tp_reserve_efficient` | bool | true | efficient heals (chip damage) keep the reserve |
+| `tp_reserve_danger` | bool | true | danger heals keep it |
+
+Critical always ignores it; there is no switch for that. They live in `heal`, per
+job pair like every other heal setting, so DNC/WAR and WHM/DNC each keep their own,
+and they ride along with profiles (`core/profiles.lua` snapshots `cfg.heal`), so a
+Dynamis profile can keep 0 and an EXP one 1000. Ashita's settings library should fill the missing keys from `settings.defaults()` in
+an older file; verify that it merges nested keys (`heal` already exists there), and
+read them as `cfg.heal.tp_reserve or 0` and `~= false` for the switches either way.
 
 ### The check: `can.spare_tp(a, g, cfg, band)`
 
 New in `core/can.lua`, beside `can.spare_hp`, and listed in its header:
 
 ```lua
--- Whether spending `a`'s TP now leaves heal.tp_reserve (core/settings.lua). Free (Trance), or
--- under your critical line (band 'critical'), always.
+-- Whether spending `a`'s TP now leaves heal.tp_reserve (core/settings.lua). Free (Trance) always;
+-- in a healing band only when that band keeps the reserve: never critical, efficient and
+-- danger by heal.tp_reserve_efficient and heal.tp_reserve_danger. No band (removal, waking):
+-- kept whenever the reserve is set.
+local KEEPS = { efficient = 'tp_reserve_efficient', danger = 'tp_reserve_danger' }
 function can.spare_tp(a, g, cfg, band)
-    local tp = can.tp(a, g)
-    if tp == 0 or band == 'critical' then return true end
-    return g.me.tp - tp >= (cfg.heal.tp_reserve or 0)
+    local h, tp = cfg.heal, can.tp(a, g)
+    local reserve = h.tp_reserve or 0
+    if tp == 0 or reserve == 0 or band == 'critical' then return true end
+    if band and h[KEEPS[band]] == false then return true end
+    return g.me.tp - tp >= reserve
 end
 ```
 
@@ -60,12 +74,12 @@ never requires a job module) holds.
 
 | Spender | File | Reserve |
 |---|---|---|
-| Efficient heals (chip damage) | `behaviors/heal.lua` | held |
-| Danger heals | `behaviors/heal.lua` | held (open question 1) |
+| Efficient heals (chip damage) | `behaviors/heal.lua` | held while `tp_reserve_efficient` |
+| Danger heals | `behaviors/heal.lua` | held while `tp_reserve_danger` |
 | Critical heals, Contradance's boosted waltz | `behaviors/heal.lua` | ignored |
 | Healing Waltz (debuff removal) | `behaviors/remove.lua` | held |
 | Waking a sleeper | `behaviors/wake.lua` | held, but a cure or other free heal still wakes them |
-| Sambas, Presto (buff rows) | `behaviors/buff.lua` | not held (open question 2) |
+| Sambas, Presto (buff rows) | `behaviors/buff.lua` | not held (decided: the reserve is healing's floor only) |
 | Reverse Flourish, Chivalry (recover) | `behaviors/recover.lua` | not touched: they give TP or have `recover.min_tp` |
 
 ### Heal changes (`behaviors/heal.lua`)
@@ -75,13 +89,15 @@ never requires a job module) holds.
    cfg through `ctx` (it already carries `ctx.s = cfg.heal`; use `ctx.s.tp_reserve`
    or give `spare_tp` the heal section).
 2. `share()`: score a waltz against the TP you may spend, `tp / (g.me.tp - reserve)`,
-   outside critical. Otherwise efficient healing ranks a 350 TP waltz as cheap at
+   in a band that keeps the reserve (give `share` the band; the same `KEEPS` rule, so
+   expose it as `can.tp_kept(cfg, band)` returning the reserve or 0). Otherwise efficient healing ranks a 350 TP waltz as cheap at
    1350 TP when only 350 of it is spendable. Keep the `TP_CAP` rule (TP past 3000 is
    lost anyway, so a waltz is free there), and guard the division (the check above
    means the spendable TP is at least the cost).
 3. The danger `hold`: a waltz kept back by the reserve isn't "nearly off recast",
    so it must not make the band wait. `waiting` is filled from `can.use`'s recast
-   wait; filter it with `spare_tp` for the danger band too.
+   wait; filter it with `spare_tp` for the danger band too (a no-op while
+   `tp_reserve_danger` is off).
 4. Header comment: one line on the reserve under "efficient" and "danger".
 
 ### Removal and waking
@@ -105,13 +121,19 @@ then shows why nothing went. Translate `'TP reserve'` in `core/ja.lua`.
 Only shown when the catalog has a heal or removal row that costs TP (a waltz: the
 same test as heal.lua's `waltz(a)`), like `stratagems` gates `heal.reserve`.
 
-- `ui/model.lua`: `view.heal.tp_reserve` and `view.heal.waltzes` (bool) in
-  `model.build`; `['heal.tp_reserve'] = { 0, 3000 }` in `model.REMOTE_SET`, so an
-  alt's can be set from another session.
-- `ui/window.lua` (Heal page, after Waltz potency): `slider(pg, 'Keep TP', 'heal.tp_reserve',
-  h.tp_reserve, 'Waltzes leave this much TP for weapon skills and steps; under Critical they may spend it.')`.
-- `ui/classic.lua`: an `int_field` or slider `TP Reserve` with a `TIP.tp_reserve`.
-- `core/ja.lua`: the label and tooltip.
+- `ui/model.lua`: `view.heal.tp_reserve`, `tp_reserve_efficient`, `tp_reserve_danger`
+  and `waltzes` (bool) in `model.build`; in `model.REMOTE_SET`,
+  `['heal.tp_reserve'] = { 0, 3000 }` and `'bool'` for the two switches, so an alt's
+  can be set from another session.
+- `ui/window.lua` (Heal page, after Waltz potency):
+  - `slider(pg, 'Keep TP', 'heal.tp_reserve', h.tp_reserve, 'Waltzes leave this much TP for weapon skills and steps. Critical heals always may spend it.')`
+  - `switch(pg, 'Keep it for efficient heals', 'heal.tp_reserve_efficient', ...)`
+  - `switch(pg, 'Keep it for danger heals', 'heal.tp_reserve_danger', ...)`
+  - The two switches greyed while the reserve is 0 (as `off()` greys the heal lines),
+    and an amber note when both are off: "Healing spends the reserve; only removal and
+    waking keep it."
+- `ui/classic.lua`: an `int_field` `TP Reserve` and two checkboxes, with `TIP` entries.
+- `core/ja.lua`: the labels, tooltips and note.
 - Optional, later: a tick on the HUD's TP bar at the reserve (`ui/window.lua`'s
   `tp_bar`), on your own card only.
 
@@ -119,14 +141,16 @@ same test as heal.lua's `waltz(a)`), like `stratagems` gates `heal.reserve`.
 
 `/sk tpreserve <0-3000|off>` in `Sidekick.lua`'s command table and help line (English
 and `core/ja.lua`'s Japanese), setting `heal.tp_reserve` through the same `act.set`
-path. Handy for a macro before a weapon skill fight; skip if the slider is enough.
+path. The switches stay in Sidekick Settings. Handy for a macro before a weapon skill fight; skip if the slider is enough.
 
 ### Docs
 
 - `README.md`, Dancer: "Keeps a **TP reserve** you set for weapon skills, waltzing
-  only with the TP above it unless someone is critical."
-- `ui/README.md`: `tp_reserve` and `waltzes` in the heal view's fields; the
-  `'heal.tp_reserve'` path (0 to 3000) in the `act.set` table.
+  only with the TP above it, for efficient heals, danger heals or both; never when
+  someone is critical."
+- `ui/README.md`: `tp_reserve`, `tp_reserve_efficient`, `tp_reserve_danger` and
+  `waltzes` in the heal view's fields; `'heal.tp_reserve'` (0 to 3000) and the two
+  bool paths in the `act.set` table.
 - `core/settings.lua`: comment on the new default.
 - `docs/superpowers/plans/masterplan.md`: a line in the Phase 4 DNC entry once done.
 
@@ -140,6 +164,9 @@ In `tests/dnc_test.lua`, with the existing fakes:
 4. Same TP, a member under critical: the waltz goes.
 5. Under Trance, 0 TP: the waltz goes (free).
 6. Danger band with only a reserved waltz: no `hold` intent.
+6a. `tp_reserve_danger` off: at 1100 TP the danger waltz goes; efficient still holds.
+6b. `tp_reserve_efficient` off: chip damage spends the reserve; danger still holds.
+6c. Both off: Healing Waltz and waking still keep the reserve.
 7. Healing Waltz: held by the reserve; goes once TP is above it.
 8. Waking: a free cure wakes when the waltz is reserved; nothing when only waltzes.
 9. Efficient scoring: at the same TP, a higher reserve makes the waltz rank below a cure it beat before (the `share` change).
@@ -148,7 +175,8 @@ In `tests/dnc_test.lua`, with the existing fakes:
 Elsewhere: `tests/ui_model_test.lua` (view fields, `waltzes` false on WHM/BLM, true on
 WHM/DNC; REMOTE_SET range), `tests/ui_window_test.lua` (the slider drawn on DNC and
 not on WHM, setting it writes `cfg.heal.tp_reserve`; same for Classic),
-`tests/settings_test.lua` (default 0; an old file without the key loads it),
+`tests/settings_test.lua` (defaults 0, true, true; an old file without the keys loads them),
+`tests/profiles_test.lua` (a profile saves and restores the three),
 `tests/lang_test.lua` (no English left on a Japanese DNC page). Run `luacheck .`.
 
 In-game (e2e) checks need your explicit go-ahead and confirmation that the client is
@@ -158,7 +186,7 @@ done criteria.
 ## Steps
 
 1. `can.spare_tp` + settings default + tests 1-5 (core rule, no UI).
-2. Heal: per-band skip, `share`, the danger hold; tests 6 and 9.
+2. Heal: per-band skip, `share`, the danger hold, both switches; tests 6, 6a-6c and 9.
 3. Removal and waking; tests 7-8.
 4. Row readiness / `/sk plan` reason; test 10.
 5. UI: model, standard window, Classic, Japanese; UI tests.
@@ -167,14 +195,17 @@ done criteria.
 
 Each step is one commit and keeps the suite green.
 
-## Open questions
+## Decisions (2026-12-10)
 
-1. **Danger band.** Planned: the reserve holds in danger and gives way only under
-   critical. Alternative: hold it only in efficient (chip damage), so danger spends
-   freely. A third switch ("Spend reserve in danger") is possible but adds UI.
-2. **Sambas.** The reserve as planned is healing's floor only; a Haste Samba row
-   still spends below it. Should buff rows that cost TP respect it too?
-3. **Units.** A flat TP number (planned) or a percent of 3000? Flat matches
-   `recover.tp` and `recover.min_tp`.
-4. **Per profile.** It rides along with profiles for free, being in `cfg.heal`;
-   confirm that's wanted (a Dynamis profile with 0, an EXP one with 1000).
+1. **Bands.** Both efficient and danger get a switch (`tp_reserve_efficient`,
+   `tp_reserve_danger`, both on by default); critical always spends the reserve.
+2. **Sambas.** Not held: the reserve is healing's floor only (waltzes, Healing Waltz,
+   waking).
+3. **Units.** A flat TP number, 0 to 3000, like `recover.tp` and `recover.min_tp`.
+4. **Profiles.** Saved with them, through `cfg.heal`.
+
+## Still open
+
+- Removal and waking keep the reserve whenever it's set. If that proves too strict
+  (a slept member with only waltzes on hand), they could follow
+  `tp_reserve_efficient` instead.
