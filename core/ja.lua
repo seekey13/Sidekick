@@ -461,7 +461,7 @@ ja.words = {
         '魔法・アビリティ・アイテム名を日本語で送り、Sidekickも日本語で表示します（全ジョブ共通）。',
 
     -- Rows
-    ['Hold'] = '待機', ['empty slot'] = '空き枠', ['%s first: %s'] = '先に%s: %s',
+    ['Hold'] = '待機', ['empty slot'] = '空き枠',
     ['Wait while a modifier picked here can\'t go with the spell (on recast, too few charges, the wrong Arts, '
         .. 'Accession unable to spread it, or short of MP for it); otherwise the spell goes without it.'] =
         'ここで選んだ補助（戦術魔道書など）を魔法と一緒に使えない間（リキャスト中、チャージ不足、グリモア違い、女神降臨の章で広げられない、MP不足）は待ちます。オフなら補助なしで使います。',

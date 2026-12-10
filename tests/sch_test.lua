@@ -339,7 +339,8 @@ test('Addendum: White goes first too, once Light Arts is up', function ()
     eq(decide(snap({ ADDENDUM_WHITE }, hurt), cfg, {}):match('^/ma "Cure'), '/ma "Cure')
 end)
 
--- A heal row's stratagems (behaviors/heal.lua): rows[key].mods on Cure, Curaga, Regen, set with act.heal_mod.
+-- A heal row's stratagems (behaviors/heal.lua): each tier's own (rows[key].spell_mods), else the row's (rows[key].mods,
+-- as saved before), set with act.heal_mod.
 local function status_of(name) return named(cat, name, 'modifier').status[1] end
 -- Healing's rows `rows` on, Regen's off (it would take an efficient member's need first).
 local function heal_cfg(rows)
@@ -399,7 +400,7 @@ test('heal.reserve: efficient healing leaves the last charge, danger and critica
     eq(at(70, 1):match('^/ma "Cure') ~= nil, true)
 end)
 
-test('UI: a heal row shows the stratagems that fit its heals, no Accession and no Hold; act.heal_mod keeps it on', function ()
+test('UI: each heal tier shows its own stratagems, no Accession and no Hold; act.heal_mod keeps the row on', function ()
     local names = { job = function () return 'SCH' end, statuses = fake.res.statuses }
     local cfg = settings.defaults()
     local function rows()
@@ -413,31 +414,78 @@ test('UI: a heal row shows the stratagems that fit its heals, no Accession and n
         end
         return out
     end
-    local function chips(r)
+    local function tier(r, name)
+        for _, tr in ipairs(r.tiers or {}) do
+            if tr.name == name then return tr end
+        end
+    end
+    local function chips(tr)
         local out = {}
-        for i, m in ipairs(r.mods or {}) do out[i] = m.name .. (m.on and '+' or '') end
+        for i, m in ipairs(tr and tr.mods or {}) do out[i] = m.name .. (m.on and '+' or '') end
         return out
     end
     local r = rows()
-    eq({ r.has_mods, chips(r.Cure), chips(r.Regen), r.Cure.heal_mods, r.Cure.hold, r.Rapture.mods },
+    eq({ r.has_mods, chips(tier(r.Cure, 'Cure IV')), chips(tier(r.Regen, 'Regen')), r.Cure.heal_mods, r.Cure.mods,
+         r.Cure.hold, r.Rapture.mods, r.Rapture.tiers },
        { true, { 'Penury', 'Celerity', 'Rapture', 'Tranquility' }, { 'Penury', 'Celerity', 'Tranquility', 'Perpetuance' },
-         true, nil, nil })
+         true, nil, nil, nil, nil })
     local act = model.actions(cfg, {}, function () end)
-    act.heal_mod('Cure', 'Penury')
-    eq({ cfg.rows.Cure, chips(rows().Cure) }, { { on = true, mods = { Penury = true } },
-                                                { 'Penury+', 'Celerity', 'Rapture', 'Tranquility' } })
-    act.heal_mod('Cure', 'Penury', false)
-    eq(cfg.rows.Cure, { on = true, mods = {} })
-    -- From another session: only a stratagem that fits one of the row's heals, never Accession.
-    local function apply(key, name, on) return model.apply(act, cfg, { 'heal_mod', key, name, on, n = 3 }, cat) end
-    eq({ apply('Cure', 'Rapture', true), apply('Cure', 'Accession', true), apply('Protect', 'Penury', true),
-         apply('Cure', 'Parsimony', true) }, { true, false, false, false })
-    eq(cfg.rows.Cure.mods, { Rapture = true })
+    act.heal_mod('Cure', 'Cure IV', 'Penury')
+    r = rows()
+    eq({ cfg.rows.Cure, chips(tier(r.Cure, 'Cure IV')), chips(tier(r.Cure, 'Cure III')) },
+       { { on = true, spell_mods = { ['Cure IV'] = { Penury = true } } },
+         { 'Penury+', 'Celerity', 'Rapture', 'Tranquility' }, { 'Penury', 'Celerity', 'Rapture', 'Tranquility' } })
+    act.heal_mod('Cure', 'Cure IV', 'Penury', false)
+    eq(cfg.rows.Cure, { on = true, spell_mods = { ['Cure IV'] = {} } })
+    -- A row saved before each tier had its own: every tier shows the row's, and a tier's first change starts from it.
+    cfg.rows.Cure = { on = true, mods = { Celerity = true } }
+    r = rows()
+    eq({ chips(tier(r.Cure, 'Cure')), chips(tier(r.Cure, 'Cure II')) },
+       { { 'Penury', 'Celerity+', 'Rapture', 'Tranquility' }, { 'Penury', 'Celerity+', 'Rapture', 'Tranquility' } })
+    act.heal_mod('Cure', 'Cure II', 'Penury', true)
+    eq(cfg.rows.Cure.spell_mods, { ['Cure II'] = { Celerity = true, Penury = true } })
+    cfg.rows.Cure = { on = true }
+    -- From another session: only a stratagem that fits that heal of the row, never Accession.
+    local function apply(key, spell, name, on)
+        return model.apply(act, cfg, { 'heal_mod', key, spell, name, on, n = 4 }, cat)
+    end
+    eq({ apply('Cure', 'Cure II', 'Rapture', true), apply('Cure', 'Cure II', 'Accession', true),
+         apply('Protect', 'Protect', 'Penury', true), apply('Cure', 'Cure II', 'Parsimony', true),
+         apply('Cure', 'Curaga', 'Penury', true) }, { true, false, false, false, false })
+    eq(cfg.rows.Cure.spell_mods['Cure II'], { Rapture = true })
     -- Without stratagems: no chips on heal rows.
     local view = model.build(fake.snap({}), fake.catalog(WHM, 75, BLM, 37), settings.defaults(), { running = false, sent = {} }, names)
     for _, s in ipairs(view.sections) do
-        if s.id == 'heal' then eq(s.has_mods, false) end
+        if s.id == 'heal' then
+            eq(s.has_mods, false)
+            for _, row in ipairs(s.rows) do
+                eq(row.heal_mods, nil, row.key)
+                for _, tr in ipairs(row.tiers or {}) do eq(tr.mods, nil, tr.name) end
+            end
+        end
     end
+end)
+
+test('a heal tier\'s own stratagems: Penury set on Cure IV alone goes before Cure IV, never before Cure III', function ()
+    local A = { { name = 'A', hpp = 40 } }  -- danger
+    local function low(mp)
+        local g = snap({ LIGHT_ARTS }, A)
+        g.me.mp = mp
+        return g
+    end
+    local cfg = cfg_with({ Cure = { on = true, spell_mods = { ['Cure IV'] = { Penury = true } } } })
+    -- 50 MP: Cure IV only with Penury (88, 44 under it): Penury goes first, for Cure IV.
+    local cmd, intent = decide(low(50), cfg, {})
+    eq({ cmd, intent.why }, { '/ja "Penury" <me>', 'for Cure IV -> A: danger: A 40%' })
+    -- On Cure III alone: Cure IV is out of reach, Cure III goes after its Penury.
+    cfg = cfg_with({ Cure = { on = true, spell_mods = { ['Cure III'] = { Penury = true } } } })
+    cmd, intent = decide(low(50), cfg, {})
+    eq({ cmd, intent.why:find('for Cure III', 1, true) ~= nil }, { '/ja "Penury" <me>', true })
+    -- A tier's own set, even empty, stands in for the row's.
+    cfg = cfg_with({ Cure = { on = true, mods = { Penury = true }, spell_mods = { ['Cure IV'] = {} } } })
+    eq(decide(low(50), cfg, {}), '/ja "Penury" <me>')
+    _, intent = decide(low(50), cfg, {})
+    eq(intent.why:find('for Cure IV', 1, true), nil)
 end)
 
 test('Rapture on a heal row is ranked at its x1.5: never fired for a cure that would then overheal', function ()
@@ -487,7 +535,7 @@ test('heal rows take only the modifiers marked for them: RUN\'s Embolden stays o
         end
     end
     local act = model.actions(cfg, {}, function () end)
-    eq(model.apply(act, cfg, { 'heal_mod', 'Regen', 'Embolden', true, n = 3 }, run), false)
+    eq(model.apply(act, cfg, { 'heal_mod', 'Regen', 'Regen', 'Embolden', true, n = 4 }, run), false)
     cfg.rows.Regen = { on = true, mods = { Embolden = true } }  -- saved by hand: still never fired for healing
     cfg.rows.Cure = { on = false }
     local g = fake.snap({ { name = 'A', hpp = 70 } }, { main = RUN, sub = WHM })

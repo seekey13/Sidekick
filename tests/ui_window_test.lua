@@ -2339,6 +2339,39 @@ test('SCH: a buff row\'s stratagem chips follow its targets and each toggles', f
     eq({ button('Penury##buff_Protect_mod_Penury'), button('Hold##buff_Protect_hold') }, { false, false })  -- WHM: no stratagems
 end)
 
+test('SCH: each heal tier on its own line with its own stratagem chips; a chip\'s tip says what it does', function ()
+    open_settings()
+    local sch = fake.catalog(20, 75, 5, 37, { 'Light Arts', 'Penury', 'Celerity', 'Accession' })
+    local cfg, st = settings.defaults(), status()
+    local function view() return model.build(snap(), sch, cfg, st, NAMES) end
+    eq(render(cfg, st, on('Heal', { ['Penury##heal_Cure_Cure IV_mod_Penury'] = true }), view()), 1)
+    eq(cfg.rows.Cure, { on = true, spell_mods = { ['Cure IV'] = { Penury = true } } })
+    local _, y2 = box('Penury##heal_Cure_Cure II_mod_Penury')
+    local _, y4 = box('Penury##heal_Cure_Cure IV_mod_Penury')
+    eq({ y4 > y2, button('Accession##heal_Cure_Cure IV_mod_Accession'), tipped('Half the MP'),
+         tipped('first: half the MP') }, { true, false, true, false })
+    eq(render(cfg, st, on('Heal', { ['Penury##heal_Cure_Cure IV_mod_Penury'] = true }), view()), 1)
+    eq(cfg.rows.Cure.spell_mods, { ['Cure IV'] = {} })
+    render(cfg, st, on('Heal'))
+    eq(button('Penury##heal_Cure_Cure IV_mod_Penury'), false)  -- WHM: no stratagems
+end)
+
+test('Classic: each heal tier has its own S button; its popup sets that heal\'s stratagems alone', function ()
+    local classic = themes.get('classic')
+    local was_shown = settings_shown
+    local sch = fake.catalog(20, 75, 5, 37, { 'Light Arts', 'Penury', 'Celerity' })
+    local cfg = settings.defaults()
+    local st = status({ settings = true })
+    handlers.CollapsingHeader = function () return true end  -- the fake's headers are shut: open them, here alone
+    local err = draw(classic.ui, cfg, st, { ['Penury  (half the MP)##sk_mod_heal_Cure_Cure IV_Penury'] = true },
+        model.build(snap(), sch, cfg, st, NAMES))
+    local buttons = { has(frame.args.Button, 'S##sk_mods_heal_Cure_Cure II'), has(frame.args.Button, 'S##sk_mods_heal_Cure_Cure IV'),
+                      has(frame.args.Button, 'S##sk_mods_heal_Cure') }
+    handlers.CollapsingHeader = nil
+    render(settings.defaults(), status({ settings = was_shown }))
+    eq({ err, buttons, cfg.rows.Cure }, { nil, { true, true, false }, { on = true, spell_mods = { ['Cure IV'] = { Penury = true } } } })
+end)
+
 test('SCH: the storm row\'s list has Auto first, which turns Match on; a tier picked turns it off', function ()
     open_settings()
     local sch = fake.catalog(20, 75, 5, 37, { 'Light Arts' })

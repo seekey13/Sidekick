@@ -234,7 +234,7 @@ local TIP = {
         .. 'trigger while you\'re in combat.',
     stratagem = 'Scholar Stratagem: apply a stratagem to this spell to\nreduce MP cost or boost its effect. Click to choose which\n'
         .. 'stratagems to spend. Lit when one is assigned.',
-    heal_stratagem = 'Scholar Stratagem: fire those ticked before each cure of\nthis row to cut its MP (Penury), its casting time (Celerity) or\n'
+    heal_stratagem = 'Scholar Stratagem: fire those ticked before each cast of\nthis spell to cut its MP (Penury), its casting time (Celerity) or\n'
         .. 'its enmity (Tranquility), or heal more (Rapture).\nSkipped when it is not ready: healing never waits,\n'
         .. 'and under Critical the cure goes at once, without them.\nEach spends a charge: with Hold a Stratagem for Healing\n'
         .. 'off, top-up cures can spend the last one.\nLit when one is assigned.',
@@ -609,8 +609,8 @@ end
 local mods_button  -- below
 
 -- 2.9.1's ability checkbox: a row on or off, or a heal row's tiers one box each. Tinted by its gate, grey when it
--- isn't yours to use now. A heal row with stratagems that fit it leads with their S button; its other tiers line
--- up under the first.
+-- isn't yours to use now. Each tier with stratagems that fit it leads with its own S button (Penury on Cure IV
+-- alone); the others line up with it.
 local function check_row(c, sid, r, opts)
     opts = opts or NONE
     local id = sid .. '_' .. r.key
@@ -620,10 +620,9 @@ local function check_row(c, sid, r, opts)
         imgui.Dummy({ SLOT_W, 0 })
         imgui.SameLine(0, GAP)
     end
-    if r.heal_mods then mods_button(c, sid, r) elseif opts.pad then pad() end
     if r.tiers then
-        for i, tr in ipairs(r.tiers) do
-            if i > 1 and (r.heal_mods or opts.pad) then pad() end
+        for _, tr in ipairs(r.tiers) do
+            if tr.mods then mods_button(c, sid, r, tr) elseif r.heal_mods or opts.pad then pad() end
             local tid = id .. '_' .. tr.name
             tint(colors)
             local changed, on = check(tr.label .. '##sk_' .. tid, r.on and tr.on)
@@ -634,6 +633,7 @@ local function check_row(c, sid, r, opts)
         end
         return
     end
+    if opts.pad then pad() end
     tint(colors)
     local changed, on = check(r.label .. '##sk_' .. id, r.on)
     untint()
@@ -736,34 +736,35 @@ local function onoff_width(c)
 end
 
 -- The S button (or E, N, D...) at the head of a row with modifiers: a popup of them and Hold, lit while one is on.
--- A heal row's has no Hold: healing never waits for a stratagem.
-function mods_button(c, sid, r)
-    local id = sid .. '_' .. r.key
+-- A heal row's is a tier's (`tr`), of that heal's own, and has no Hold: healing never waits for a stratagem.
+function mods_button(c, sid, r, tr)
+    local id = sid .. '_' .. r.key .. (tr and '_' .. tr.name or '')
+    local mods = tr and tr.mods or r.mods
     local strat, any = false, false
-    for _, m in ipairs(r.mods) do
+    for _, m in ipairs(mods) do
         strat = strat or STRATAGEMS[m.name] == true
         any = any or m.on
     end
-    local first = r.mods[1]
-    local single = not strat and #r.mods == 1
+    local first = mods[1]
+    local single = not strat and #mods == 1
     local popup = '##sk_mods_popup_' .. id
     tint(any and NONE or OFF_BUTTON)
     if imgui.Button((strat and 'S' or first.name:sub(1, 1)) .. '##sk_mods_' .. id, { SLOT_W, 0 }) then imgui.OpenPopup(popup) end
     untint()
-    tip(r.heal_mods and TIP.heal_stratagem or strat and TIP.stratagem
+    tip(tr and TIP.heal_stratagem or strat and TIP.stratagem
         or ('%s: fire %s before this spell to boost\nit. Click to configure. Lit when enabled.'):format(first.label, first.label))
     if begin_popup(popup) then
-        colored(POPUP_TITLE, strat and 'Scholar Stratagem' or first.label)
+        colored(POPUP_TITLE, tr and tr.label or strat and 'Scholar Stratagem' or first.label)
         imgui.Separator()
-        for _, m in ipairs(r.mods) do
+        for _, m in ipairs(mods) do
             local label = single and 'Enable' or (m.note and ('%s  (%s)'):format(m.label, m.note) or m.label)
             local changed, on = check(label .. '##sk_mod_' .. id .. '_' .. m.name, m.on)
             if changed then
-                if r.heal_mods then c.act.heal_mod(r.key, m.name, on) else c.act.mod(r.key, m.name, on) end
+                if tr then c.act.heal_mod(r.key, tr.name, m.name, on) else c.act.mod(r.key, m.name, on) end
             end
             if single then tip('Fire ' .. m.label .. ' before this spell.') end
         end
-        if not r.heal_mods then
+        if not tr then
             imgui.Separator()
             local changed, on = check((strat and 'Hold for Stratagem' or 'Hold for ' .. first.label) .. '##sk_hold_' .. id, r.hold == true)
             if changed then c.act.hold(r.key, on) end

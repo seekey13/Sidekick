@@ -1798,10 +1798,16 @@ local function row_readiness(pg, r, label, lx, right, cy, room)
     return right - aw
 end
 
+-- A modifier chip's tooltip: what it does ('Half the MP'), else its name.
+local function mod_tip(m)
+    return m.note and (m.note:gsub('^%l', string.upper)) or lang.name(m.name)
+end
+
 -- One row per settings key: its name (and how many you carry), ready or why not, its switch. Under that, on their
 -- own lines: its pick, then its targets a row at a time (ME P1-P5, then B0-B5, C0-C5 and tracked; no empty slot), then its
--- modifiers fired before its spell (Penury, Celerity, Accession, Embolden...) and Hold (a heal row's stratagems
--- have none: healing never waits), then a heal's tiers as checkboxes. Its gate's pills (Combat, Idle) follow its name, pick or not.
+-- modifiers fired before its spell (Penury, Celerity, Accession, Embolden...) and Hold, then a heal's tiers as
+-- checkboxes: with stratagems (SCH), each tier on its own line with its own chips after it (no Hold: healing never
+-- waits). Its gate's pills (Combat, Idle) follow its name, pick or not.
 local function family_row(pg, sid, r)
     local id = sid .. '_' .. r.key
     local n = r.count or r.tools
@@ -1821,7 +1827,22 @@ local function family_row(pg, sid, r)
     for _, tr in ipairs(r.tiers or {}) do
         tiers[#tiers + 1] = { w = S(kit.CB) + S(6) + kit.measure(tr.label, kit.fonts.text, px_tier), pre = S(8), tr = tr }
     end
-    local tier_lines = #tiers > 0 and flow(tiers, pg.lx, pg.right, S(4)) or 0
+    local tier_lines = 0
+    if r.heal_mods then
+        -- Each tier on its own line, its own stratagems after it, in a column past the widest tier's name.
+        local col = 0
+        for _, it in ipairs(tiers) do col = math.max(col, it.w) end
+        col = pg.lx + col + S(12)
+        for _, it in ipairs(tiers) do
+            it.x, it.line, it.chips = pg.lx, tier_lines + 1, {}
+            for _, m in ipairs(it.tr.mods or {}) do it.chips[#it.chips + 1] = { w = kit.chip_width(m.label), m = m } end
+            local n = #it.chips > 0 and flow(it.chips, col, pg.right, S(4)) or 1
+            for _, ch in ipairs(it.chips) do ch.line = ch.line + tier_lines end
+            tier_lines = tier_lines + n
+        end
+    elseif #tiers > 0 then
+        tier_lines = flow(tiers, pg.lx, pg.right, S(4))
+    end
     local pick_lines = r.choices and 1 or 0
     local lines = pick_lines + tlines + mod_lines + tier_lines
     local y0, h = pg.y, S(ROW_H) + lines * S(CHIP_LINE) + (lines > 0 and S(4) or 0)
@@ -1881,9 +1902,9 @@ local function family_row(pg, sid, r)
         else
             local m = it.m
             if kit.chip(m.label .. '##' .. id .. '_mod_' .. m.name, it.x, icy, it.w, m.label, m.on and 'on' or 'off', true, pg.alpha) then
-                if r.heal_mods then act.heal_mod(r.key, m.name, not m.on) else act.mod(r.key, m.name, not m.on) end
+                act.mod(r.key, m.name, not m.on)
             end
-            kit.tip(m.note and f('%s first: %s', lang.name(m.name), m.note) or lang.name(m.name))
+            kit.tip(mod_tip(m))
         end
     end
     line_i = line_i + mod_lines
@@ -1894,6 +1915,14 @@ local function family_row(pg, sid, r)
         kit.tip(t(tr.wakes and WAKE_TIP or TIER_TIP))
         kit.text_mid(pg.dl, it.x + S(kit.CB) + S(6), icy, tr.label, r.on and tr.on and P.text2 or P.dim, kit.fonts.text,
             px_tier, pg.alpha)
+        for _, ch in ipairs(it.chips or {}) do
+            local m, ccy = ch.m, top + (line_i + ch.line - 1) * S(CHIP_LINE)
+            if kit.chip(m.label .. '##' .. id .. '_' .. tr.name .. '_mod_' .. m.name, ch.x, ccy, ch.w, m.label,
+                    m.on and 'on' or 'off', true, pg.alpha) then
+                act.heal_mod(r.key, tr.name, m.name, not m.on)
+            end
+            kit.tip(mod_tip(m))
+        end
     end
 end
 

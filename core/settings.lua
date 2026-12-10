@@ -6,7 +6,8 @@
     use ("Regen (keep up)", when one family has several):
         rows[key] = { on = bool, pick = action name or nil (= best tier),
                       targets = { [party or alliance slot] = true, [tracked name] = true },  -- buffs only
-                      mods = { [modifier name] = true },  -- buffs and heals: stratagems, Embolden fired first
+                      mods = { [modifier name] = true },  -- buffs: stratagems, Embolden fired first
+                      spell_mods = { [spell name] = { [modifier name] = true } },  -- heals: each tier's own stratagems
                       hold = true,  -- buffs only: the spell waits while one of its mods can't go
                       match = true }  -- enspells, storms: Auto, the tier matching the sky, `pick` when none does (core/sky.lua)
     A tracked player's name stays on the row after they're untracked, so tracking
@@ -209,9 +210,11 @@ function settings.buff_order(cat, cfg)
     return place
 end
 
--- The modifiers (Penury, Accession...) turned on for `a`'s row that fit `a`.
+-- The modifiers (Penury, Accession...) turned on for `a` that fit `a`: a heal's own set (Penury on Cure IV alone)
+-- when it has one, else its row's (a buff's; a heal row's saved before each tier had its own).
 function settings.mods(cat, cfg, a)
-    local on, out = settings.row(cfg, a).mods, {}
+    local r, out = settings.row(cfg, a), {}
+    local on = a.role == 'heal' and type(r.spell_mods) == 'table' and r.spell_mods[a.name] or r.mods
     if not on then return out end
     for _, m in ipairs(cat) do
         if m.role == 'modifier' and m.applies and on[m.name] and m.applies(a) then out[#out + 1] = m end

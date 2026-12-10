@@ -136,7 +136,7 @@ Keeps your chosen **runes** up with separate sets for idle, **Vallation**, **Val
 <details>
 <summary><b>Scholar</b></summary>
 
-Handles **Light/Dark Arts** and Addendum automatically, fires **stratagems** (Penury, Celerity, Perpetuance, Accession, Tranquility...) just before the spells you tag, buffs and heals alike: tag a Cure, Curaga or Regen row with Penury to halve its MP, Tranquility to lower its enmity, Celerity to cast it faster or Rapture to heal more. It can save the last charge for emergency healing. Choose **Auto** at the top of your storm's list and it casts the storm matching the zone's weather, going back to the last storm you picked when there's no elemental weather.
+Handles **Light/Dark Arts** and Addendum automatically, fires **stratagems** (Penury, Celerity, Perpetuance, Accession, Tranquility...) just before the spells you tag, buffs and heals alike: each Cure, Curaga and Regen tier has its own, so you can tag Cure IV alone with Penury to halve its MP, or another with Tranquility to lower its enmity, Celerity to cast it faster or Rapture to heal more. It can save the last charge for emergency healing. Choose **Auto** at the top of your storm's list and it casts the storm matching the zone's weather, going back to the last storm you picked when there's no elemental weather.
 </details>
 
 <details>

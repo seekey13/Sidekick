@@ -234,8 +234,9 @@ end
 -- Modifier chips (SCH's stratagems, RUN's Embolden): each one in the catalog that fits one of
 -- the row's spells, labelled with its full name ('Penury', 簡素清貧の章). A heal row's (`heal`): those that fit
 -- one of its heals and are marked `heal` (SCH's stratagems), none that spreads (Accession: healing's own call).
-local function mod_chips(acts, r, modifiers, heal)
-    local on, out = r.mods or {}, {}
+local function mod_chips(acts, r, modifiers, heal, on)
+    local out = {}
+    on = on or r.mods or {}
     for _, m in ipairs(modifiers) do
         local fits = false
         for _, a in ipairs(acts) do
@@ -251,21 +252,28 @@ end
 -- A heal row's tiers, a checkbox each (heal.never): healing uses only those left ticked, waking any of them that
 -- wakes. Only for a row with more than one (Cure, Curaga, Regen, the waltzes, Drain, Healing Ruby), in the catalog's
 -- order, one per name. A Ready move (spent only in danger) doesn't count as a tier; an unticked one alone on its row
--- is listed, to tick again.
-local function heal_tiers(acts, cfg)
-    local out, seen, count, never = {}, {}, 0, false
+-- is listed, to tick again. With `heal_mods` (SCH's stratagems), each tier has its own chips (`mods`: those that fit
+-- it, on by its own set, else the row's), and a row with any is listed, one tier or more.
+local function heal_tiers(acts, cfg, r, heal_mods)
+    local out, seen, count, never, modded = {}, {}, 0, false, false
     for _, a in ipairs(acts) do
         if a.role == 'heal' and not seen[a.name] then
             seen[a.name] = true
             local off = settings.never_heal(cfg, a)
             if not a.charges or off then
-                out[#out + 1] = { name = a.name, label = lang.name(a.name, a.jp), on = not off, wakes = can.wakes(a) }
+                local tr = { name = a.name, label = lang.name(a.name, a.jp), on = not off, wakes = can.wakes(a) }
+                if heal_mods then
+                    local own = type(r.spell_mods) == 'table' and r.spell_mods[a.name] or nil
+                    tr.mods = mod_chips({ a }, r, heal_mods, true, own)
+                    modded = modded or tr.mods ~= nil
+                end
+                out[#out + 1] = tr
                 if not a.charges then count = count + 1 end
                 never = never or off
             end
         end
     end
-    return (count > 1 or never) and out or nil
+    return (count > 1 or never or modded) and out or nil, modded
 end
 
 -- The gate every one of `acts` has built in (can.built_gate), when they share one; nil when any has none.
@@ -301,10 +309,6 @@ local function build_row(key, acts, cfg, g, units, modifiers, outsiders, heal_mo
         row.targets = chips(acts, r, units, outsiders)
         row.mods = mod_chips(acts, r, modifiers)
         if row.mods then row.hold = r.hold == true end  -- wait for them, or go without
-    elseif heal_mods then
-        -- A heal row's stratagems (behaviors/heal.lua): set with act.heal_mod; no Hold, healing never waits.
-        row.mods = mod_chips(acts, r, heal_mods, true)
-        row.heal_mods = row.mods and true or nil
     end
     if row.choices then
         row.pick = r.pick
@@ -350,7 +354,11 @@ local function build_row(key, acts, cfg, g, units, modifiers, outsiders, heal_mo
             if not ok then row.ready, row.avail = false, lang.f('waits for %s: %s', lang.name(m.name, m.jp), lang.why(why)) end
         end
     end
-    row.tiers = heal_tiers(acts, cfg)
+    -- A heal row's stratagems (behaviors/heal.lua) are each tier's own (Penury on Cure IV alone): set with
+    -- act.heal_mod; no Hold, healing never waits.
+    local modded
+    row.tiers, modded = heal_tiers(acts, cfg, r, heal_mods)
+    row.heal_mods = modded or nil
     if acts[1].kind == 'item' then row.count = g.items and g.items[acts[1].id] or 0 end
     if acts[1].tool then row.tools = can.tools(acts[1], g) end
     return row
@@ -846,7 +854,7 @@ function model.build(g, cat, cfg, status, names)
             for _, r in ipairs(section.rows) do
                 section.has_choices = section.has_choices or r.choices ~= nil
                 section.has_targets = section.has_targets or r.targets ~= nil
-                section.has_mods = section.has_mods or r.mods ~= nil
+                section.has_mods = section.has_mods or r.mods ~= nil or r.heal_mods ~= nil
             end
         end
         if s.id == 'remove' then
@@ -887,7 +895,7 @@ local REMOTE = {
     debuffs = { 'table', 'boolean', 'string|nil' },
     pick = { 'string', 'string|nil' }, target = { 'string', 'number|string', 'boolean' },
     mod = { 'string', 'string', 'boolean' }, hold = { 'string', 'boolean' }, match = { 'string', 'boolean' },
-    heal_mod = { 'string', 'string', 'boolean' },
+    heal_mod = { 'string', 'string', 'string', 'boolean' },
     gate = { 'string', 'string|nil' },
     profile = { 'string|nil' }, save_profile = { 'string', 'boolean|nil' },
     new_profile = {}, delete_profile = { 'string' }, track = { 'string' }, untrack = { 'string' },
@@ -950,13 +958,13 @@ local function chipped(cat, key)
     return false
 end
 
--- Whether `name` is a modifier of this job's a heal row takes (`heal`, none that spreads) that fits one of row `key`'s heals:
--- act.heal_mod makes a heal row on, as it is by default.
-local function heal_modded(cat, key, name)
+-- Whether `name` is a modifier of this job's a heal row takes (`heal`, none that spreads) that fits `spell`, one of
+-- row `key`'s heals: act.heal_mod makes a heal row on, as it is by default.
+local function heal_modded(cat, key, spell, name)
     for _, m in ipairs(cat or {}) do
         if m.role == 'modifier' and m.name == name and m.applies and m.heal and not m.spreads then
             for _, a in ipairs(cat) do
-                if a.role == 'heal' and settings.key(a) == key and m.applies(a) then return true end
+                if a.role == 'heal' and a.name == spell and settings.key(a) == key and m.applies(a) then return true end
             end
         end
     end
@@ -997,7 +1005,7 @@ function model.apply(act, cfg, call, cat)
     if fn == 'section' and (a == 'ui' or type(cfg[a]) ~= 'table' or type(cfg[a].on) ~= 'boolean') then return false end
     if CHIPS[fn] and not chipped(cat, a) then return false end
     if fn == 'match' and not matchable(cat, a) then return false end
-    if fn == 'heal_mod' and not heal_modded(cat, a, b) then return false end
+    if fn == 'heal_mod' and not heal_modded(cat, a, b, call[4]) then return false end
     if fn == 'gate' and not (gated(cat, a) and (b == nil or GATES[b])) then return false end
     -- A target's slot is an integer 0-17, or a tracked player's name.
     if fn == 'target' and type(b) == 'number' and (b % 1 ~= 0 or b < 0 or b > 17) then return false end
@@ -1123,12 +1131,18 @@ function model.actions(cfg, status, changed, tracking, send, theme)
         r.mods = r.mods or {}
         flag(r.mods, name, on)
     end)
-    -- A heal row's modifier (a stratagem: 'Penury', 'Tranquility'...), fired before each of its heals that it fits
-    -- (behaviors/heal.lua), on or off by `on` (toggled without it). A heal row is on by default, so it's made on.
-    act.heal_mod = saving(function (key, name, on)
+    -- A heal's modifier (a stratagem: 'Penury' on 'Cure IV'), fired before each cast of that heal (behaviors/heal.lua),
+    -- on or off by `on` (toggled without it). Each heal of row `key` has its own set, made from the row's (one saved
+    -- before each tier had its own) the first time. A heal row is on by default, so it's made on.
+    act.heal_mod = saving(function (key, spell, name, on)
         local r = saved_row(cfg, key, true)
-        r.mods = r.mods or {}
-        flag(r.mods, name, on)
+        r.spell_mods = r.spell_mods or {}
+        local set = r.spell_mods[spell]
+        if not set then
+            set = util.copy(r.mods or {})
+            r.spell_mods[spell] = set
+        end
+        flag(set, name, on)
     end)
     -- Whether a row's spell waits while one of its modifiers can't go with it (Hold), or goes without (the default).
     act.hold = saving(function (key, on) saved_row(cfg, key, false).hold = on or nil end)
