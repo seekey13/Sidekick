@@ -907,8 +907,9 @@ test('a remote setting is one of the window\'s, held to its slider\'s range', fu
     eq({ set('roll.risk', 'highest'), cfg.roll.risk, set('buff.hold_aoe', true), cfg.buff.hold_aoe, set('heal.focus', 'A') },
        { true, 'highest', true, true, true })
     for path in pairs(model.REMOTE_SET) do  -- every one is a real setting
-        local part, key = path:match('^(%w+)%.(.+)$')
-        eq(cfg[part][key] ~= nil, true, path)
+        local t = cfg
+        for part in path:gmatch('[^.]+') do t = t[part] end
+        eq(t ~= nil, true, path)
     end
 end)
 

@@ -14,7 +14,8 @@
     core/removal.lua); another remover may still try it.
     Divine Caress (a remove_mod row, opt-in) goes just before a -na spell when it can, fired
     first by the engine as a buff's modifiers are; never for someone Doomed, whose Cursna
-    can't wait for it.
+    can't wait for it. A remover that costs TP (Healing Waltz) leaves heal.tp_reserve while
+    its chip is on (can.spare_tp), and is named in mem.tp_held when that alone holds it back.
 ]]--
 
 local can = require('core.can')
@@ -107,17 +108,20 @@ return function (g, cat, cfg, mem)
             local skip = skip_of(rm, u)
             for _, a in ipairs(removers) do
                 if clears(a, u, skip, g.me) and not (unanswered and a.kind == 'item') and can.use(a, g) then
+                    local intent
                     if can.self_only(a) then
                         if u.kind == 'self' and a.area == 0 then
-                            local intent = { action = a, why = u.name }
+                            intent = { action = a, why = u.name }
                             if a.kind == 'item' then intent.sent = function (now) mem.item_at = now end end
-                            return intent
                         elseif a.area > 0 and can.in_party(u) and can.near(u, ESUNA_RADIUS) then
-                            return { action = a, why = ('%s near you'):format(u.name) }
+                            intent = { action = a, why = ('%s near you'):format(u.name) }
                         end
                     elseif can.reach(a, u) then
-                        return { action = a, target = u, mods = mods_for(a, u, mods), why = u.name }
+                        intent = { action = a, target = u, mods = mods_for(a, u, mods), why = u.name }
                     end
+                    -- Healing Waltz leaves heal.tp_reserve while its chip is on; /sk plan names it (core/engine.lua).
+                    if intent and can.spare_tp(a, g, cfg.heal, 'remove') then return intent end
+                    if intent then mem.tp_held = mem.tp_held or { action = a } end
                 end
             end
         end

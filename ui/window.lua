@@ -1173,6 +1173,34 @@ local function heal_targets(pg, h)
     end)
 end
 
+-- heal.tp_reserve and the chips naming what keeps it, greyed and dead while it's 0.
+local TP_RESERVE_TIP = 'Waltzes leave this much TP for weapon skills and steps. Critical heals and waking always may '
+    .. 'spend it.'
+local function tp_reserve(pg, h)
+    slider(pg, 'Keep TP', 'heal.tp_reserve', h.tp_reserve, TP_RESERVE_TIP)
+    local off, keep = h.tp_reserve == 0, {}
+    local cy = line(pg, t('Kept by'), t('What leaves the TP: untick to let it spend it.'), nil, off and P.dim or nil)
+    local x0 = pg.lx + kit.measure(t('Kept by'), kit.fonts.text, S(BODY)) + S(16)
+    local items = {}
+    for i, c in ipairs(h.tp_keep) do
+        items[i] = { w = kit.chip_width(c.label), c = c }
+        keep[c.key] = c.on
+    end
+    local n = flow(items, x0, pg.right, S(4))
+    if n > 1 then line(pg, nil, nil, (n - 1) * S(CHIP_LINE)) end
+    for _, it in ipairs(items) do
+        local c = it.c
+        if kit.chip(c.key .. '##sk_tp_keep_' .. c.key, it.x, cy + (it.line - 1) * S(CHIP_LINE), it.w, c.label,
+                c.on and 'on' or 'off', not off, off and pg.alpha * 0.45 or pg.alpha) then
+            act.set('heal.tp_keep.' .. c.key, not c.on)
+        end
+        kit.tip(t(c.tip))
+    end
+    if not off and keep.danger and not keep.efficient then
+        note(pg, t('Efficient heals spend the TP before anyone is under Danger under.'), P.amber)
+    end
+end
+
 local function draw_heal_settings(view, pg)
     local h = view.heal
     local off = function (key)
@@ -1192,6 +1220,7 @@ local function draw_heal_settings(view, pg)
     slider(pg, 'Cure potency +', 'heal.cure_potency', h.cure_potency, 'Cure potency % from gear, until a cure has been seen healing.', '%')
     slider(pg, 'Waltz potency +', 'heal.waltz_potency', h.waltz_potency, 'Waltz potency % from gear, until a waltz has been seen healing.', '%')
     slider(pg, 'Regen potency +', 'heal.regen_potency', h.regen_potency, 'HP per Regen tick from gear.')
+    if h.waltzes then tp_reserve(pg, h) end
     if h.stratagems then
         switch(pg, 'Keep a stratagem for healing', 'heal.reserve', h.reserve,
             'Buff rows never spend the last stratagem charge, so healing has one for Accession or Rapture.')

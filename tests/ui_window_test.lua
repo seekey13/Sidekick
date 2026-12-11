@@ -2389,6 +2389,44 @@ test('Classic: Resource Recovery aims Devotion, Lowest MP for no one in particul
     eq({ err, err2, err3, picked, listed, cfg.recover.target, without }, { nil, nil, nil, 'A', true, '', false })
 end)
 
+test('DNC: Keep TP and the chips of what keeps it, under Heal, only with a waltz; dead while 0', function ()
+    open_settings()
+    local dnc = fake.catalog(19, 75, 1, 37, { 'Curing Waltz', 'Healing Waltz' })
+    local cfg, st = settings.defaults(), status()
+    local function view(list) return model.build(snap(), list or dnc, cfg, st, NAMES) end
+    eq(render(cfg, st, on('Heal', { ['Keep TP##sk_heal_tp_reserve'] = 1000 }), view()), 1)
+    eq(cfg.heal.tp_reserve, 1000)
+    eq({ button('efficient##sk_tp_keep_efficient'), button('danger##sk_tp_keep_danger'),
+         button('remove##sk_tp_keep_remove') }, { true, true, true })
+    eq(render(cfg, st, on('Heal', { ['efficient##sk_tp_keep_efficient'] = true }), view()), 1)
+    eq(cfg.heal.tp_keep.efficient, false)
+    render(cfg, st, on('Heal'), view())
+    eq(drew('Efficient heals spend the TP before anyone is under Danger under.'), true)
+    -- no Healing Waltz (a /DNC under 25): no chip for it
+    render(cfg, st, on('Heal'), view(fake.catalog(3, 75, 19, 20, { 'Curing Waltz' })))
+    eq({ button('danger##sk_tp_keep_danger'), button('remove##sk_tp_keep_remove') }, { true, false })
+    cfg.heal.tp_reserve = 0
+    eq(render(cfg, st, on('Heal', { ['danger##sk_tp_keep_danger'] = true }), view()), 0)  -- off: dead
+    eq(cfg.heal.tp_keep.danger, true)
+    eq(render(cfg, st, on('Heal', { ['Keep TP##sk_heal_tp_reserve'] = 500 })), 0)  -- WHM: not drawn
+end)
+
+test('Classic: TP Reserve and its chips, only with a waltz', function ()
+    local classic = themes.get('classic')
+    local was_shown = settings_shown
+    local dnc = fake.catalog(19, 75, 1, 37, { 'Curing Waltz', 'Healing Waltz' })
+    local cfg, st = settings.defaults(), status({ settings = true })
+    cfg.heal.tp_reserve = 1000
+    handlers.CollapsingHeader = function () return true end
+    local err = draw(classic.ui, cfg, st, { ['Healing Waltz##sk_tp_keep_remove'] = true }, model.build(snap(), dnc, cfg, st, NAMES))
+    local drawn = has(frame.args.Button, 'Efficient heals##sk_tp_keep_efficient')
+    local err2 = draw(classic.ui, cfg, st, {}, model.build(snap(), cat, cfg, st, NAMES))  -- WHM: no waltz
+    local without = has(frame.args.Button, 'Efficient heals##sk_tp_keep_efficient')
+    handlers.CollapsingHeader = nil
+    render(settings.defaults(), status({ settings = was_shown }))
+    eq({ err, err2, drawn, cfg.heal.tp_keep.remove, without }, { nil, nil, true, false, false })
+end)
+
 test('SCH: Keep a stratagem for healing, under Heal, only for a job with stratagems', function ()
     open_settings()
     local sch = fake.catalog(20, 75, 5, 37, { 'Light Arts', 'Penury', 'Accession' })

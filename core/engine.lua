@@ -145,7 +145,7 @@ end
 
 -- The intent for now, or nil and why not; with `only_free`, the free behaviors' alone.
 local function decide(g, cat, cfg, mem, only_free)
-    mem.gather, mem.waiting = nil, nil
+    mem.gather, mem.waiting, mem.tp_held = nil, nil, nil
     g = expecting(util.overlay(g, { gates = cfg.gates, units = supported(g.units), everyone = g.units }), mem)  -- the rows' Combat and Idle, for can.gate
     -- A mount, else the first of a town or AFK sleep: the reason given, over any gate after it.
     local mounted, pause
@@ -170,11 +170,12 @@ local function decide(g, cat, cfg, mem, only_free)
             end
         end
     end
-    local w, h = mem.gather, mem.waiting
+    local w, h, tp = mem.gather, mem.waiting, mem.tp_held
     local away = w and (w.who.dist and ('%.1fy away'):format(w.who.dist) or 'not in sight')
     return nil, mounted or pause or g.resting and 'resting' or holding and 'waiting for a cure'
         or w and ('holding %s: %s %s'):format(w.action.name, w.who.name, away)
         or h and ('holding %s for %s'):format(h.action.name, h.mod.name)
+        or tp and ('holding %s: TP reserve'):format(tp.action.name)
         or invisible and 'invisible' or 'nothing to do'
 end
 

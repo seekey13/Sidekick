@@ -357,6 +357,17 @@ local ok, err = pcall(function ()
         e.sk('/sk follow B')
     end)
 
+    test('/sk tpreserve sets the TP waltzes leave, held to 0-3000; off is 0; none says what it is', function ()
+        local h
+        for _, file in pairs(e.files) do h = h or file.heal end
+        eq({ e.sk('/sk tpreserve'), h.tp_reserve }, { 'TP reserve off.', 0 })
+        eq({ e.sk('/sk tpreserve 1500'), h.tp_reserve }, { 'Waltzes leave 1500 TP.', 1500 })
+        eq({ e.sk('/sk tpreserve'), h.tp_reserve }, { 'Waltzes leave 1500 TP.', 1500 })
+        eq({ e.sk('/sk tpreserve 9999'), h.tp_reserve }, { 'Waltzes leave 3000 TP.', 3000 })
+        eq({ e.sk('/sk tpreserve lots'), h.tp_reserve }, { '/sk tpreserve <0-3000|off>', 3000 })
+        eq({ e.sk('/sk tpreserve OFF'), h.tp_reserve }, { 'TP reserve off.', 0 })
+    end)
+
     test('/sk devotion <name> aims Devotion at that member, spelled as the game does; off at the lowest; never you', function ()
         local r
         for _, file in pairs(e.files) do r = r or file.recover end
