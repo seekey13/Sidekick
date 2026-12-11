@@ -8,6 +8,8 @@
       can.command(a, u, j, bt, at) the chat command that does it
       can.spare_hp(a, g, cfg)  can you pay what `a` costs in HP
       can.tp(a, g)             the TP `a` needs from you now
+      can.tp_kept(h, use)      the TP to leave when spending it on `use` (heal.tp_reserve)
+      can.spare_tp(a, g, h, use) can `a` spend its TP on `use` and leave that
       can.tools(a, g)          how many casts of `a` the tools you carry pay for
       can.gate(a, g)           'combat' | 'idle' | nil: when `a` may go, built in or set on its row
     `a` is a catalog record, `u` a unit and `g` the snapshot from core/game.lua.
@@ -112,6 +114,18 @@ end
 -- The TP `a` needs from you now: its own, unless a job module waives some
 -- (core/jobs.lua: `tp`, Trance's).
 function can.tp(a, g) return hook('tp', a, g) or math.max(a.tp or 0, 0) end
+
+-- The TP to leave when spending it on `use` (a healing band, or 'remove'): heal.tp_reserve while its chip
+-- is on (heal.tp_keep, core/settings.lua), else none. Critical and waking have no chip: they keep none.
+function can.tp_kept(h, use)
+    return h.tp_keep[use] and h.tp_reserve or 0
+end
+
+-- Whether `a` can spend its TP on `use` now and leave what that keeps. A free one (Trance) always can.
+function can.spare_tp(a, g, h, use)
+    local tp = can.tp(a, g)
+    return tp == 0 or g.me.tp - tp >= can.tp_kept(h, use)
+end
 
 -- How many casts of `a` (one with a `tool`) the tools you carry pay for
 -- (core/jobs.lua: `tools`); else the tool itself, counted in your inventory.

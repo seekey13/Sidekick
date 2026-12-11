@@ -105,3 +105,110 @@ test('finishing moves: Reverse Flourish at five or more, No Foot Rise under five
         eq(decide(g, cfg), nil)
     end
 end)
+
+-- TP reserve (heal.tp_reserve, can.tp_kept): waltzes leave it for what its chips name; critical, waking,
+-- Trance and Contradance spend it. DNC/WAR, so no subjob cure steps in.
+local WAR, SLEEP, POISON, CONTRADANCE = 1, 2, 3, 582
+local bare = fake.catalog(DNC, 75, WAR, 37, { 'Curing Waltz', 'Curing Waltz II', 'Curing Waltz III',
+    'Curing Waltz IV', 'Divine Waltz', 'Healing Waltz', 'Contradance' })
+
+-- DNC 75 / WAR 37 at `tp` with `others`, on `buffs`; `waits` as fake.snap's.
+local function war(tp, others, buffs, waits)
+    local g = fake.snap(others, { main = DNC, main_lv = 75, sub = WAR, sub_lv = 37 }, waits)
+    g.me.tp = tp
+    for _, id in ipairs(buffs or {}) do g.me.buffs[id] = true end
+    return g
+end
+
+-- The defaults with heal.tp_reserve at `reserve` and `keep` over heal.tp_keep.
+local function reserving(reserve, keep)
+    local cfg = settings.defaults()
+    cfg.heal.tp_reserve = reserve
+    for k, v in pairs(keep or {}) do cfg.heal.tp_keep[k] = v end
+    return cfg
+end
+
+test('can.tp_kept: the reserve for a use whose chip is on; none for critical, waking or a chip off', function ()
+    local h = reserving(1000, { danger = false }).heal
+    eq({ can.tp_kept(h, 'efficient'), can.tp_kept(h, 'danger'), can.tp_kept(h, 'remove'),
+         can.tp_kept(h, 'critical'), can.tp_kept(h, 'wake') }, { 1000, 0, 1000, 0, 0 })
+    local g = war(1350)
+    eq({ can.spare_tp(named(bare, 'Curing Waltz II'), g, h, 'efficient'),
+         can.spare_tp(named(bare, 'Curing Waltz III'), g, h, 'efficient'),
+         can.spare_tp(named(bare, 'Curing Waltz III'), g, h, 'danger') }, { true, false, true })
+    eq(can.spare_tp(named(bare, 'Curing Waltz IV'), war(0, {}, { TRANCE }), h, 'efficient'), true)  -- free
+end)
+
+test('TP reserve: off at 0; a waltz goes only with the TP left over it, the biggest that leaves it', function ()
+    local hurt = { { name = 'A', hpp = 45 } }
+    eq(decide(snap(1350, {}, hurt)), '/ja "Curing Waltz IV" 101')
+    eq(fake.decide(snap(1350, {}, hurt), cat, reserving(1000)), '/ja "Curing Waltz II" 101')  -- leaves 1000
+    eq(fake.decide(snap(1100, {}, hurt), cat, reserving(1000)), '/ma "Cure III" 101')         -- the subjob's cure
+    eq(fake.decide(war(1350, { { name = 'A', hpp = 65 } }), bare, reserving(1000)), '/ja "Curing Waltz II" 101')
+end)
+
+test('TP reserve: nothing left to spend says why in /sk plan', function ()
+    local cmd, why = fake.decide(war(1100, { { name = 'A', hpp = 45 } }), bare, reserving(1000))
+    eq({ cmd, why }, { nil, 'holding Curing Waltz IV: TP reserve' })
+    cmd, why = fake.decide(war(1100, { { name = 'A', hpp = 65 } }), bare, reserving(1000))
+    eq({ cmd, why }, { nil, 'holding Curing Waltz III: TP reserve' })
+    eq(select(2, fake.decide(war(1100, { { name = 'A', hpp = 90 } }), bare, reserving(1000))), 'nothing to do')
+end)
+
+test('TP reserve: spent under critical, under Trance (free) and with Contradance up (not to waste it)', function ()
+    eq(fake.decide(war(1100, { { name = 'A', hpp = 20 } }), bare, reserving(1000)), '/ja "Contradance" <me>')
+    eq(fake.decide(war(1100, { { name = 'A', hpp = 20 } }, { CONTRADANCE }), bare, reserving(1000)),
+       '/ja "Curing Waltz IV" 101')
+    -- lifted into danger by someone else before the boosted waltz went: boosted, a smaller one does, and still
+    -- spends the reserve (1100 - 500)
+    eq(fake.decide(war(1100, { { name = 'A', hpp = 45 } }, { CONTRADANCE }), bare, reserving(1000)),
+       '/ja "Curing Waltz III" 101')
+    eq(fake.decide(war(0, { { name = 'A', hpp = 45 } }, { TRANCE }), bare, reserving(1000)), '/ja "Curing Waltz IV" 101')
+end)
+
+test('TP reserve: its chips, one band at a time', function ()
+    local danger, chip = { { name = 'A', hpp = 45 } }, { { name = 'A', hpp = 65 } }
+    local no_danger, no_efficient = reserving(1000, { danger = false }), reserving(1000, { efficient = false })
+    eq(fake.decide(war(1100, danger), bare, no_danger), '/ja "Curing Waltz IV" 101')
+    eq(fake.decide(war(1100, chip), bare, no_danger), nil)
+    eq(fake.decide(war(1100, chip), bare, no_efficient), '/ja "Curing Waltz III" 101')
+    eq(fake.decide(war(1100, danger), bare, no_efficient), nil)
+end)
+
+test('TP reserve: a waltz it would hold back once ready never makes danger healing wait', function ()
+    local waits = { ['Curing Waltz'] = 10, ['Curing Waltz II'] = 10, ['Curing Waltz III'] = 10,
+                    ['Curing Waltz IV'] = 10, ['Divine Waltz'] = 10 }
+    local hurt = { { name = 'A', hpp = 45 } }
+    eq(select(2, fake.decide(war(1100, hurt, {}, waits), bare, reserving(0))), 'waiting for a cure')
+    eq(select(2, fake.decide(war(1100, hurt, {}, waits), bare, reserving(1000))), 'nothing to do')
+end)
+
+test('TP reserve: efficient healing weighs a waltz by the TP over it', function ()
+    local cfg = reserving(0)
+    cfg.rows.Regen = { on = false }
+    local function at(reserve)
+        cfg.heal.tp_reserve = reserve
+        local g = snap(1350, {}, { { name = 'A', hpp = 60 } })
+        g.me.mp = 100
+        return fake.decide(g, cat, cfg)
+    end
+    eq(at(0), '/ja "Curing Waltz III" 101')
+    eq(at(800), '/ma "Cure III" 101')  -- 500 of the 550 over 800 costs more than 46 of 100 MP
+end)
+
+test('TP reserve: Healing Waltz leaves it while its chip is on', function ()
+    local poisoned = { { name = 'A', buffs = { [POISON] = true } } }
+    eq(fake.decide(war(300, poisoned), bare, reserving(0)), '/ja "Healing Waltz" 101')
+    eq({ fake.decide(war(300, poisoned), bare, reserving(200)) }, { nil, 'holding Healing Waltz: TP reserve' })
+    eq(fake.decide(war(400, poisoned), bare, reserving(200)), '/ja "Healing Waltz" 101')
+    eq(fake.decide(war(300, poisoned), bare, reserving(200, { remove = false })), '/ja "Healing Waltz" 101')
+end)
+
+test('TP reserve: waking spends it, a sleeper in danger too', function ()
+    eq(fake.decide(war(300, { { name = 'A', buffs = { [SLEEP] = true } } }), bare, reserving(1000)),
+       '/ja "Curing Waltz" 101')
+    eq(fake.decide(war(1100, { { name = 'A', hpp = 45, buffs = { [SLEEP] = true } } }), bare, reserving(1000)),
+       '/ja "Curing Waltz" 101')
+    eq(fake.decide(snap(1000, {}, { { name = 'A', buffs = { [SLEEP] = true } } }), cat, reserving(1000)),
+       '/ma "Cure" 101')  -- a cheaper cure still wakes first
+end)

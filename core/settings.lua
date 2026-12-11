@@ -36,7 +36,10 @@ local DEFAULTS = {
              focus = '', focus_threshold = 85, focus_danger = 60, focus_critical = 40, skip = {}, never = {},
              cure_potency = 0, waltz_potency = 0,  -- +% from gear
              regen_potency = 0,                    -- +HP per Regen tick from gear
-             reserve = false },  -- SCH: buff rows leave the last stratagem charge for healing (as v2's, opt-in)
+             reserve = false,  -- SCH: buff rows leave the last stratagem charge for healing (as v2's, opt-in)
+             -- Waltzes leave this much TP for weapon skills and steps (0: off), for what keeps it: efficient
+             -- heals, danger heals, removal (Healing Waltz). Critical heals and waking always may spend it (can.tp_kept).
+             tp_reserve = 0, tp_keep = { efficient = true, danger = true, remove = true } },
     -- skip = { [status name] = true }: debuffs left on everyone without a set of their own.
     -- off = { [name] = true }: removal leaves that player alone, Doom too.
     -- own = { [name] = { set = true, skip = { [status] = true } } }: that player's debuffs, instead of skip.

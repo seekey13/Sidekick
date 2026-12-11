@@ -644,6 +644,7 @@ ja.patterns = {
     { '^(.+) is due$', '%1 の歌い直し' },
     { '^(.+): one shadow left$', '%1: 分身残り1枚' },
     -- the engine's reasons for nothing (core/engine.lua)
+    { '^holding (.-): TP reserve$', '%1待機: TP温存', { 'name' } },
     { '^holding (.-): (.+) ([%d%.]+)y away$', '%1待機: %2 %3y先', { 'name' } },
     { '^holding (.-): (.+) not in sight$', '%1待機: %2 が見えない', { 'name' } },
     { '^holding (.+) for (.+)$', '%1: %2待ち', { 'name', 'name' } },
