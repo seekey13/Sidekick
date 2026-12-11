@@ -179,6 +179,17 @@ ja.words = {
     ['Untick to never heal with it; the other tiers still go, and it still wakes a sleeper.'] =
         'オフにすると回復には使いません。他の段階は使います。睡眠中のメンバーを起こすのには使います。',
     ['Untick to never heal with it; the other tiers still go.'] = 'オフにすると回復には使いません。他の段階は使います。',
+    ['Keep TP'] = 'TP温存',
+    ['Waltzes leave this much TP for weapon skills and steps. Critical heals and waking always may spend it.'] =
+        'ワルツはこのTPをウェポンスキルやステップのために残します。瀕死の回復と起こすときは使います。',
+    ['Kept by'] = '温存する対象', ['What leaves the TP: untick to let it spend it.'] = 'TPを残すもの: オフにするとそのTPを使います。',
+    ['Efficient heals'] = '効率回復', ['Danger heals'] = '危険回復',
+    ['Heals for chip damage, from Danger under up to Heal under, leave the TP.'] =
+        '危険ラインから回復ラインまでの小さなダメージの回復はTPを残します。',
+    ['Heals under Danger under, over Critical under, leave the TP.'] = '危険ライン未満、瀕死ライン以上の回復はTPを残します。',
+    ['Removing debuffs leaves the TP.'] = '弱体回復はTPを残します。',
+    ['Efficient heals spend the TP before anyone is under Danger under.'] =
+        '誰かが危険ラインを下回る前に、効率回復がTPを使ってしまいます。',
     ['Keep a stratagem for healing'] = '回復用に戦術魔道書を1回残す',
     ['Buff rows never spend the last stratagem charge, so healing has one for Accession or Rapture.'] =
         '強化の行は戦術魔道書の最後の1回を使わず、女神降臨の章や意気昂然の章のために回復用に残します。',

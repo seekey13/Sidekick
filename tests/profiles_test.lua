@@ -188,3 +188,16 @@ test('the view lists the profiles and the loaded one; act loads, saves, renames,
         { job = function () return 'WHM' end, statuses = {} })
     eq(view.profiles, { names = { 'Dynamis' } })
 end)
+
+test('a profile keeps the TP reserve and what keeps it; one saved before them loads the defaults', function ()
+    local cfg = cfg_with(function (c) c.heal.tp_reserve, c.heal.tp_keep.danger = 1000, false end)
+    profiles.save(cfg, 'EXP')
+    cfg.heal.tp_reserve, cfg.heal.tp_keep.danger = 0, true
+    profiles.load(cfg, 'EXP')
+    eq({ cfg.heal.tp_reserve, cfg.heal.tp_keep }, { 1000, { efficient = true, danger = false, remove = true } })
+    cfg.profiles.Old = settings.defaults()
+    cfg.profiles.Old.heal.tp_reserve, cfg.profiles.Old.heal.tp_keep = nil, nil
+    cfg.profiles.Old.ui = nil
+    profiles.load(cfg, 'Old')
+    eq({ cfg.heal.tp_reserve, cfg.heal.tp_keep }, { 0, { efficient = true, danger = true, remove = true } })
+end)
