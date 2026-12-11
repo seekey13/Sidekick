@@ -972,6 +972,30 @@ test('the arrow\'s label points at the card the next action is for: amber runnin
     eq(#calls('AddTriangleFilled', 'background'), 0)
 end)
 
+test('your queued command (Queue my commands) shows at your card in teal and in the title\'s tooltip; Classic under '
+    .. 'its header', function ()
+    close_settings()
+    local held = { command = '/ja "Provoke" <t>', name = 'Provoke', kind = 'ja', left = 7.2 }
+    local st = status({ running = true, intent = false, sent = {}, held = held })
+    render(bars_only(), st)
+    eq(fill('Queued:Provoke 8s', 'background'), u32(P.ink))
+    local arrow = calls('AddTriangleFilled', 'background')
+    eq({ #arrow, arrow[1].args[1][2], arrow[1].args[4] }, { 1, 50 + 25 + 36, u32(P.teal) })  -- your card, its middle
+    eq(tipped('Queued: /ja "Provoke" <t> (8s)'), true)
+    render(bars_only(), status({ running = true, intent = false, sent = {} }))
+    eq(fill('Queued:Provoke 8s', 'background'), nil)
+    eq(draw(require('ui.classic'), settings.defaults(), status({ running = true, held = held })), nil)
+    eq(tipped('Queued: Provoke (8s)'), true)
+end)
+
+test('UI / Log: Queue my commands is on by default and switches off', function ()
+    open_settings()
+    local cfg, st = settings.defaults(), status()
+    eq(cfg.ui.hold_commands, true)
+    eq(render(cfg, st, on('UI / Log', { ['Queue my commands##sk_ui_hold_commands'] = true })), 1)
+    eq(cfg.ui.hold_commands, false)
+end)
+
 -- The pills drawn in `color` on the background list (or `list`): each one's AddRectFilled arguments.
 local function pills(color, list)
     local out = {}

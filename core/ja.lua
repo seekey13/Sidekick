@@ -450,6 +450,23 @@ ja.words = {
         .. 'it.'] =
         'エリアを移動するたびに（ログイン・ログアウトも）自動操作を停止します。移動先では開始するまで停止したままです。',
     ['Always load stopped'] = '常に停止状態で読み込む',
+    ['Queue my commands'] = '自分のコマンドを予約',
+    ['While automation runs, your own /ja, /ma, /ws, /ra and /item (typed, a macro, or Multisend) wait for '
+        .. 'Sidekick\'s cast to land and go first, instead of failing. One at a time: a newer one replaces it. Shown on '
+        .. 'your HUD card till it goes; dropped after 10 s. Off: they go straight to the game.'] =
+        '自動操作中、自分の /ja、/ma、/ws、/ra、/item（入力・マクロ・Multisend）は失敗せず、Sidekickの詠唱が終わるのを待って最優先で実行されます。'
+        .. '予約は1つだけで、新しいコマンドが前のものを置き換えます。実行されるまでHUDの自分のカードに表示され、10秒で破棄されます。'
+        .. 'オフなら、そのままゲームに送られます。',
+    ['Queued: %s (%ds)'] = '予約: %s（%d秒）', ['Queued:%s %ds'] = '予約:%s %d秒',
+    ['Queued until Sidekick is free: %s'] = 'Sidekickの手が空くまで予約しました: %s',
+    ['Queued in place of %s: %s'] = '%sの代わりに予約しました: %s',
+    ['Queued command dropped: %s.'] = '予約したコマンドを破棄しました: %s。',
+    ['you zoned'] = 'エリアを移動しました', ['automation stopped'] = '自動操作が停止しました',
+    ['Queued command dropped, not sent within %d s: %s'] = '%d秒以内に送れなかったため予約を破棄しました: %s',
+    ['Queued weapon skill dropped, %d TP: %s'] = 'TPが%dのためWSの予約を破棄しました: %s',
+    ['Queued weapon skill dropped, not engaged: %s'] = '戦闘中でないためWSの予約を破棄しました: %s',
+    ['Queued command dropped, on recast for %d s: %s'] = 'リキャストがあと%d秒のため予約を破棄しました: %s',
+    ['your queued command'] = '予約したコマンド', ['queued'] = '予約', ['Queued'] = '予約', ['your command'] = '自分のコマンド',
     ['Start stopped each time Sidekick loads. Off: automation comes back as it was when Sidekick last ran, running '
         .. 'or stopped.'] =
         'Sidekickを読み込むたびに停止した状態で始まります。オフなら、前回Sidekickが動いていたときの状態（実行中か停止中か）に戻ります。',

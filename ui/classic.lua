@@ -1459,7 +1459,18 @@ local function run_menu(c)
     changed, on = check('Stop after zone##sk_zone_stop', c.ui.zone_stop == true)
     if changed then c.mine.set('ui.zone_stop', on) end
     tip('Stop automation whenever you change zones,\nlogging in and out too.')
+    changed, on = check('Queue my commands##sk_hold_commands', c.ui.hold_commands ~= false)
+    if changed then c.mine.set('ui.hold_commands', on) end
+    tip('While running, your own /ja, /ma, /ws, /ra and /item wait\nfor Sidekick\'s cast to land, then go first.\n'
+        .. 'One at a time; dropped after 10 s.')
     end_popup()
+end
+
+-- Your command queued while Sidekick is busy (core/hold.lua), on a line of its own till it goes.
+local function queued_line(v)
+    if not v.held then return end
+    colored(YELLOW, ('Queued: %s (%ds)'):format(v.held.text, v.held.left))
+    tip(v.held.command)
 end
 
 -- `widget`: drawn in the widget, which sizes itself to its contents, so Track Target keeps one place.
@@ -1489,6 +1500,7 @@ local function header(c, widget)
         if imgui.Button('Track Target##sk_track', { TRACK_W, 0 }) then c.act.track(who) end
         tip(TIP.tracked)
     end
+    queued_line(v)
 end
 
 -- The tracked players, under the header: [T1 Name][X].
@@ -1743,6 +1755,7 @@ local function panel_body(view, act)
         'AFK: ' .. afk,
         'Target: ' .. (view.bt and game_text(view.bt.name) or 'None'),
     }, '   '))
+    queued_line(view)
     party_table(view)
 
     local changed, on = check('Debug Mode##sk_ps_debug', view.log)

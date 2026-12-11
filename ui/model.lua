@@ -819,6 +819,10 @@ function model.build(g, cat, cfg, status, names)
     view.ui.open = status.open == true  -- shown now: an error closes it for the session alone
     view.ui.settings = status.settings == true  -- Sidekick Settings shown (/sk): this session only, closed at load
     view.pointer = pointer(status, g, view.party, view.alliance)
+    -- Your command queued while Sidekick was busy (core/hold.lua): what it is and the seconds before it's dropped.
+    local h = status.held
+    view.held = h and { text = lang.text(h.name ~= '' and h.name or h.command), command = lang.text(h.command),
+                        left = math.ceil(h.left) } or nil
     view.others = others(status, view.party, view.alliance)
     for _, f in ipairs(model.FLAGS) do
         if g[f] then view.flags[#view.flags + 1] = REASONS[f] or f end
