@@ -160,6 +160,7 @@ local function status_tip(view)
     local lines = { view.job, ('%s: %s'):format(t(s.state), s.text) }
     if view.profiles.active then lines[1] = f('%s  (profile %s)', view.job, view.profiles.active) end
     if s.dim then lines[#lines + 1] = ('(%s)'):format(s.dim) end
+    if view.held then lines[#lines + 1] = f('Queued: %s (%ds)', view.held.command, view.held.left) end
     if #view.flags > 0 then
         local flags = {}
         for i, flag in ipairs(view.flags) do flags[i] = t(flag) end
@@ -664,7 +665,7 @@ local function draw_labels(list, ts, right, cy)
         local who = l.session
         local nw = who and kit.measure(who, font, ts) + pad * 2 or 0  -- the name's part
         local w = l.track and add_tracked_size(h, ts) or nw + kit.measure(l.text, font, ts) + pad * 2
-        local color = l.track and P.accent_lo or who and P.accent or l.live and P.amber or P.seg
+        local color = l.track and P.accent_lo or who and P.accent or l.held and P.teal or l.live and P.amber or P.seg
         kit.fill(dl, x, cy - h / 2 + 2, w, h, '#000000', h / 2, 0.3)  -- its shadow
         if i == 1 then kit.tri(dl, { right + 2, cy }, { x + h / 4, cy - h * 0.32 }, { x + h / 4, cy + h * 0.32 }, color) end
         if l.track then
@@ -675,7 +676,7 @@ local function draw_labels(list, ts, right, cy)
                 kit.fill(dl, x, cy - h / 2, nw, h, P.accent_lo, h / 2, 1, kit.LEFT_CORNERS)
                 kit.text_mid(dl, x + pad, cy, who, P.white, font, ts)
             end
-            kit.text_mid(dl, x + nw + pad, cy, l.text, (who or l.live) and P.ink or P.text2, font, ts)
+            kit.text_mid(dl, x + nw + pad, cy, l.text, (who or l.live or l.held) and P.ink or P.text2, font, ts)
         end
         x = x + w + math.floor(h * 0.3)
     end
@@ -768,6 +769,10 @@ local function labels_at(view, l)
     local out = {}
     local who = l.p.kind == 'self' and trackable(view)
     if who then out[1] = { track = who } end
+    -- Your command queued while Sidekick is busy (core/hold.lua), at your card: first after Add Tracked, so it's seen.
+    if view.held and l.p.kind == 'self' and not l.pet then
+        out[#out + 1] = { text = f('Queued:%s %ds', view.held.text, view.held.left), held = true }
+    end
     if pointed(view, l) then out[#out + 1] = view.pointer end
     for _, o in ipairs(view.others) do
         if l.ally and o.ally == l.ally or not l.ally and o.member == l.member and (not o.pet) == (not l.pet) then
@@ -1678,6 +1683,10 @@ local function draw_ui(view, pg)
     switch(pg, 'After zone stop', 'ui.zone_stop', view.ui.zone_stop == true,
         'Stop automation each time you zone, logging in and out too: it stays stopped in the new zone until you start '
         .. 'it.')
+    switch(pg, 'Queue my commands', 'ui.hold_commands', view.ui.hold_commands ~= false,
+        'While automation runs, your own /ja, /ma, /ws, /ra, /item and /up (typed, a macro, or Multisend) wait for '
+        .. 'Sidekick\'s cast to land and go first, instead of failing. One at a time: a newer one replaces it. Shown on '
+        .. 'your HUD card till it goes; dropped after 10 s. Off: they go straight to the game.')
     switch(pg, 'Always load stopped', 'ui.load_stopped', view.ui.load_stopped ~= false,
         'Start stopped each time Sidekick loads. Off: automation comes back as it was when Sidekick last ran, running '
         .. 'or stopped.')
