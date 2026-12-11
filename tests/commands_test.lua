@@ -797,6 +797,29 @@ local ok2, err2 = pcall(function ()
         eq({ e.out, queued(e, PROVOKE) }, { { 'Queued command dropped, not sent within 10 s: ' .. PROVOKE }, 0 })
     end)
 
+    test('/up (another addon\'s) is queued as an ability; once it goes, the action that addon sends passes', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        eq({ e.command('/up fire').blocked, e.out }, { true, { 'Queued until Sidekick is free: /up fire' } })
+        e.over = {}
+        e.frame()
+        eq(queued(e, '/up fire'), 1)
+        eq(e.command('/up fire').blocked, nil)  -- Sidekick's queued one coming back
+        eq(e.command('/ma "Fire" <t>').blocked, nil)  -- what the addon sends for it: not queued again
+        eq(e.command('/ma "Fire" <t>').blocked, true)  -- yours, Sidekick in its wait: queued
+    end)
+
+    test('/up with Sidekick free goes now, and the action it sends passes too', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.frame()
+        e.frame()
+        eq(e.command('/up fire').blocked, nil)
+        eq(e.command('/ma "Fire" <t>').blocked, nil)
+    end)
+
     test('Queue my commands off, your commands go straight to the game while it runs too', function ()
         local e = boot(false, nil, { hold_commands = false })
         e.sk('/sk start')

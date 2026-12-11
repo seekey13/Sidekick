@@ -1461,7 +1461,7 @@ local function run_menu(c)
     tip('Stop automation whenever you change zones,\nlogging in and out too.')
     changed, on = check('Queue my commands##sk_hold_commands', c.ui.hold_commands ~= false)
     if changed then c.mine.set('ui.hold_commands', on) end
-    tip('While running, your own /ja, /ma, /ws, /ra and /item wait\nfor Sidekick\'s cast to land, then go first.\n'
+    tip('While running, your own /ja, /ma, /ws, /ra, /item and /up wait\nfor Sidekick\'s cast to land, then go first.\n'
         .. 'One at a time; dropped after 10 s.')
     end_popup()
 end

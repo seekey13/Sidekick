@@ -270,6 +270,7 @@ local function send_held(g)
     if not command then return false end
     hold.mine(command, g.now)
     AshitaCore:GetChatManager():QueueCommand(0, command)
+    if h.kind == 'addon' then hold.follow(os.clock()) end  -- what that addon sends for it passes
     mem.sent_at = g.now
     table.insert(status.sent, 1, { at = g.now, command = command, action = h.name ~= '' and h.name or command,
                                    kind = h.kind, behavior = 'queued', why = 'your command' })
@@ -1026,7 +1027,7 @@ local PREFIXES = { ['/sk'] = true, ['/sidekick'] = true }
 -- v2's names for the commands v3 renamed, so v2's macros still work. Help lists only v3's.
 local V2_NAMES = { config = '', panel = 'hud', addtarget = 'track', removetarget = 'untrack', debug = 'log' }
 
--- Your own /ja, /ma, /ws, /ra, /item while automation runs (ui.hold_commands): through now when Sidekick is free, it
+-- Your own /ja, /ma, /ws, /ra, /item (or /up, another addon's) while automation runs (ui.hold_commands): through now when Sidekick is free, it
 -- waiting its gap after it; else queued, and sent ahead of Sidekick's next action (core/hold.lua).
 local function hold_command(e, kind)
     if not (status.running and cfg and cfg.ui.hold_commands ~= false) then return end
@@ -1034,6 +1035,7 @@ local function hold_command(e, kind)
     if g.loading then return end
     if not g.casting and engine.ready(g, mem) then
         mem.sent_at = g.now
+        if kind == 'addon' then hold.follow(os.clock()) end  -- what that addon sends for it passes
         return
     end
     e.blocked = true

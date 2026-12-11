@@ -10,7 +10,8 @@
       - Dropped, with a line to say why: unsent after hold.WAIT seconds; a weapon skill under 1000 TP or while not
         engaged; automation stopped; a zone.
     Sidekick's own commands come back through the same command event: it says what it queues (hold.mine) and those
-    pass. A choice from the game's own menus (Abilities, Magic) is no command and never reaches here.
+    pass. Another addon's command (/up fire) is held as an action too; once it goes, the action command that addon
+    sends for it within hold.FOLLOW seconds passes (hold.follow), so it isn't held a second time. A choice from the game's own menus (Abilities, Magic) is no command and never reaches here.
     Adapted from SidekickCP's Hold my commands (Benthere407/SidekickCP, core/hold.lua).
 ]]--
 
@@ -18,6 +19,7 @@ local hold = {}
 
 hold.WAIT = 10         -- seconds a held command may wait before it's dropped
 hold.OWN_WAIT = 5      -- seconds a command Sidekick queued takes to come back through the command event
+hold.FOLLOW = 1        -- seconds after an addon's command goes in which the action it sends passes
 hold.WS_TP = 1000
 local ENGAGED = 1
 
@@ -28,13 +30,18 @@ hold.VERBS = {
     ['/ma'] = 'ma', ['/magic'] = 'ma', ['/song'] = 'ma', ['/so'] = 'ma', ['/ninjutsu'] = 'ma', ['/nin'] = 'ma',
     ['/ra'] = 'ra', ['/range'] = 'ra', ['/shoot'] = 'ra', ['/throw'] = 'ra',
     ['/item'] = 'item',
+    ['/up'] = 'addon',  -- another addon's command that sends an action of its own (/up fire)
 }
 
 local own = {}   -- [command] = when Sidekick queued it
 local held       -- { command, kind, name, at }
+local follow_until -- an addon's command just went: the action it sends passes till then
 
 -- Sidekick is about to queue `command`: let it through when it comes back.
 function hold.mine(command, now) own[command] = now end
+
+-- An addon's command (kind 'addon') has just gone: the next action command, the one it sends, passes.
+function hold.follow(now) follow_until = now + hold.FOLLOW end
 
 -- The kind of action `command` is ('ws', 'ja', 'ma', 'ra', 'item') when it's one of yours to hold; nil for any
 -- other command and for Sidekick's own.
@@ -42,6 +49,11 @@ function hold.kind(command, now)
     local verb = (command:match('^%s*(%S+)') or ''):lower()
     local kind = hold.VERBS[verb]
     if not kind then return nil end
+    if follow_until then
+        local following = now <= follow_until and kind ~= 'addon'
+        if following or now > follow_until then follow_until = nil end
+        if following then return nil end
+    end
     local at = own[command]
     if at then
         own[command] = nil
@@ -94,7 +106,7 @@ function hold.take(g, find)
             return nil, { 'Queued weapon skill dropped, not engaged: %s', h.command }
         end
     end
-    local a = find and h.name ~= '' and find(h.name, h.kind)
+    local a = find and h.kind ~= 'addon' and h.name ~= '' and find(h.name, h.kind)  -- /up fire is no spell Fire
     if a and g.recast then
         local wait = g.recast(a)
         if wait > 0 then
