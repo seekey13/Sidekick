@@ -1,6 +1,6 @@
 # TP reserve for Dancer and /DNC
 
-Drafted 2026-12-10. Status: plan, not started; questions answered 2026-12-10, review choices 2026-12-11. Phase: 4 follow-up (DNC, [masterplan](masterplan.md)).
+Drafted 2026-12-10. Status: done 2026-12-11, untested in game (the HUD's TP bar tick, optional, not built); questions answered 2026-12-10, review choices 2026-12-11. Phase: 4 follow-up (DNC, [masterplan](masterplan.md)).
 
 ## Goal
 

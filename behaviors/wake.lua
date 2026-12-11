@@ -6,6 +6,8 @@
     only: you or a member yours, so the alliance's other parties and tracked
     players need one aimed at them. A row's Combat or Idle (cfg.gates) is
     healing's, not waking's: a gated Cure still wakes, as heal.never's does.
+    Waking keeps no TP reserve (heal.tp_reserve): a waltz may spend it to wake
+    someone, a sleeper in danger whose heal the reserve holds back too.
 ]]--
 
 local can = require('core.can')

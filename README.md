@@ -55,6 +55,7 @@ Automation starts **off** after a load; turn off **Always load stopped** (Sideki
 | `/sk plan` | Show what it would do right now, without doing it |
 | `/sk buff <spell> <targets>` | Keep a buff up (`me`, `p1`–`p5`, `b0`–`c5`, a tracked name); `off` to stop |
 | `/sk focus <Name>` \| `off` | Heal this member first |
+| `/sk tpreserve` `[0-3000\|off]` | The TP waltzes leave for weapon skills (`off`: none); with nothing after it, what it is |
 | `/sk devotion <Name>` \| `off` | Devotion only on this party member (while they aren't in your party, on whoever is lowest on MP); `off`, always on whoever is lowest |
 | `/sk follow` `[Name\|on\|off]` | Follow on or off (toggled with nothing after it); with a name, follow that leader: anyone in your party, alliance or tracked (a name not there yet is kept, with a warning). Follow goes on mounted, in town and while automation is stopped |
 | `/sk rest` / `afk` `[on\|off]` | Rest when MP runs low / AFK sleep |
@@ -107,6 +108,8 @@ Keeps your chosen rolls up and **Double-Ups** by your chosen risk, using Snake E
 <summary><b>Dancer</b></summary>
 
 Heals with waltzes, with free waltzes under **Trance**, and keeps sambas and Saber/Fan Dance up as buffs, working around the moves each one blocks. Uses No Foot Rise and Reverse Flourish to manage finishing moves.
+
+**Keep TP** (Heal page, or `/sk tpreserve`) sets a **TP reserve** for weapon skills and steps: waltzes then go only with the TP above it. Its **Kept by** chips pick what keeps it: efficient heals, danger heals and Healing Waltz. Critical heals, Contradance's boosted waltz and waking a sleeper always may spend it, and under Trance a waltz costs nothing. A /DNC gets the same.
 </details>
 
 <details>

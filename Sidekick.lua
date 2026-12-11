@@ -831,8 +831,8 @@ end)
 
 local HELP = '/sk (or /sidekick) opens or closes Sidekick Settings. Commands: hud, alt [name|all], alt start|stop [name|all], widget, '
     .. 'start [name|all], stop [name|all], toggle, plan, state, '
-    .. 'buff [name] [me p1..p5 b0..c5 <tracked>|off], focus <name|off>, devotion <name|off>, follow [name|on|off], rest [on|off], '
-    .. 'track [name], untrack <name|all>, profile [name|default], afk [on|off|minutes], theme [name], catalog [unknown], '
+    .. 'buff [name] [me p1..p5 b0..c5 <tracked>|off], focus <name|off>, devotion <name|off>, tpreserve [0-3000|off], '
+    .. 'follow [name|on|off], rest [on|off], track [name], untrack <name|all>, profile [name|default], afk [on|off|minutes], theme [name], catalog [unknown], '
     .. 'log, help. A Phantom Roll\'s name (Bolter\'s Roll) rolls it now, then Double-Ups at Lowest'
 
 -- A command's name argument, or '' for none or `off`.
@@ -927,6 +927,21 @@ local COMMANDS = {
         if name == '' then printf('Devotion on whoever is lowest on MP.') return end
         printf('Devotion only on %s.', name)
         if not member then printf('%s isn\'t in your party now: Devotion goes on whoever is lowest until they are.', name) end
+    end,
+    -- The TP waltzes leave (heal.tp_reserve), 0 to 3000; off is 0. With none, says what it is. What keeps it
+    -- (heal.tp_keep) is chosen in Sidekick Settings.
+    tpreserve = function (args)
+        local w = (args[3] or ''):lower()
+        local n = w == 'off' and 0 or tonumber(w)
+        if n then
+            cfg.heal.tp_reserve = util.clamp(math.floor(n), 0, 3000)
+            settings.save()
+        elseif w ~= '' then
+            printf('/sk tpreserve <0-3000|off>')
+            return
+        end
+        if cfg.heal.tp_reserve == 0 then printf('TP reserve off.') return end
+        printf('Waltzes leave %d TP.', cfg.heal.tp_reserve)
     end,
     follow = function (args, g) follow_command(args[3], g) end,
     track = function (args, g)
