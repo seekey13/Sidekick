@@ -248,26 +248,34 @@ local function say_roll(g)
     end
 end
 
--- The catalog's action named `name` (any case), for a queued command's recast; nil for one Sidekick doesn't know.
-local function held_action(name)
+-- The catalog's kinds a queued command's kind may name (/pet's are the catalog's 'pet'): a /pet "Stone II" isn't the
+-- spell's. None for a weapon skill or a ranged attack: no recast is read for them.
+local HELD_KINDS = { ja = { ja = true, pet = true }, ma = { ma = true }, item = { item = true } }
+
+-- The catalog's action named `name` (any case) of `kind`, for a queued command's recast; nil for one Sidekick doesn't
+-- know.
+local function held_action(name, kind)
+    local kinds = HELD_KINDS[kind]
+    if not kinds then return nil end
     name = name:lower()
     for _, a in ipairs(cat.list) do
-        if a.name:lower() == name then return a end
+        if kinds[a.kind] and a.name:lower() == name then return a end
     end
 end
 
 -- A command of yours queued while Sidekick was busy (core/hold.lua) goes first, once the server will take it: true
--- when it went. One past its wait is dropped meanwhile; one whose ability is on recast waits, Sidekick acting till then.
+-- when it went, or when its ability is all but ready (hold.SOON), so Sidekick doesn't act ahead of it. One past its
+-- wait is dropped meanwhile; one whose ability is on recast for longer waits, Sidekick acting till then.
 local function send_held(g)
     if not hold.held() then return false end
     local said = hold.expire(g.now)
     if said then printf(unpack(said)) end
     if not hold.held() or g.casting or not engine.ready(g, mem) then return false end
     local h = hold.peek(g.now)
-    local command
-    command, said = hold.take(g, held_action)
+    local command, wait
+    command, said, wait = hold.take(g, held_action)
     if said then printf(unpack(said)) end
-    if not command then return false end
+    if not command then return wait ~= nil and wait <= hold.SOON end
     hold.mine(command, g.now)
     AshitaCore:GetChatManager():QueueCommand(0, command)
     if h.kind == 'addon' then hold.follow(os.clock()) end  -- what that addon sends for it passes
@@ -760,6 +768,7 @@ local function zoning_view()
     v.track = {}
     v.status.running = status.running
     v.status.halted = status.running and 'zoning' or nil
+    v.held = nil  -- dropped as you zone (tick), said in chat
     v.sessions = model.sessions(status)
     v.remote = model.remote(status)
     v.themes = status.themes and util.copy(status.themes) or v.themes  -- /sk theme works while zoning
@@ -1057,6 +1066,7 @@ local function hold_command(e, kind)
     local before = hold.peek(g.now)
     hold.put(e.command, kind, g.now)
     stale()
+    if before and before.command == e.command then return end  -- pressed again: still queued, nothing new to say
     if before then
         printf('Queued in place of %s: %s', before.command, e.command)
     else
@@ -1066,7 +1076,8 @@ end
 
 ashita.events.register('command', 'sidekick_command', function (e)
     local kind = hold.kind(e.command, os.clock())
-    if kind then return hold_command(e, kind) end
+    -- A line an earlier addon took is that addon's: queued and sent again, it would run twice.
+    if kind and not e.blocked then return hold_command(e, kind) end
     local args = e.command:args()
     if #args == 0 or not PREFIXES[args[1]:lower()] then return end
     e.blocked = true

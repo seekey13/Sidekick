@@ -82,13 +82,13 @@ A theme is a single `.lua` file in `ui/`; see [ui/README.md](ui/README.md) to bu
 While automation runs, an action command of your own (`/ja`, `/jobability`, `/pet`, `/ma`, `/magic`, `/song`, `/nin`, `/ws`, `/weaponskill`, `/ra`, `/shoot`, `/throw`, `/item`, and another addon's `/up`, as in `/up fire`) fits into Sidekick's turns instead of failing while it casts. It works the same typed, from a macro, or sent by Multisend from another client:
 
 - **Sidekick free** (not casting, past its wait after an action): your command goes now, and Sidekick waits its usual gap after it.
-- **Sidekick busy** (casting, or in that wait): your command is queued, chat says `Queued until Sidekick is free: ...`, and it goes the moment the cast lands, ahead of any heal, buff or removal. The HUD shows it on your card as a teal **Queued:Provoke 8s** pill, counting down (Classic: a yellow **Queued:** line in Party State).
+- **Sidekick busy** (casting, or in that wait): your command is queued, chat says `Queued until Sidekick is free: ...`, and it goes as soon as the server will take it once the cast lands (Sidekick's usual gap: 3 s after a spell, 1 s after an ability), ahead of any heal, buff or removal. The HUD shows it on your card as a teal **Queued:Provoke 8s** pill, counting down (Classic: a yellow **Queued:** line in Party State).
 - **One at a time**: a newer command replaces the queued one (`Queued in place of ...`).
 - **Dropped**, with a chat line: not sent within 10 s; an ability whose recast won't be ready in time (one ready sooner waits, Sidekick acting meanwhile); a weapon skill under 1000 TP or while not engaged; automation stopped; a zone.
 
 When a `/up` goes, the `/ja` or `/ma` that addon sends for it within a second passes, so it isn't queued again. Sidekick's own commands are never queued, and with automation stopped yours go straight to the game. An ability picked from the game's own menus (Abilities, Magic) is no command and can't be queued: use a macro or type it. **Queue my commands** is on by default; turn it off under Sidekick Settings, **UI / Log**, Automation (Classic: right-click Start/Stop).
 
-For example, as WHM with Sidekick casting Cure IV, press your `/ja "Divine Seal" <me>` macro: it's queued, shows on your card, and goes as soon as Cure IV lands, before Sidekick's next spell.
+For example, as WHM with Sidekick casting Cure IV, press your `/ja "Divine Seal" <me>` macro: it's queued, shows on your card, and goes once Cure IV has landed and the server will take it, before Sidekick's next spell.
 
 ## Job logic
 

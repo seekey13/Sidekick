@@ -20,6 +20,8 @@ local hold = {}
 hold.WAIT = 10         -- seconds a held command may wait before it's dropped
 hold.OWN_WAIT = 5      -- seconds a command Sidekick queued takes to come back through the command event
 hold.FOLLOW = 1        -- seconds after an addon's command goes in which the action it sends passes
+hold.SOON = 0.5        -- a held ability this close to ready: Sidekick waits for it rather than act (core/game.lua's
+                       -- READY_DELAY: a recast first read 0 is trusted only this long after)
 hold.WS_TP = 1000
 local ENGAGED = 1
 
@@ -87,7 +89,8 @@ end
 function hold.clear() held = nil end
 
 -- The held command to send now that the server will take one, or nil: then the second result is the line to say why
--- it was dropped ({ format, its values }), or nil while it's kept (its ability on recast). `g`: the snapshot. `find(name, kind)`: the catalog's
+-- it was dropped ({ format, its values }), or nil while it's kept (its ability on recast), and the third, while kept,
+-- the seconds till it's ready. `g`: the snapshot. `find(name, kind)`: the catalog's
 -- action by that name, nil when it's none Sidekick knows (then it goes as it is).
 function hold.take(g, find)
     local h = held
@@ -114,7 +117,7 @@ function hold.take(g, find)
                 held = nil
                 return nil, { 'Queued command dropped, on recast for %d s: %s', math.ceil(wait), h.command }
             end
-            return nil  -- kept: it goes once ready
+            return nil, nil, wait  -- kept: it goes once ready
         end
     end
     held = nil
