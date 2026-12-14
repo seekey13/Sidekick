@@ -2339,6 +2339,62 @@ test('SCH: a buff row\'s stratagem chips follow its targets and each toggles', f
     eq({ button('Penury##buff_Protect_mod_Penury'), button('Hold##buff_Protect_hold') }, { false, false })  -- WHM: no stratagems
 end)
 
+test('SCH: each heal on a line of its own, its stratagems after it: those on always, the others while hovered', function ()
+    open_settings()
+    local sch = fake.catalog(20, 75, 5, 37, { 'Light Arts', 'Penury', 'Celerity', 'Accession', 'Perpetuance' })
+    local cfg, st = settings.defaults(), status()
+    local function view() return model.build(snap(), sch, cfg, st, NAMES) end
+    local PEN1, PEN4 = 'Penury##heal_Cure_Cure_mod_Penury', 'Penury##heal_Cure_Cure IV_mod_Penury'
+    local RAP4 = 'Rapture##heal_Cure_Cure IV_mod_Rapture'
+    render(cfg, st, on('Heal'), view())
+    eq({ button(PEN1), button(PEN4) }, { false, false })  -- none on, the pointer away: none
+    local cure, cy1 = box('Cure##sk_heal_spell_Cure')
+    local cure4, cy4 = box('Cure IV##sk_heal_spell_Cure IV')
+    eq({ cure4[1], cy4 > cy1 }, { cure[1], true })  -- one under the other, not side by side
+    render(cfg, st, on('Heal', { over = true }), view())
+    local pen1, py1 = box(PEN1)
+    local pen4, py4 = box(PEN4)
+    eq({ pen1[1], py1, py4, pen1[1] > cure[1] + kit.measure('Cure IV', kit.fonts.text, kit.S(kit.SMALL + 0.5)) },
+       { pen4[1], cy1, cy4, true })  -- on its heal's line, from one column after the longest name
+    eq({ button(RAP4), button('Rapture##heal_Regen_Regen II_mod_Rapture'), button('Accession##heal_Cure_Cure IV_mod_Accession'),
+         button('Hold##heal_Cure_hold') }, { true, false, false, false })
+    local rapture = box(RAP4)
+    eq(render(cfg, st, on('Heal', { over = true, [RAP4] = true }), view()), 1)
+    eq({ cfg.heal.mods, cfg.rows.Cure }, { { ['Cure IV'] = { Rapture = true } }, nil })  -- that heal's alone; no row made
+    render(cfg, st, on('Heal', { over = true }), view())  -- the pointer still there: nothing moved from under it
+    eq({ box(RAP4)[1], box(PEN4)[1] }, { rapture[1], pen4[1] })
+    render(cfg, st, on('Heal'), view())  -- the pointer gone: the one on alone, first in the column
+    eq({ button(RAP4), button(PEN4), button('Rapture##heal_Cure_Cure_mod_Rapture'), box(RAP4)[1] },
+       { true, false, false, pen4[1] })
+    eq({ tipped('Heals half as much again'), tipped('first:') }, { true, false })  -- what it does, alone
+    eq(render(cfg, st, on('Heal', { [RAP4] = true }), view()), 1)  -- clicked again: off
+    eq(cfg.heal.mods, {})
+    render(cfg, st, on('Heal', { over = true }))  -- WHM: no stratagems, its tiers side by side as before
+    local _, w1 = box('Cure##sk_heal_spell_Cure')
+    local _, w2 = box('Cure II##sk_heal_spell_Cure II')
+    eq({ w1, button(PEN1) }, { w2, false })
+end)
+
+test('Classic: a heal\'s own S button, before its checkbox, sets its stratagems alone', function ()
+    local classic = themes.get('classic')
+    local was_shown = settings_shown
+    local sch = fake.catalog(20, 75, 5, 37, { 'Light Arts', 'Penury', 'Celerity', 'Accession' })
+    local cfg = settings.defaults()
+    local st = status({ settings = true })
+    handlers.CollapsingHeader = function () return true end  -- the fake's headers are shut: open them, here alone
+    local err = draw(classic.ui, cfg, st, { ['Penury  (half the MP)##sk_mod_heal_Cure_Cure IV_Penury'] = true },
+        model.build(snap(), sch, cfg, st, NAMES))
+    local each = has(frame.args.Button, 'S##sk_mods_heal_Cure_Cure')
+    local fourth, row = has(frame.args.Button, 'S##sk_mods_heal_Cure_Cure IV'), has(frame.args.Button, 'S##sk_mods_heal_Cure')
+    local hold = has(frame.args.Checkbox, 'Hold for Stratagem##sk_hold_heal_Cure_Cure IV')
+    local does = tipped('Penury: half the MP\nCelerity: half the casting time\nRapture: heals half as much again\n'
+        .. 'Tranquility: less enmity')
+    handlers.CollapsingHeader = nil
+    render(settings.defaults(), status({ settings = was_shown }))
+    eq({ err, each, fourth, row, hold, does, cfg.heal.mods },
+       { nil, true, true, false, false, true, { ['Cure IV'] = { Penury = true } } })
+end)
+
 test('SCH: the storm row\'s list has Auto first, which turns Match on; a tier picked turns it off', function ()
     open_settings()
     local sch = fake.catalog(20, 75, 5, 37, { 'Light Arts' })
