@@ -181,20 +181,19 @@ ja.words = {
         'オフにすると回復には使いません。他の段階は使います。睡眠中のメンバーを起こすのには使います。',
     ['Untick to never heal with it; the other tiers still go.'] = 'オフにすると回復には使いません。他の段階は使います。',
     ['TP Reserve'] = 'TP温存',
-    ['Waltzes leave this much TP for weapon skills and steps, for what the chips under it name. Waking always may spend it.'] =
-        'ワルツはこのTPをウェポンスキルやステップのために、下のチップが示すものに残します。起こすときは使います。',
+    ['Waltzes leave this much TP for weapon skills and steps, for what the chips under it name. Waking, and a waltz with Contradance up, always may spend it.'] =
+        'ワルツはこのTPをウェポンスキルやステップのために、下のチップが示すものに残します。起こすときと、コントラダンス中のワルツは使います。',
     ['Untick to let it spend the TP.'] = 'オフにするとそのTPを使います。',
     ['Efficient heals'] = '効率回復', ['Danger heals'] = '危険回復', ['Critical heals'] = '瀕死回復',
     ['Debuff Removal'] = '弱体回復',
     ['Heals for chip damage, from Danger under up to Heal under, leave the TP.'] =
         '危険ラインから回復ラインまでの小さなダメージの回復はTPを残します。',
     ['Heals under Danger under, over Critical under, leave the TP.'] = '危険ライン未満、瀕死ライン以上の回復はTPを残します。',
-    ['Heals under Critical under leave the TP.'] = '瀕死ライン未満の回復はTPを残します。',
+    ['Heals under Critical under leave the TP. Danger heals heal them too, so ticking it ticks Danger heals.'] =
+        '瀕死ライン未満の回復はTPを残します。危険回復もその回復を行うため、オンにすると危険回復もオンになります。',
     ['Removing debuffs leaves the TP.'] = '弱体回復はTPを残します。',
     ['Efficient heals spend the TP before anyone is under Danger under.'] =
         '誰かが危険ラインを下回る前に、効率回復がTPを使ってしまいます。',
-    ['Danger heals spend the TP before anyone is under Critical under.'] =
-        '誰かが瀕死ラインを下回る前に、危険回復がTPを使ってしまいます。',
     ['Keep a stratagem for healing'] = '回復用に戦術魔道書を1回残す',
     ['Buff rows and efficient healing never spend the last stratagem charge, so danger healing has one for Accession, Rapture or the stratagems on heal rows.'] =
         '強化の行と効率回復は戦術魔道書の最後の1回を使わず、女神降臨の章や意気昂然の章、回復の行の戦術魔道書のために危険時の回復用に残します。',

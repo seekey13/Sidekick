@@ -191,13 +191,13 @@ end)
 
 test('a profile keeps the TP reserve and what keeps it; one saved before them loads the defaults', function ()
     local cfg = cfg_with(function (c)
-        c.heal.tp_reserve, c.heal.tp_keep.danger, c.heal.tp_keep.critical = 1000, false, true
+        c.heal.tp_reserve, c.heal.tp_keep.efficient, c.heal.tp_keep.critical = 1000, false, true
     end)
     profiles.save(cfg, 'EXP')
-    cfg.heal.tp_reserve, cfg.heal.tp_keep.danger, cfg.heal.tp_keep.critical = 0, true, false
+    cfg.heal.tp_reserve, cfg.heal.tp_keep.efficient, cfg.heal.tp_keep.critical = 0, true, false
     profiles.load(cfg, 'EXP')
     eq({ cfg.heal.tp_reserve, cfg.heal.tp_keep },
-       { 1000, { efficient = true, danger = false, critical = true, remove = true } })
+       { 1000, { efficient = false, danger = true, critical = true, remove = true } })
     cfg.profiles.Old = settings.defaults()
     cfg.profiles.Old.heal.tp_reserve, cfg.profiles.Old.heal.tp_keep = nil, nil
     cfg.profiles.Old.ui = nil

@@ -758,7 +758,7 @@ end
 local TP_KEEP = {
     { 'efficient', 'Efficient heals', 'Heals for chip damage, from Danger under up to Heal under, leave the TP.' },
     { 'danger', 'Danger heals', 'Heals under Danger under, over Critical under, leave the TP.' },
-    { 'critical', 'Critical heals', 'Heals under Critical under leave the TP.' },
+    { 'critical', 'Critical heals', 'Heals under Critical under leave the TP. Danger heals heal them too, so ticking it ticks Danger heals.' },
     { 'remove', 'Debuff Removal', 'Removing debuffs leaves the TP.' },
 }
 local function tp_chips(h, remover)
@@ -1222,6 +1222,11 @@ function model.actions(cfg, status, changed, tracking, send, theme)
         local parent, key = path:match('^(.-)%.?([^.]+)$')
         for part in parent:gmatch('[^.]+') do t = t[part] end
         t[key] = value
+        -- Critical heals keeps the TP reserve only with Danger heals keeping it, since danger heals everyone
+        -- under Critical under too: ticking it ticks Danger heals, unticking Danger heals unticks it.
+        local keep = cfg.heal and cfg.heal.tp_keep
+        if path == 'heal.tp_keep.critical' and value then keep.danger = true end
+        if path == 'heal.tp_keep.danger' and not value then keep.critical = false end
     end)
     -- Another session's Sidekick Settings shown here, or not: this session only.
     function act.watch(name, on)

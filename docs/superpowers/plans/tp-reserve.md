@@ -4,6 +4,8 @@ Drafted 2026-12-10. Status: done 2026-12-11, untested in game (the HUD's TP bar 
 
 Changed 2026-12-14, at the user's ask: the slider is **TP Reserve**, its chips sit on a line of their own under it with no "Kept by" label, Healing Waltz's chip is **Debuff Removal**, and a **Critical heals** chip (`heal.tp_keep.critical`, off by default, so critical still spends the reserve unless ticked) joins them. Healing's slot chips are the first line of its section. Where this plan says critical heals always spend the reserve, read "unless Critical heals is ticked".
 
+Review, 2026-12-14: ticking Critical heals ticks Danger heals, and unticking Danger heals unticks it (`act.set`, so both UIs and an alt's remote set). Danger heals everyone under Critical too, so Critical alone kept nothing and stopped Contradance. The "Danger heals spend the TP before anyone is under Critical" note goes. Contradance still spends the reserve in every band, Critical heals ticked or not (decided), and TP Reserve's tooltip says so.
+
 ## Goal
 
 Waltzes heal with TP, and today healing spends every point of it: a DNC or /DNC

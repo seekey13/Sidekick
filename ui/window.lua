@@ -1175,7 +1175,7 @@ end
 
 -- heal.tp_reserve, and on the lines under it the chips naming what keeps it, greyed and dead while it's 0.
 local TP_RESERVE_TIP = 'Waltzes leave this much TP for weapon skills and steps, for what the chips under it name. '
-    .. 'Waking always may spend it.'
+    .. 'Waking, and a waltz with Contradance up, always may spend it.'
 local function tp_reserve(pg, h)
     slider(pg, 'TP Reserve', 'heal.tp_reserve', h.tp_reserve, TP_RESERVE_TIP)
     local off, keep, items = h.tp_reserve == 0, {}, {}
@@ -1194,11 +1194,9 @@ local function tp_reserve(pg, h)
         end
         kit.tip(t(c.tip) .. untick)
     end
-    -- A band keeping it under one that doesn't: the one above spends it first.
-    if off then return end
-    if keep.critical and not keep.danger then
-        note(pg, t('Danger heals spend the TP before anyone is under Critical under.'), P.amber)
-    elseif keep.danger and not keep.efficient then
+    -- Danger heals keeping it while efficient heals don't: they spend it first. (Critical heals ticks Danger
+    -- heals, ui/model.lua's act.set.)
+    if not off and keep.danger and not keep.efficient then
         note(pg, t('Efficient heals spend the TP before anyone is under Danger under.'), P.amber)
     end
 end

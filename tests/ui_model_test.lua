@@ -913,6 +913,20 @@ test('a remote setting is one of the window\'s, held to its slider\'s range', fu
     end
 end)
 
+test('TP reserve: Critical heals ticks Danger heals, and unticking Danger heals unticks it, remotely too', function ()
+    local cfg = settings.defaults()
+    local act = model.actions(cfg, status(), function () end)
+    local keep = cfg.heal.tp_keep
+    keep.danger = false
+    eq(model.apply(act, cfg, call('set', 'heal.tp_keep.critical', true), whm), true)
+    eq({ keep.critical, keep.danger }, { true, true })
+    act.set('heal.tp_keep.danger', false)
+    eq({ keep.critical, keep.danger }, { false, false })
+    act.set('heal.tp_keep.danger', true)  -- ticking Danger heals leaves Critical heals as it was
+    act.set('heal.tp_keep.critical', false)  -- and unticking Critical heals, Danger heals
+    eq({ keep.critical, keep.danger }, { false, true })
+end)
+
 test('a row\'s gate: none at first, else the one set; one built in (Raise, an action on the enemy) is fixed', function ()
     local view = build(whm)
     local haste, raise, drain = row(view, 'buff', 'Haste'), row(view, 'revive', 'Raise'), row(view, 'heal', 'Drain')

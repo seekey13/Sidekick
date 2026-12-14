@@ -2462,13 +2462,13 @@ test('DNC: TP Reserve and the chips of what keeps it, under Heal, only with a wa
     eq(cfg.heal.tp_keep.efficient, false)
     render(cfg, st, on('Heal'), view())
     eq(drew('Efficient heals spend the TP before anyone is under Danger under.'), true)
-    -- Critical heals: off until ticked; kept under danger heals that don't, they spend it first
+    -- Critical heals: off until ticked; ticking it ticks Danger heals (which heal everyone under Critical under too)
     eq(cfg.heal.tp_keep.critical, false)
     cfg.heal.tp_keep.efficient, cfg.heal.tp_keep.danger = true, false
     eq(render(cfg, st, on('Heal', { ['critical##sk_tp_keep_critical'] = true }), view()), 1)
-    eq(cfg.heal.tp_keep.critical, true)
-    render(cfg, st, on('Heal'), view())
-    eq(drew('Danger heals spend the TP before anyone is under Critical under.'), true)
+    eq({ cfg.heal.tp_keep.critical, cfg.heal.tp_keep.danger }, { true, true })
+    eq(render(cfg, st, on('Heal', { ['danger##sk_tp_keep_danger'] = true }), view()), 1)
+    eq({ cfg.heal.tp_keep.critical, cfg.heal.tp_keep.danger }, { false, false })
     cfg.heal.tp_keep.danger = true
     -- no Healing Waltz (a /DNC under 25): no chip for it
     render(cfg, st, on('Heal'), view(fake.catalog(3, 75, 19, 20, { 'Curing Waltz' })))
