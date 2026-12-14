@@ -490,6 +490,21 @@ function heal.efficient_heals(cat, cfg)
     return mine, focus
 end
 
+-- Which gear potency settings the job's heals go by (amount and gear, above): { cure, waltz, regen }, each true
+-- once a heal takes heal.cure_potency (Cure, Curaga, a blue magic cure), heal.waltz_potency (a heal costing TP) or
+-- heal.regen_potency (a Regen). ui/ shows only those.
+function heal.potencies(cat)
+    local out = { cure = false, waltz = false, regen = false }
+    for _, a in ipairs(cat) do
+        if a.role == 'heal' then
+            if a.tick then out.regen = true
+            elseif waltz(a) then out.waltz = true
+            elseif cure(a) then out.cure = true end
+        end
+    end
+    return out
+end
+
 -- Critical and danger, which go ahead of removal; efficient after it (core/engine.lua).
 function heal.urgent(g, cat, cfg, mem) return want(g, cat, cfg, URGENT, mem) end
 function heal.efficient(g, cat, cfg, mem) return want(g, cat, cfg, EFFICIENT, mem) end

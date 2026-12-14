@@ -1152,6 +1152,19 @@ test('no_efficient: once every heal efficient healing could use is off; never on
     eq(build(fake.catalog(9, 75, 1, 37, { 'Wild Carrot' }), settings.defaults()).heal.no_efficient, false)  -- BST: a Ready move
 end)
 
+test('potencies: each gear potency only for a job with a heal it raises', function ()
+    local function p(cat)
+        local v = build(cat).heal.potencies
+        return { v.cure, v.waltz, v.regen }
+    end
+    eq(p(whm), { true, false, true })                                                   -- Cure, Curaga, Regen
+    eq(p(fake.catalog(19, 75, 1, 37, { 'Curing Waltz', 'Divine Waltz' })), { false, true, false })  -- DNC/WAR
+    eq(p(fake.catalog(16, 75, nil, 0)), { true, false, false })                         -- BLU: blue magic cures
+    eq(p(fake.catalog(8, 75, 4, 37)), { false, false, false })                          -- DRK/BLM: Drain is no cure
+    eq(p(fake.catalog(2, 75, 1, 37, { 'Chakra' })), { false, false, false })            -- MNK/WAR: Chakra
+    eq(p(fake.catalog(15, 75, nil, 0, { 'Healing Ruby' })), { false, false, false })    -- SMN: a pet's heal
+end)
+
 test('tiers: waltzes too; a heal alone on its row or a Ready move only once unticked', function ()
     local DNC, BST = 19, 9
     local whm_dnc = fake.catalog(WHM, 75, DNC, 37, { 'Curing Waltz', 'Curing Waltz II', 'Divine Waltz' })

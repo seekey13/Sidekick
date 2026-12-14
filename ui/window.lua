@@ -1216,16 +1216,24 @@ local function draw_heal_settings(view, pg)
     -- A heal line at or under its danger line leaves nothing between them: only danger heals go.
     if h.threshold <= h.danger and not h.no_efficient then note(pg, t('Heal under is at or under Danger under: no efficient heals, only danger ones.'), P.amber) end
     choice(pg, 'Focus', 'focus', 'heal.focus', h.focus, named(h.focus_names), 'Heal this member first, on its own lines.')
-    for _, l in ipairs(HEAL_LINES) do
-        slider(pg, 'Focus ' .. l[1]:lower(), 'heal.focus_' .. l[2], h['focus_' .. l[2]], 'For the focus member: ' .. l[3], '%',
-            nil, off('focus_' .. l[2]))
+    if h.focus ~= '' then  -- the focus member's lines, once there's one
+        for _, l in ipairs(HEAL_LINES) do
+            slider(pg, 'Focus ' .. l[1]:lower(), 'heal.focus_' .. l[2], h['focus_' .. l[2]], 'For the focus member: ' .. l[3],
+                '%', nil, off('focus_' .. l[2]))
+        end
+        if h.focus_threshold <= h.focus_danger and not h.no_focus_efficient then
+            note(pg, t('Focus heal under is at or under Focus danger under: the focus member gets danger heals only.'), P.amber)
+        end
     end
-    if h.focus_threshold <= h.focus_danger and not h.no_focus_efficient then
-        note(pg, t('Focus heal under is at or under Focus danger under: the focus member gets danger heals only.'), P.amber)
+    -- Each potency only for a job with a heal it raises.
+    local p = h.potencies or {}
+    if p.cure then
+        slider(pg, 'Cure potency +', 'heal.cure_potency', h.cure_potency, 'Cure potency % from gear, until a cure has been seen healing.', '%')
     end
-    slider(pg, 'Cure potency +', 'heal.cure_potency', h.cure_potency, 'Cure potency % from gear, until a cure has been seen healing.', '%')
-    slider(pg, 'Waltz potency +', 'heal.waltz_potency', h.waltz_potency, 'Waltz potency % from gear, until a waltz has been seen healing.', '%')
-    slider(pg, 'Regen potency +', 'heal.regen_potency', h.regen_potency, 'HP per Regen tick from gear.')
+    if p.waltz then
+        slider(pg, 'Waltz potency +', 'heal.waltz_potency', h.waltz_potency, 'Waltz potency % from gear, until a waltz has been seen healing.', '%')
+    end
+    if p.regen then slider(pg, 'Regen potency +', 'heal.regen_potency', h.regen_potency, 'HP per Regen tick from gear.') end
     if h.waltzes then tp_reserve(pg, h) end
     if h.stratagems then
         switch(pg, 'Keep a stratagem for healing', 'heal.reserve', h.reserve,

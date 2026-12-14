@@ -1931,12 +1931,12 @@ test('sliders, the focus and the options write the settings', function ()
     eq(cfg.heal.danger, 60)
     eq(render(cfg, st, on('Heal', { ['A##sk_focus_A'] = true })), 1)  -- the focus drop-down's member
     eq(cfg.heal.focus, 'A')
+    eq(render(cfg, st, on('Heal', { ['Focus danger under##sk_heal_focus_danger'] = 65 })), 1)
+    eq(cfg.heal.focus_danger, 65)
     eq(render(cfg, st, on('Heal', { ['None##sk_focus_none'] = true })), 1)
     eq(cfg.heal.focus, '')
     eq(render(cfg, st, on('UI / Log', { ['Japanese client##sk_japanese'] = true })), 1)
     eq(cfg.ui.japanese, true)
-    eq(render(cfg, st, on('Heal', { ['Focus danger under##sk_heal_focus_danger'] = 65 })), 1)
-    eq(cfg.heal.focus_danger, 65)
     render(cfg, st, on('Buff'))
     eq(frame.ids['Sidekick Settings|Ask them to gather##sk_buff_gather'], nil)  -- only while holding
     eq(render(cfg, st, on('Buff', { ['Hold area buffs for the group##sk_buff_hold_aoe'] = true })), 1)
@@ -1945,10 +1945,33 @@ test('sliders, the focus and the options write the settings', function ()
     eq(cfg.buff.gather, false)
 end)
 
+test('Heal shows the focus member\'s lines once there\'s a focus, and each potency only for a job with a heal it raises',
+        function ()
+    open_settings()
+    local cfg, st = settings.defaults(), status()
+    local SLIDERS = { 'Focus heal under##sk_heal_focus_threshold', 'Focus danger under##sk_heal_focus_danger',
+                      'Focus critical under##sk_heal_focus_critical', 'Cure potency +##sk_heal_cure_potency',
+                      'Waltz potency +##sk_heal_waltz_potency', 'Regen potency +##sk_heal_regen_potency' }
+    local function sliders(view)
+        render(cfg, st, on('Heal'), view)
+        local out = {}
+        for i, id in ipairs(SLIDERS) do out[i] = button(id) end
+        return out
+    end
+    eq(sliders(), { false, false, false, true, false, true })  -- WHM/BLM, no focus: Cure and Regen
+    eq(drew('Focus heal under'), false)
+    cfg.heal.focus = 'A'
+    eq(sliders(), { true, true, true, true, false, true })
+    local function job(...) return model.build(snap(), fake.catalog(...), cfg, st, NAMES) end
+    eq(sliders(job(19, 75, 1, 37, { 'Curing Waltz' })), { true, true, true, false, true, false })  -- DNC/WAR
+    eq(sliders(job(2, 75, 1, 37, { 'Chakra' })), { true, true, true, false, false, false })        -- MNK/WAR
+end)
+
 test('a heal line at or under its danger line says only danger heals go', function ()
     open_settings()
     local cfg, st = settings.defaults(), status()
     local MINE, FOCUS = 'Heal under is at or under Danger under', 'Focus heal under is at or under Focus danger under'
+    cfg.heal.focus = 'A'
     render(cfg, st, on('Heal'))
     eq({ drew(MINE), drew(FOCUS) }, { false, false })
     cfg.heal.threshold, cfg.heal.focus_threshold = cfg.heal.danger, cfg.heal.focus_danger - 1
@@ -1962,6 +1985,7 @@ test('with every efficient heal off, Heal under and Focus heal under are greyed 
     local MINE = 'All efficient healing abilities are disabled, so Heal under can\'t work.'
     local FOCUS = 'All efficient healing abilities that can reach the focus member are disabled, so Focus heal under '
         .. 'can\'t work.'
+    cfg.heal.focus = 'A'
     render(cfg, st, on('Heal', { over = true }))
     eq({ tipped(MINE), tipped(FOCUS) }, { false, false })
     for _, a in ipairs(cat) do  -- Regen's tiers unticked; the other heal rows off
@@ -2232,6 +2256,36 @@ test('a trust that can\'t be hurt: its buff, heal and removal chips are greyed a
     local was_shown = settings_shown
     eq(draw(classic.ui, cfg, status({ settings = true }), nil, view()), nil)
     render(settings.defaults(), status({ settings = was_shown }))
+end)
+
+test('Classic: Focus Healing\'s lines once a Focus Target is picked; Party State\'s potencies only for a job with a '
+        .. 'heal each raises', function ()
+    local classic = themes.get('classic')
+    local was_shown = settings_shown
+    local cfg = settings.defaults()
+    local st = status({ settings = true })
+    handlers.CollapsingHeader = function () return true end  -- the fake's headers are shut: open them, here alone
+    local function fields_of(list, clicks)
+        local err = draw(classic.ui, cfg, st, clicks, model.build(snap(), list, cfg, st, NAMES))
+        local fields = {}
+        for _, label in ipairs(frame.args.InputInt or {}) do
+            if label:find('Potency', 1, true) or label:find('Song', 1, true) then fields[#fields + 1] = label:match('^(.-)##') end
+        end
+        return { err, has(frame.args.BeginCombo, 'Focus Target##sk_heal_focus'),
+                 has(frame.args.SliderInt, 'Focus (HP%)##sk_heal_focus_threshold'), fields }
+    end
+    local armed = fields_of(cat, { ['##sk_on_focus'] = true })  -- checked, no one picked yet
+    cfg.heal.focus = 'A'
+    local picked = fields_of(cat)
+    local dnc = fields_of(fake.catalog(19, 75, 1, 37, { 'Curing Waltz' }))
+    local mnk = fields_of(fake.catalog(2, 75, 1, 37, { 'Chakra' }))
+    handlers.CollapsingHeader = nil
+    render(settings.defaults(), status({ settings = was_shown }))
+    local SONG = 'Song Duration (s)'
+    eq(armed, { nil, true, false, { 'Cure Potency +%', 'Regen Potency +', SONG } })
+    eq(picked, { nil, true, true, { 'Cure Potency +%', 'Regen Potency +', SONG } })
+    eq(dnc, { nil, true, true, { 'Waltz Potency +%', SONG } })
+    eq(mnk, { nil, true, true, { SONG } })
 end)
 
 test('Classic is ui/classic.lua; Party State\'s Theme lists every theme, a click on another picks it', function ()
@@ -3079,6 +3133,7 @@ test('on a Japanese client every page, tooltip and list is in Japanese, every jo
     }
     local cfg = settings.defaults()
     cfg.ui.widget, cfg.heal.threshold, cfg.heal.focus_threshold = true, 40, 50  -- the notes under the heal lines too
+    cfg.heal.focus = 'A'  -- the focus member's lines, shown only with one
     cfg.heal.tp_reserve, cfg.heal.tp_keep.efficient = 1000, false  -- DNC: TP Reserve's chips live, and its note
     cfg.profiles.Healer, cfg.profile = {}, 'Healer'
     local st = status({ running = true, why = 'nothing to do', sessions = { Other = { running = true, halted = 'mounted',
