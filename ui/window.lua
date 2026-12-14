@@ -1825,12 +1825,9 @@ local function tier_chips(pg, id, tr, x, cy)
     return chips, n, over
 end
 
-local HEAL_MOD_TIP = 'Fired just before this heal alone, when it is ready: healing never waits for it, and under '
-    .. 'Critical the heal goes at once without it. Each spends a stratagem charge.'
-
 -- Heal tier `tr`'s stratagem chips (tier_chips's, from its first line's middle `cy`), `id` its id: those on always;
 -- with the pointer `over` their lines, the others too, eased in, as a row's gate pills. Dimmed while the heal can't go
--- (its row off, or it unticked), as its name is.
+-- (its row off, or it unticked), as its name is. Each one's tooltip is what it does ('Half the MP').
 local function tier_mods(pg, id, r, tr, chips, cy, over)
     local reveal = kit.ease(id .. '_mods', over and 1 or 0, 22)
     local alpha = pg.alpha * (r.on and tr.on and 1 or 0.5)
@@ -1841,7 +1838,7 @@ local function tier_mods(pg, id, r, tr, chips, cy, over)
                     m.on and 'on' or 'off', true, alpha * (m.on and 1 or reveal)) then
                 act.heal_mod(tr.name, m.name, not m.on)
             end
-            kit.tip((m.note and f('%s first: %s', lang.name(m.name), m.note) or lang.name(m.name)) .. '\n' .. t(HEAL_MOD_TIP))
+            kit.tip((((m.note or lang.name(m.name)):gsub('^%l', string.upper))))
         end
     end
 end

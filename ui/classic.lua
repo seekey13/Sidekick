@@ -234,10 +234,6 @@ local TIP = {
         .. 'trigger while you\'re in combat.',
     stratagem = 'Scholar Stratagem: apply a stratagem to this spell to\nreduce MP cost or boost its effect. Click to choose which\n'
         .. 'stratagems to spend. Lit when one is assigned.',
-    heal_stratagem = 'Scholar Stratagem: fire those ticked before each cast of\nthis spell alone, to cut its MP (Penury), its casting time\n'
-        .. '(Celerity) or its enmity (Tranquility), or heal more (Rapture).\nSkipped when it is not ready: healing never waits,\n'
-        .. 'and under Critical the cure goes at once, without them.\nEach spends a charge: with Hold a Stratagem for Healing\n'
-        .. 'off, top-up cures can spend the last one.\nLit when one is assigned.',
     stratagem_hold = 'On: skip this spell until the stratagem is ready.\n'
         .. 'Off (default): cast the spell without the stratagem when it is on cooldown.',
     debug = 'Print each action Sidekick sends to chat\n(/sk log). This session only: off at load.',
@@ -734,8 +730,16 @@ local function onoff_width(c)
     return CHIP_W * n + GAP * (n - 1)
 end
 
+-- What each of `mods` does, a line each: 'Penury: half the MP'.
+local function does(mods)
+    local lines = {}
+    for i, m in ipairs(mods) do lines[i] = m.note and ('%s: %s'):format(m.label, m.note) or m.label end
+    return table.concat(lines, '\n')
+end
+
 -- The S button (or E, N, D...) at the head of a row with modifiers: a popup of them and Hold, lit while one is on.
--- Given heal tier `tr`, that heal's own (SCH's stratagems), with no Hold: healing never waits for a stratagem.
+-- Given heal tier `tr`, that heal's own (SCH's stratagems), with no Hold: healing never waits for a stratagem; its
+-- tooltip says only what each does.
 function mods_button(c, sid, r, tr)
     local id = sid .. '_' .. r.key .. (tr and '_' .. tr.name or '')
     local mods = tr and tr.mods or r.mods
@@ -750,7 +754,7 @@ function mods_button(c, sid, r, tr)
     tint(any and NONE or OFF_BUTTON)
     if imgui.Button((strat and 'S' or first.name:sub(1, 1)) .. '##sk_mods_' .. id, { SLOT_W, 0 }) then imgui.OpenPopup(popup) end
     untint()
-    tip(tr and TIP.heal_stratagem or strat and TIP.stratagem
+    tip(tr and does(mods) or strat and TIP.stratagem
         or ('%s: fire %s before this spell to boost\nit. Click to configure. Lit when enabled.'):format(first.label, first.label))
     if begin_popup(popup) then
         colored(POPUP_TITLE, tr and 'Scholar Stratagem: ' .. tr.label or strat and 'Scholar Stratagem' or first.label)

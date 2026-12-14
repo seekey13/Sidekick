@@ -2366,7 +2366,7 @@ test('SCH: each heal on a line of its own, its stratagems after it: those on alw
     render(cfg, st, on('Heal'), view())  -- the pointer gone: the one on alone, first in the column
     eq({ button(RAP4), button(PEN4), button('Rapture##heal_Cure_Cure_mod_Rapture'), box(RAP4)[1] },
        { true, false, false, pen4[1] })
-    eq(tipped('Fired just before this heal alone'), true)
+    eq({ tipped('Heals half as much again'), tipped('first:') }, { true, false })  -- what it does, alone
     eq(render(cfg, st, on('Heal', { [RAP4] = true }), view()), 1)  -- clicked again: off
     eq(cfg.heal.mods, {})
     render(cfg, st, on('Heal', { over = true }))  -- WHM: no stratagems, its tiers side by side as before
@@ -2387,9 +2387,12 @@ test('Classic: a heal\'s own S button, before its checkbox, sets its stratagems 
     local each = has(frame.args.Button, 'S##sk_mods_heal_Cure_Cure')
     local fourth, row = has(frame.args.Button, 'S##sk_mods_heal_Cure_Cure IV'), has(frame.args.Button, 'S##sk_mods_heal_Cure')
     local hold = has(frame.args.Checkbox, 'Hold for Stratagem##sk_hold_heal_Cure_Cure IV')
+    local does = tipped('Penury: half the MP\nCelerity: half the casting time\nRapture: heals half as much again\n'
+        .. 'Tranquility: less enmity')
     handlers.CollapsingHeader = nil
     render(settings.defaults(), status({ settings = was_shown }))
-    eq({ err, each, fourth, row, hold, cfg.heal.mods }, { nil, true, true, false, false, { ['Cure IV'] = { Penury = true } } })
+    eq({ err, each, fourth, row, hold, does, cfg.heal.mods },
+       { nil, true, true, false, false, true, { ['Cure IV'] = { Penury = true } } })
 end)
 
 test('SCH: the storm row\'s list has Auto first, which turns Match on; a tier picked turns it off', function ()
