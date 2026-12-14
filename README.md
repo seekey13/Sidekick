@@ -23,6 +23,7 @@ Sidekick v3 is a ground-up rewrite of Sidekick v2. Instead of hand-written job f
 - **Wake, raise and buff**: wakes sleepers, raises the KO'd and keeps up the buffs you choose on the targets you choose.
 - **Recovery**: MP and TP through Convert, Devotion, Aspir, Chivalry, Meditate, resting and more.
 - **Pet care**: Repair, Spirit Link, Reward, sending your pet in (at the battle target, or at your own target while engaged), and auto-equipping oils and pet food.
+- **Queue my commands**: your own `/ja`, `/ma`, `/ws`, `/ra` and `/item` wait for Sidekick's cast to land and then go first, instead of failing while it casts.
 - **Follow, rest and AFK sleep**: follows a leader, rests when MP runs low, and pauses itself if the party goes quiet.
 - **Alliance and tracked players**: looks after all three parties, plus players outside your alliance.
 - **Multiboxing**: every Sidekick session on one PC sees the others (your alts) and can start, stop and configure them.
@@ -75,6 +76,27 @@ Automation starts **off** after a load; turn off **Always load stopped** (Sideki
 - **Themes**: the windows above are Standard. **Classic** draws Sidekick 2.9.1's windows instead (Configuration, Widget and Party State). Pick one under Sidekick Settings' **UI / Log**, Theme, or with `/sk theme`; every character on the PC follows.
 
 A theme is a single `.lua` file in `ui/`; see [ui/README.md](ui/README.md) to build your own.
+
+### Queue my commands
+
+While automation runs, an action command of your own (`/ja`, `/jobability`, `/pet`, `/ma`, `/magic`, `/song`, `/nin`, `/ws`, `/weaponskill`, `/ra`, `/shoot`, `/throw`, `/item`) fits into Sidekick's turns instead of failing while it casts. It works the same typed, from a macro, or sent by Multisend from another client:
+
+- **Sidekick free** (not casting, past its wait after an action): your command goes now, and Sidekick waits its usual gap after it.
+- **Sidekick busy** (casting, or in that wait): your command is queued, chat says `Queued until Sidekick is free: ...`, and it goes as soon as the server will take it once the cast lands (Sidekick's usual gap: 3 s after a spell, 1 s after an ability), ahead of any heal, buff or removal. The HUD shows it on your card as a teal **Queued:Provoke 8s** pill, counting down (Classic: a yellow **Queued:** line in Party State).
+- **One at a time**: a newer command replaces the queued one (`Queued in place of ...`).
+- **Dropped**, with a chat line: not sent within 10 s; an ability whose recast won't be ready in time (one ready sooner waits, Sidekick acting meanwhile); a weapon skill under 1000 TP or while not engaged; automation stopped; a zone.
+
+These go straight to the game, never queued:
+
+- **Another addon's command** that casts for you, such as upcast's `/up fire`: that addon acts on it at once, and the `/ma` or `/ja` it sends is what's queued.
+- **A sub-target** (`<st>`, `<stpc>`, `<stpt>`...): the game's target cursor opens as you press it, not seconds later.
+- **A double-tap**: the command of yours that just went, pressed again before anything else is sent. The game turns it down, as it did before, so it doesn't run twice.
+
+Sidekick's own commands are never queued, and with automation stopped yours go straight to the game. An ability picked from the game's own menus (Abilities, Magic) is no command and can't be queued: use a macro or type it. **Queue my commands** is on by default; turn it off under Sidekick Settings, **UI / Log**, Automation (Classic: right-click Start/Stop).
+
+For example, as WHM with Sidekick casting Cure IV, press your `/ja "Divine Seal" <me>` macro: it's queued, shows on your card, and goes once Cure IV has landed and the server will take it, before Sidekick's next spell.
+
+Queue my commands comes from Benthere's [SidekickCP](https://github.com/Benthere407/SidekickCP), where it's called Hold my commands.
 
 ## Job logic
 
@@ -189,5 +211,7 @@ See [docs/e2e.md](docs/e2e.md) for in-game end-to-end tests.
 ## License
 
 Sidekick is released under the [GNU GPL v3 or later](LICENSE). Copyright © 2026 Seekey.
+
+**Queue my commands** (`core/hold.lua`) is based on Hold my commands in Benthere's [SidekickCP](https://github.com/Benthere407/SidekickCP) (Copyright © 2026 Benthere, GPL-3.0).
 
 The UI kit (`ui/kit.lua`) and settings layout (`ui/window.lua`) are based on VanaCore's `/vana` window (Copyright © 2026 Vekien, GPL-3.0-or-later). Sidekick is not affiliated with or endorsed by VanaCore or Vekien. `tests/data/` is dumped from the game client and isn't covered by this license.

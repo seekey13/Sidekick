@@ -26,6 +26,7 @@ local catalog = require('core.catalog')
 local engine = require('core.engine')
 local follow = require('behaviors.follow')
 local game = require('core.game')
+local hold = require('core.hold')
 local knowledge = require('core.knowledge')
 local lang = require('core.lang')
 local observed = require('core.observed')
@@ -247,11 +248,54 @@ local function say_roll(g)
     end
 end
 
+-- The catalog's kinds a queued command's kind may name (/pet's are the catalog's 'pet'): a /pet "Stone II" isn't the
+-- spell's. None for a weapon skill or a ranged attack: no recast is read for them.
+local HELD_KINDS = { ja = { ja = true, pet = true }, ma = { ma = true }, item = { item = true } }
+
+-- The catalog's action named `name` (any case) of `kind`, for a queued command's recast; nil for one Sidekick doesn't
+-- know.
+local function held_action(name, kind)
+    local kinds = HELD_KINDS[kind]
+    if not kinds then return nil end
+    name = name:lower()
+    for _, a in ipairs(cat.list) do
+        if kinds[a.kind] and a.name:lower() == name then return a end
+    end
+end
+
+-- A command of yours queued while Sidekick was busy (core/hold.lua) goes first, once the server will take it: true
+-- when it went, or when its ability is all but ready (hold.SOON), so Sidekick doesn't act ahead of it. One past its
+-- wait is dropped meanwhile; one whose ability is on recast for longer waits, Sidekick acting till then.
+local function send_held(g)
+    if not hold.held() then return false end
+    local said = hold.expire(g.now)
+    if said then printf(unpack(said)) end
+    if not hold.held() or g.casting or not engine.ready(g, mem) then return false end
+    local h = hold.peek(g.now)
+    local command, wait
+    command, said, wait = hold.take(g, held_action)
+    if said then printf(unpack(said)) end
+    if not command then return wait ~= nil and wait <= hold.SOON end
+    hold.mine(command, g.now)
+    AshitaCore:GetChatManager():QueueCommand(0, command)
+    mem.sent_at = g.now
+    hold.went(command, g.now)
+    table.insert(status.sent, 1, { at = g.now, command = command, action = h.name ~= '' and h.name or command,
+                                   kind = h.kind, behavior = 'queued', why = 'your command' })
+    status.sent[SENT_KEPT + 1] = nil
+    if status.log then printf('%s  (%s)', command, word('your queued command')) end
+    return true
+end
+
 -- Decide on each fresh snapshot: to act when running and the server will take a
 -- command, and while the HUD, Sidekick Settings or the widget is up, to show what it would do. While automation is
 -- stopped only a commanded roll (/sk "Bolter's Roll") is sent, and Follow, decided alone (engine.free). A decision
 -- that isn't sent changes nothing (revive marks a raise only through intent.sent).
 local function tick(g)
+    if hold.held() and (g.loading or not status.running) then
+        hold.clear()
+        printf('Queued command dropped: %s.', word(g.loading and 'you zoned' or 'automation stopped'))
+    end
     if g.loading then return end
     say_roll(g)
     -- A status cancelled mid-cast (Utsusemi's last shadow, jobs/nin.lua; Pianissimo
@@ -260,6 +304,7 @@ local function tick(g)
     if off then
         AshitaCore:GetPacketManager():AddOutgoingPacket(0xF1, { 0xF1, 0x04, 0x00, 0x00, off % 256, math.floor(off / 256), 0x00, 0x00 })
     end
+    if send_held(g) then return end
     local act = (status.running or cor.pending(mem) or cfg.follow.on) and engine.ready(g, mem)
     if not (act or status.open or status.settings or cfg.ui.widget) then return end
     local intent, why = engine.decide(g, cat.list, cfg, mem)
@@ -273,6 +318,7 @@ local function tick(g)
         e = intent and entry(intent, g)
     end
     if not intent then return end
+    hold.mine(e.command, g.now)  -- Sidekick's own: it comes back through the command event, and passes
     AshitaCore:GetChatManager():QueueCommand(0, e.command)
     if e.english and not warned_english[e.action] then
         warned_english[e.action] = true
@@ -610,6 +656,7 @@ local names = { job = abbr }
 local function view(g)
     local res = resources.load()
     names.statuses, names.spells, names.abilities = res.statuses, res.spells, res.abilities
+    status.held = hold.peek(g.now)
     return model.build(g, cat.list, cfg, status, names)
 end
 
@@ -721,6 +768,7 @@ local function zoning_view()
     v.track = {}
     v.status.running = status.running
     v.status.halted = status.running and 'zoning' or nil
+    v.held = nil  -- dropped as you zone (tick), said in chat
     v.sessions = model.sessions(status)
     v.remote = model.remote(status)
     v.themes = status.themes and util.copy(status.themes) or v.themes  -- /sk theme works while zoning
@@ -1003,7 +1051,35 @@ local PREFIXES = { ['/sk'] = true, ['/sidekick'] = true }
 -- v2's names for the commands v3 renamed, so v2's macros still work. Help lists only v3's.
 local V2_NAMES = { config = '', panel = 'hud', addtarget = 'track', removetarget = 'untrack', debug = 'log' }
 
+-- Your own /ja, /ma, /ws, /ra, /item while automation runs (ui.hold_commands): through now when Sidekick is free, it
+-- waiting its gap after it; else queued, and sent ahead of Sidekick's next action (core/hold.lua). The one of yours
+-- that just went, pressed again with nothing sent since, goes through too: the game turns it down, as before.
+local function hold_command(e, kind)
+    if not (status.running and cfg and cfg.ui.hold_commands ~= false) then return end
+    local g = refresh(os.clock())
+    if g.loading then return end
+    if not g.casting and engine.ready(g, mem) then
+        mem.sent_at = g.now
+        hold.went(e.command, g.now)
+        return
+    end
+    if hold.again(e.command, mem.sent_at) then return end
+    e.blocked = true
+    local before = hold.peek(g.now)
+    hold.put(e.command, kind, g.now)
+    stale()
+    if before and before.command == e.command then return end  -- pressed again: still queued, nothing new to say
+    if before then
+        printf('Queued in place of %s: %s', before.command, e.command)
+    else
+        printf('Queued until Sidekick is free: %s', e.command)
+    end
+end
+
 ashita.events.register('command', 'sidekick_command', function (e)
+    local kind = hold.kind(e.command, os.clock())
+    -- A line an earlier addon took is that addon's: queued and sent again, it would run twice.
+    if kind and not e.blocked then return hold_command(e, kind) end
     local args = e.command:args()
     if #args == 0 or not PREFIXES[args[1]:lower()] then return end
     e.blocked = true

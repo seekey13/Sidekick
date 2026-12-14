@@ -146,6 +146,14 @@ local function boot(custom, spells, ui, login)
         handlers.command({ command = command })
         return table.concat(env.out, ' | ')
     end
+    -- A command as the game passes it on (typed, a macro, Sidekick's own queued): the event, `blocked` set when
+    -- Sidekick took it; env.out its chat. `taken`: an earlier addon took it (its `blocked` already set).
+    function env.command(command, taken)
+        env.out = {}
+        local e = { command = command, blocked = taken }
+        handlers.command(e)
+        return e
+    end
     env.frame()
     return env
 end
@@ -724,5 +732,200 @@ local ok, err = pcall(function ()
         eq({ mentions(v, 'Afflatus Solace'), mentions(v, 'Berserk') }, { false, true })
     end)
 end)
+
+-- Queue my commands (core/hold.lua), through Sidekick.lua: the command event, the HUD's view and tick.
+local ok2, err2 = pcall(function ()
+    local PROVOKE = '/ja "Provoke" <t>'
+    local function queued(e, command)
+        local n = 0
+        for _, c in ipairs(e.queued) do if c == command then n = n + 1 end end
+        return n
+    end
+
+    test('stopped, your commands go straight to the game', function ()
+        local e = boot(false)
+        e.over = { casting = true }
+        e.frame()
+        eq({ e.command(PROVOKE).blocked, e.out }, { nil, {} })
+    end)
+
+    test('running and casting, your ability is queued, shown on the HUD, and sent first once the cast lands', function ()
+        local e = boot(false)
+        e.sk('/sk hud')
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        local ev = e.command(PROVOKE)
+        eq({ ev.blocked, e.out }, { true, { 'Queued until Sidekick is free: ' .. PROVOKE } })
+        local v = e.frame()
+        eq({ v.held.text, v.held.command, v.held.left }, { 'Provoke', PROVOKE, 9 })
+        eq(queued(e, PROVOKE), 0)
+        e.over = {}  -- the cast lands
+        v = e.frame()
+        eq({ queued(e, PROVOKE), v.held }, { 1, nil })
+        eq(e.command(PROVOKE).blocked, nil)  -- it comes back through the command event: Sidekick's own, it passes
+        eq(e.queued[#e.queued], PROVOKE)  -- nothing of Sidekick's went in the same tick
+    end)
+
+    test('a newer command replaces the queued one, and says so', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        e.command(PROVOKE)
+        local ev = e.command('/ma "Cure" <me>')
+        eq({ ev.blocked, e.out }, { true, { 'Queued in place of ' .. PROVOKE .. ': /ma "Cure" <me>' } })
+        ev = e.command('/ma "Cure" <me>')
+        eq({ ev.blocked, e.out }, { true, {} })  -- pressed again: still queued, nothing new said
+        e.over = {}
+        e.frame()
+        eq({ queued(e, PROVOKE), queued(e, '/ma "Cure" <me>') }, { 0, 1 })
+    end)
+
+    test('Sidekick free, your command goes now, untouched', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.frame()
+        e.frame()
+        eq({ e.command(PROVOKE).blocked, e.out }, { nil, {} })
+    end)
+
+    test('Sidekick free, your command goes now, and Sidekick waits its usual gap after it', function ()
+        local e = boot(false, true)
+        e.sk('/sk start')
+        e.frame()
+        e.frame()
+        local n = #e.queued
+        eq({ e.command(PROVOKE).blocked, e.out }, { nil, {} })
+        e.party = { { name = 'B', hpp = 40 } }
+        e.frame()  -- a second on: still in its gap
+        eq(#e.queued, n)
+        e.frame()
+        eq(#e.queued, n + 1)  -- then its heal
+    end)
+
+    test('a held ability whose recast is all but up (its first read of 0): Sidekick waits for it, not acting first',
+        function ()
+        local e = boot(false, true)
+        e.party = { { name = 'B', hpp = 40 } }
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        e.command('/ma "Dia" <t>')
+        local n = #e.queued
+        e.over = { recast = function (a) return a.name == 'Dia' and 0.5 or 0 end }  -- the cast lands
+        e.frame()
+        eq(#e.queued, n)  -- nothing of Sidekick's ahead of it
+        e.over = {}
+        e.frame()
+        eq(e.queued[n + 1], '/ma "Dia" <t>')
+    end)
+
+    test('a queued /pet command never reads the recast of a spell of the same name', function ()
+        local e = boot(false, true)
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        e.command('/pet "Dia" <t>')
+        e.over = { recast = function (a) return a.name == 'Dia' and 8 or 0 end }  -- the spell Dia's, on recast
+        e.frame()
+        eq(queued(e, '/pet "Dia" <t>'), 1)
+    end)
+
+    test('a line an earlier addon already took is left to it: not queued, so not run twice', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        e.command(PROVOKE, true)
+        eq(e.out, {})
+        e.over = {}
+        e.frame()
+        eq(queued(e, PROVOKE), 0)
+    end)
+
+    test('while zoning, the view drawn has nothing queued: it was dropped as the zone began', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.sk('/sk')
+        e.over = { casting = true }
+        e.frame()
+        e.command(PROVOKE)
+        eq(e.frame().held.text, 'Provoke')
+        e.loading(true)
+        e.out = {}
+        local v = e.frame()
+        eq({ v.held, e.out }, { nil, { 'Queued command dropped: you zoned.' } })
+    end)
+
+    test('a queued command is dropped when automation stops, and past its wait', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        e.command(PROVOKE)
+        e.sk('/sk stop')
+        e.out = {}
+        e.over = {}
+        e.frame()
+        eq({ e.out, queued(e, PROVOKE) }, { { 'Queued command dropped: automation stopped.' }, 0 })
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        e.command(PROVOKE)
+        e.out = {}
+        for _ = 1, 11 do e.frame() end  -- each frame a second on: casting past the wait
+        eq({ e.out, queued(e, PROVOKE) }, { { 'Queued command dropped, not sent within 10 s: ' .. PROVOKE }, 0 })
+    end)
+
+    test('/up goes to its addon, not queued; the /ma that addon sends is queued like yours', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        eq({ e.command('/up fire').blocked, e.out }, { nil, {} })
+        eq({ e.command('/ma "Fire IV" <t>').blocked, e.out }, { true, { 'Queued until Sidekick is free: /ma "Fire IV" <t>' } })
+    end)
+
+    test('a command with a sub-target goes straight to the game, Sidekick busy: its cursor opens now', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        eq({ e.command('/ma "Cure" <stpc>').blocked, e.out }, { nil, {} })
+    end)
+
+    test('a double-tap of the command of yours that just went goes to the game, not queued to run twice', function ()
+        local e = boot(false, true)
+        e.sk('/sk start')
+        e.frame()
+        e.frame()
+        local HASTE = '/ma "Haste" <me>'
+        eq(e.command(PROVOKE).blocked, nil)  -- Sidekick free: it goes
+        eq({ e.command(PROVOKE).blocked, e.out }, { nil, {} })  -- pressed again in its gap: the game turns it down
+        eq(e.command(HASTE).blocked, true)  -- another of yours waits its turn
+        eq(e.command(PROVOKE).blocked, nil)  -- Provoke again, still a double-tap: Haste stays queued
+        e.party = { { name = 'B', hpp = 40 } }
+        e.frame()  -- in the gap
+        e.frame()
+        local n = #e.queued
+        eq(e.queued[n], HASTE)  -- released
+        eq(e.command(HASTE).blocked, nil)  -- its own coming back through the event
+        eq(e.command(HASTE).blocked, nil)  -- and you pressing it again: a double-tap
+        e.frame()
+        e.frame()
+        eq(#e.queued, n + 1)  -- Sidekick's heal, after its gap
+        eq(e.command(HASTE).blocked, true)  -- something went since: yours is queued again
+    end)
+
+    test('Queue my commands off, your commands go straight to the game while it runs too', function ()
+        local e = boot(false, nil, { hold_commands = false })
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        eq({ e.command(PROVOKE).blocked, e.out }, { nil, {} })
+    end)
+end)
 restore()
 if not ok then error(err, 0) end
+if not ok2 then error(err2, 0) end
