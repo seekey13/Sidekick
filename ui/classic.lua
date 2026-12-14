@@ -164,7 +164,8 @@ local TIP = {
     danger_hp = 'Under this HP%, heal fastest instead, and\nwait for a heal nearly ready.',
     critical_hp = 'Under this HP%, boost the heal first (Divine\nSeal) or save them (Martyr) -- before Focus\nor Group healing.',
     group_target = '\nUntick to never heal them for their own sake;\nan area heal may still land on them.',
-    tp_reserve = 'Waltzes leave this much TP for weapon skills\nand steps. Critical heals and waking always\nmay spend it. 0: off.',
+    tp_reserve = 'Waltzes leave this much TP for weapon skills\nand steps, for what the buttons under it name.\n'
+        .. 'Waking always may spend it. 0: off.',
     tp_keep = '\nUntick to let it spend the TP Reserve.',
     reserve = 'Keep one stratagem in reserve for healing.\nBuff rows never spend the last charge, so\n'
         .. 'healing has one for Accession or Rapture.',
@@ -998,11 +999,11 @@ local function heal_body(c)
                 c.act.set('heal.tp_keep.' .. k.key, not k.on)
             end
         end
-        imgui.SameLine()
-        text('Kept By')
         local keep = {}
         for _, k in ipairs(h.tp_keep) do keep[k.key] = k.on end
-        if not off and keep.danger and not keep.efficient then
+        if not off and keep.critical and not keep.danger then
+            colored(YELLOW, 'Danger heals spend the TP before anyone is under Critical.')
+        elseif not off and keep.danger and not keep.efficient then
             colored(YELLOW, 'Efficient heals spend the TP before anyone is under Danger.')
         end
     end

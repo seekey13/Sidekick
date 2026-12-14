@@ -726,20 +726,20 @@ end
 
 -- The view ---------------------------------------------------------------------
 
--- What keeps heal.tp_reserve, as chips: { key, label, tip, on }, Healing Waltz's (`remover`, a remover
--- costing TP) only when you have one.
+-- What keeps heal.tp_reserve, as chips: { key, label, tip, on }, Debuff Removal's only with a remover costing
+-- TP (`remover`: Healing Waltz).
 local TP_KEEP = {
     { 'efficient', 'Efficient heals', 'Heals for chip damage, from Danger under up to Heal under, leave the TP.' },
     { 'danger', 'Danger heals', 'Heals under Danger under, over Critical under, leave the TP.' },
-    { 'remove', nil, 'Removing debuffs leaves the TP.' },
+    { 'critical', 'Critical heals', 'Heals under Critical under leave the TP.' },
+    { 'remove', 'Debuff Removal', 'Removing debuffs leaves the TP.' },
 }
 local function tp_chips(h, remover)
     local out = {}
     for _, k in ipairs(TP_KEEP) do
         local key = k[1]
         if key ~= 'remove' or remover then
-            out[#out + 1] = { key = key, label = k[2] and lang.t(k[2]) or lang.name(remover.name, remover.jp),
-                              tip = k[3], on = h.tp_keep[key] == true }
+            out[#out + 1] = { key = key, label = lang.t(k[2]), tip = k[3], on = h.tp_keep[key] == true }
         end
     end
     return out
@@ -775,11 +775,11 @@ function model.build(g, cat, cfg, status, names)
     local stratagems = false               -- what heal.reserve keeps (SCH's charges): the reserve is worth showing
     local shadows = false                  -- NIN: Utsusemi, so recasting at one shadow is worth showing
     local sends = false                    -- Assault, Fight, Deploy: where the pet is sent is worth showing
-    local waltzes, tp_remover = false, nil -- a heal or remover costing TP: heal.tp_reserve is worth showing
+    local waltzes, tp_remover = false, false -- a heal or remover costing TP: heal.tp_reserve is worth showing
     for _, a in ipairs(cat) do
         if (a.role == 'heal' or a.role == 'remove') and (a.tp or 0) > 0 then
             waltzes = true
-            if a.role == 'remove' then tp_remover = tp_remover or a end  -- Healing Waltz: its chip
+            tp_remover = tp_remover or a.role == 'remove'  -- Healing Waltz: Debuff Removal's chip
         end
         stratagems = stratagems or reserved(a)
         shadows = shadows or a.last_shadow ~= nil
@@ -919,7 +919,7 @@ model.REMOTE_SET = {
     ['heal.focus_threshold'] = { 1, 99 }, ['heal.focus_danger'] = { 1, 99 }, ['heal.focus_critical'] = { 1, 99 }, ['heal.cure_potency'] = { 0, 50 }, ['heal.waltz_potency'] = { 0, 50 },
     ['heal.regen_potency'] = { 0, 30 }, ['heal.focus'] = 'name', ['heal.reserve'] = 'bool',
     ['heal.tp_reserve'] = { 0, 3000 }, ['heal.tp_keep.efficient'] = 'bool', ['heal.tp_keep.danger'] = 'bool',
-    ['heal.tp_keep.remove'] = 'bool',
+    ['heal.tp_keep.critical'] = 'bool', ['heal.tp_keep.remove'] = 'bool',
     ['recover.mp'] = { 1, 99 }, ['recover.tp'] = { 0, 3000 }, ['recover.min_tp'] = { 0, 3000 }, ['recover.target'] = 'name',
     ['pet.heal'] = { 1, 99 }, ['pet.at_t'] = 'bool',
     ['follow.on'] = 'bool', ['follow.target'] = 'name', ['follow.distance'] = { 1, 15 },

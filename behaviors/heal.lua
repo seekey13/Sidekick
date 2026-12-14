@@ -13,9 +13,10 @@
                  needed, per share of the MP or TP you have; Regen allowed, and
                  counted while it ticks; never a Ready move, whose charges are kept
                  for the pet's attacks; not while you're Invisible
-    A waltz leaves heal.tp_reserve TP in efficient and danger while their chips are on
-    (can.tp_kept), never in critical nor while Contradance is up on you (it would be
-    wasted); one it holds back is named in mem.tp_held for /sk plan. A sleeper in
+    A waltz leaves heal.tp_reserve TP in each band while its chip is on (can.tp_kept;
+    critical's is off unless ticked, and then no boost goes for a waltz it holds back),
+    never while Contradance is up on you (it would be wasted); one it holds back is
+    named in mem.tp_held for /sk plan. A sleeper in
     danger whose waltz is held is woken by behaviors/wake.lua, which keeps no reserve.
     heal.urgent (critical, danger) and heal.efficient are behaviors of their own,
     with debuff removal between them. The focus member has its own three lines;

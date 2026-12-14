@@ -106,8 +106,8 @@ test('finishing moves: Reverse Flourish at five or more, No Foot Rise under five
     end
 end)
 
--- TP reserve (heal.tp_reserve, can.tp_kept): waltzes leave it for what its chips name; critical, waking,
--- Trance and Contradance spend it. DNC/WAR, so no subjob cure steps in.
+-- TP reserve (heal.tp_reserve, can.tp_kept): waltzes leave it for what its chips name; critical (unless its
+-- chip is ticked), waking, Trance and Contradance spend it. DNC/WAR, so no subjob cure steps in.
 local WAR, SLEEP, POISON, CONTRADANCE = 1, 2, 3, 582
 local bare = fake.catalog(DNC, 75, WAR, 37, { 'Curing Waltz', 'Curing Waltz II', 'Curing Waltz III',
     'Curing Waltz IV', 'Divine Waltz', 'Healing Waltz', 'Contradance' })
@@ -128,10 +128,11 @@ local function reserving(reserve, keep)
     return cfg
 end
 
-test('can.tp_kept: the reserve for a use whose chip is on; none for critical, waking or a chip off', function ()
+test('can.tp_kept: the reserve for a use whose chip is on; none for waking, a chip off or critical\'s unticked', function ()
     local h = reserving(1000, { danger = false }).heal
     eq({ can.tp_kept(h, 'efficient'), can.tp_kept(h, 'danger'), can.tp_kept(h, 'remove'),
          can.tp_kept(h, 'critical'), can.tp_kept(h, 'wake') }, { 1000, 0, 1000, 0, 0 })
+    eq(can.tp_kept(reserving(1000, { critical = true }).heal, 'critical'), 1000)
     local g = war(1350)
     eq({ can.spare_tp(named(bare, 'Curing Waltz II'), g, h, 'efficient'),
          can.spare_tp(named(bare, 'Curing Waltz III'), g, h, 'efficient'),
@@ -164,6 +165,13 @@ test('TP reserve: spent under critical, under Trance (free) and with Contradance
     eq(fake.decide(war(1100, { { name = 'A', hpp = 45 } }, { CONTRADANCE }), bare, reserving(1000)),
        '/ja "Curing Waltz III" 101')
     eq(fake.decide(war(0, { { name = 'A', hpp = 45 } }, { TRANCE }), bare, reserving(1000)), '/ja "Curing Waltz IV" 101')
+end)
+
+test('TP reserve: Critical heals ticked, critical leaves it too, and no Contradance goes for a waltz it holds', function ()
+    local critical, dying = reserving(1000, { critical = true }), { { name = 'A', hpp = 20 } }
+    eq({ fake.decide(war(1100, dying), bare, critical) }, { nil, 'holding Curing Waltz IV: TP reserve' })
+    eq(fake.decide(war(1350, dying), bare, critical), '/ja "Contradance" <me>')  -- Curing Waltz II leaves it
+    eq(fake.decide(war(0, dying, { TRANCE }), bare, critical), '/ja "Contradance" <me>')  -- for a free waltz
 end)
 
 test('TP reserve: its chips, one band at a time', function ()

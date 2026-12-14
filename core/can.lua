@@ -116,7 +116,7 @@ end
 function can.tp(a, g) return hook('tp', a, g) or math.max(a.tp or 0, 0) end
 
 -- The TP to leave when spending it on `use` (a healing band, or 'remove'): heal.tp_reserve while its chip
--- is on (heal.tp_keep, core/settings.lua), else none. Critical and waking have no chip: they keep none.
+-- is on (heal.tp_keep, core/settings.lua), else none. Waking has no chip: it keeps none.
 function can.tp_kept(h, use)
     return h.tp_keep[use] and h.tp_reserve or 0
 end

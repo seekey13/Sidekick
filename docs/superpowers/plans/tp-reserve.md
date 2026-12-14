@@ -2,6 +2,8 @@
 
 Drafted 2026-12-10. Status: done 2026-12-11, untested in game (the HUD's TP bar tick, optional, not built); questions answered 2026-12-10, review choices 2026-12-11. Phase: 4 follow-up (DNC, [masterplan](masterplan.md)).
 
+Changed 2026-12-14, at the user's ask: the slider is **TP Reserve**, its chips sit on a line of their own under it with no "Kept by" label, Healing Waltz's chip is **Debuff Removal**, and a **Critical heals** chip (`heal.tp_keep.critical`, off by default, so critical still spends the reserve unless ticked) joins them. Healing's slot chips are the first line of its section. Where this plan says critical heals always spend the reserve, read "unless Critical heals is ticked".
+
 ## Goal
 
 Waltzes heal with TP, and today healing spends every point of it: a DNC or /DNC

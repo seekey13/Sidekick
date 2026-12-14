@@ -109,7 +109,7 @@ Keeps your chosen rolls up and **Double-Ups** by your chosen risk, using Snake E
 
 Heals with waltzes, with free waltzes under **Trance**, and keeps sambas and Saber/Fan Dance up as buffs, working around the moves each one blocks. Uses No Foot Rise and Reverse Flourish to manage finishing moves.
 
-**Keep TP** (Heal page, or `/sk tpreserve`) sets a **TP reserve** for weapon skills and steps: waltzes then go only with the TP above it. Its **Kept by** chips pick what keeps it: efficient heals, danger heals and Healing Waltz. Critical heals, Contradance's boosted waltz and waking a sleeper always may spend it, and under Trance a waltz costs nothing. A /DNC gets the same.
+**TP Reserve** (Heal page, or `/sk tpreserve`) sets a **TP reserve** for weapon skills and steps: waltzes then go only with the TP above it. The chips under it pick what keeps it: **Efficient heals**, **Danger heals**, **Critical heals** (off until you tick it) and **Debuff Removal** (Healing Waltz). Contradance's boosted waltz and waking a sleeper always may spend it, and under Trance a waltz costs nothing. A /DNC gets the same.
 </details>
 
 <details>
