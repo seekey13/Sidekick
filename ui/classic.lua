@@ -987,7 +987,8 @@ end
 
 local function focus_body(c)
     local h = c.view.heal
-    name_pick(c, 'Focus Target', 'heal.focus', h.focus, h.focus_names, TIP.focus_target)
+    -- A focus away from the party reads as its name, not None: it's kept, and its lines show under it.
+    name_pick(c, 'Focus Target', 'heal.focus', h.focus, h.focus_names, TIP.focus_target, 'None')
     if h.focus == '' then return end  -- checked, no one picked yet: the lines come with them
     slider(c, 'Focus (HP%)', 'heal.focus_threshold', h.focus_threshold, 'For the focus member:\n' .. TIP.group_hp, nil, nil,
         h.no_focus_efficient and 'All efficient healing abilities that can reach the focus member are disabled, so Focus '

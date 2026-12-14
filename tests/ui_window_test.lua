@@ -200,6 +200,8 @@ local imgui = setmetatable({}, { __index = function (_, name)
                 if frame.clicks.close == label and type(p_open) == 'table' then p_open[1] = false end
             elseif name == 'BeginTable' then
                 frame.columns[label] = select(2, ...)
+            elseif name == 'BeginCombo' and frame.previews then
+                frame.previews[label] = select(2, ...)  -- what the closed combo reads
             end
             return open
         elseif name:match('^End') or name == 'PopItemWidth' then
@@ -297,7 +299,7 @@ end
 -- settings writes. `view` defaults to the model's.
 local function draw(ui, cfg, st, clicks, view)
     frame = { stack = {}, vars = 0, texts = {}, ids = {}, args = {}, flags = {}, columns = {},
-              drawn = {}, extent = {}, clicks = clicks or {}, asked = {}, tips = {}, at = {} }
+              drawn = {}, extent = {}, clicks = clicks or {}, asked = {}, tips = {}, at = {}, previews = {} }
     frame.hover = frame.clicks.hover ~= false
     local writes = 0
     local act = model.actions(cfg, st, function () writes = writes + 1 end, TRACKING, send, pick_theme)
@@ -2279,11 +2281,17 @@ test('Classic: Focus Healing\'s lines once a Focus Target is picked; Party State
                  tipped('Focus is at or under Focus Danger'), fields }
     end
     cfg.heal.focus_threshold = cfg.heal.focus_danger  -- the focus member's note too, once there's one
+    local FOCUS = 'Focus Target##sk_heal_focus'
     local armed = fields_of(cat, { ['##sk_on_focus'] = true })  -- checked, no one picked yet
+    local reads = { frame.previews[FOCUS] }
     cfg.heal.focus = 'A'
     local picked = fields_of(cat)
+    reads[2] = frame.previews[FOCUS]
     local dnc = fields_of(fake.catalog(19, 75, 1, 37, { 'Curing Waltz' }))
     local mnk = fields_of(fake.catalog(2, 75, 1, 37, { 'Chakra' }))
+    cfg.heal.focus = 'Gone'  -- kept while away from the party: it reads as itself, over its lines
+    local gone = fields_of(cat)
+    reads[3] = frame.previews[FOCUS]
     handlers.CollapsingHeader = nil
     render(settings.defaults(), status({ settings = was_shown }))
     local SONG = 'Song Duration (s)'
@@ -2291,6 +2299,8 @@ test('Classic: Focus Healing\'s lines once a Focus Target is picked; Party State
     eq(picked, { nil, true, true, true, { 'Cure Potency +%', 'Regen Potency +', SONG } })
     eq(dnc, { nil, true, true, true, { 'Waltz Potency +%', SONG } })
     eq(mnk, { nil, true, true, true, { SONG } })
+    eq(gone, picked)
+    eq(reads, { 'None', 'A', 'Gone' })
 end)
 
 test('Classic is ui/classic.lua; Party State\'s Theme lists every theme, a click on another picks it', function ()
