@@ -13,12 +13,24 @@
                  needed, per share of the MP or TP you have; Regen allowed, and
                  counted while it ticks; never a Ready move, whose charges are kept
                  for the pet's attacks; not while you're Invisible
+    A waltz leaves heal.tp_reserve TP in each band while its chip is on (can.tp_kept;
+    critical's is off unless ticked, and then no boost goes for a waltz it holds back),
+    never while Contradance is up on you (it would be wasted); one it holds back is
+    named in mem.tp_held for /sk plan. A sleeper in
+    danger whose waltz is held is woken by behaviors/wake.lua, which keeps no reserve.
     heal.urgent (critical, danger) and heal.efficient are behaviors of their own,
     with debuff removal between them. The focus member has its own three lines;
     skipped members count for nothing (your own guard still goes for you). The alliance's other parties are healed
     whenever a heal reaches them. An area heal lands on its target's party alone, so
     each party is scored on its own; a tracked player's party is unknown, so a
     spread Cure counts them alone and Accession is never fired for them.
+    A heal's own modifiers (SCH's Penury, Celerity, Rapture, Tranquility, set per spell:
+    heal.mods['Cure IV']) go with it, fired first by the engine when they can go; never
+    Accession, which healing fires itself. A modifier that cuts the MP (Penury) or boosts the heal (Rapture)
+    is counted in ranking and in what you can afford while it will go. Efficient healing
+    spends only what a job module calls spare (with heal.reserve on, never SCH's last
+    charge), danger any; critical none: its cure goes at once, counting only those up. A
+    heal never waits for one.
 ]]--
 
 local can = require('core.can')
@@ -28,6 +40,17 @@ local status = require('core.status')
 local util = require('core.util')
 
 local heal = {}
+
+-- core.jobs is required on first use, not above: a job module (jobs/cor.lua) requires
+-- behaviors/buff.lua, which requires this file.
+local jobs
+local function spare(m, g, cfg)
+    jobs = jobs or require('core.jobs')
+    for _, f in jobs.each('spare') do
+        if not f(m, g, cfg) then return false end
+    end
+    return true
+end
 
 local URGENT, EFFICIENT = { 'critical', 'danger' }, { 'efficient' }
 local HOLD_MAX = 15        -- seconds: a heal this close to ready is worth waiting for
@@ -98,18 +121,45 @@ local function lockout(a)
     return a.kind == 'ma' and (a.cast or 0) + can.SPELL_THROTTLE or can.THROTTLE
 end
 
+-- The modifiers set on heal `a` itself (heal.mods) that may go with it in `band` (none that spreads: Accession is
+-- healing's own call; efficient's only spare ones, unless up on you already; critical's only those up already: the
+-- cure goes now, with no stratagem sent before it), and from those that will (up, or usable now): the
+-- factor on its MP (`cost`, Penury), the factor on what it heals that isn't up yet (`heals`, Rapture: once up, its
+-- emergency's boost counts it), and the MP factor from those up alone (what an Accession fired first can count on:
+-- it may take the last charge). Kept per heal and band.
+local function own_mods(a, ctx, band)
+    local key = 'mods_' .. band
+    local memo = ctx[key][a]
+    if memo then return memo.list, memo.cost, memo.more, memo.cost_up end
+    local g, list, cost, more, cost_up = ctx.g, {}, 1, 1, 1
+    for _, m in ipairs(settings.heal_mods(ctx.cat, ctx.cfg, a)) do
+        local up = any(g.me.buffs, m.status)
+        if m.heal and not m.spreads and (up or band == 'danger' or band == 'efficient' and spare(m, g, ctx.cfg)) then
+            list[#list + 1] = m
+            if up or can.use(m, g) then
+                cost = cost * (m.cost or 1)
+                if not up then more = more * (m.heals or 1) end
+            end
+            if up then cost_up = cost_up * (m.cost or 1) end
+        end
+    end
+    ctx[key][a] = { list = list, cost = cost, more = more, cost_up = cost_up }
+    return list, cost, more, cost_up
+end
+
 -- How `a` can go out now: { radius, mp, lockout, via }, via being a JA to fire
 -- first. An area boost on you spreads a Cure; in danger, Accession may be worth it.
 local function forms(a, ctx, band)
     local g, out = ctx.g, {}
-    local f = { radius = a.area > 0 and can.yalms(a.area) or 0, mp = a.mp or 0, lockout = lockout(a) }
+    local _, cost, _, cost_up = own_mods(a, ctx, band)
+    local f = { radius = a.area > 0 and can.yalms(a.area) or 0, mp = (a.mp or 0) * cost, lockout = lockout(a) }
     local spreads = healing(a) and a.area == 0
     local b = ctx.area
     if spreads and b and a.tier <= (b.tiers or a.tier) then f.radius, f.mp = b.area, f.mp * b.mp end
     if f.mp <= g.me.mp then out[1] = f end
     b = ctx.accession and ctx.accession.boost
-    if b and band ~= 'efficient' and spreads and not ctx.area and a.tier <= b.tiers and a.mp * b.mp <= g.me.mp then
-        out[#out + 1] = { radius = b.area, mp = a.mp * b.mp, lockout = f.lockout + can.THROTTLE, via = ctx.accession }
+    if b and band ~= 'efficient' and spreads and not ctx.area and a.tier <= b.tiers and a.mp * cost_up * b.mp <= g.me.mp then
+        out[#out + 1] = { radius = b.area, mp = a.mp * cost_up * b.mp, lockout = f.lockout + can.THROTTLE, via = ctx.accession }
     end
     return out
 end
@@ -135,11 +185,27 @@ local function need(u, efficient)
     return math.max(0, (u.max_hp or u.hp) - u.hp - (efficient and pending(u) or 0))
 end
 
-local function share(a, f, g)
+-- The TP band `band` leaves (heal.tp_reserve): none while a waltz boost (Contradance) is up on you, or
+-- while it is waived (ctx.reserve false: /sk plan's look at what it held back).
+local function kept(ctx, band)
+    return (ctx.waltz_up or not ctx.reserve) and 0 or can.tp_kept(ctx.s, band)
+end
+
+-- Whether the TP `band` keeps holds `a` back.
+local function reserved(a, ctx, band)
+    local tp = can.tp(a, ctx.g)
+    return tp > 0 and ctx.g.me.tp - tp < kept(ctx, band)
+end
+
+-- The share of what you may spend that `f` costs: MP, or TP above what the band keeps (none past
+-- TP_CAP, where TP is lost anyway). best_of leaves out what the reserve holds back, so TP left over
+-- the kept is at least the cost, above 0.
+local function share(a, f, ctx, band)
+    local g = ctx.g
     if f.mp > 0 then return f.mp / g.me.mp end
     if waltz(a) then
         local tp = can.tp(a, g)
-        return (tp == 0 or g.me.tp >= TP_CAP) and 0 or tp / g.me.tp
+        return (tp == 0 or g.me.tp >= TP_CAP) and 0 or tp / (g.me.tp - kept(ctx, band))
     end
     return 0
 end
@@ -170,7 +236,7 @@ local function rate(band, a, f, centre, amt, ctx, members)
         end
     end
     if not c.worst then return nil end
-    c.share = share(a, f, ctx.g)
+    c.share = share(a, f, ctx, band)
     -- ponytail: each member helped weighs in by sqrt, a guess: enough that one Curaga beats
     -- healing three one at a time, not so much it spends 180 MP to save one cast; tune in play
     c.score = band == 'efficient' and c.sum / math.max(c.share, 1e-6) * math.sqrt(c.count)
@@ -211,8 +277,11 @@ end
 local function best_of(band, ctx, ready, members)
     local best, fallback, fits = nil, nil, band ~= 'efficient'
     for _, a in ipairs(ready) do
-        if (not a.tick or band == 'efficient') and not (a.charges and band == 'efficient') then
+        if (not a.tick or band == 'efficient') and not (a.charges and band == 'efficient')
+            and not (ctx.reserve and reserved(a, ctx, band)) then
             local amt, m = amount(a, ctx)
+            local _, _, more = own_mods(a, ctx, band)  -- Rapture fired first: ranked, and learned from, as it lands
+            if amt then amt, m = amt * more, m * more end
             for _, f in ipairs(forms(a, ctx, band)) do
                 for _, centre in ipairs(centres(a, ctx.g)) do
                     local c = not (a.tick and (any(centre.buffs, a.status) or ctx.regen_for[centre] ~= a))
@@ -248,10 +317,13 @@ local function intent(c, ctx)
     for _, u in ipairs(c.cover) do
         if u.kind ~= 'tracked' then need_at[u.sid] = need(u, false) end
     end
-    return { action = a, target = around_pet(a) and ctx.g.me or c.centre, why = why(c), sent = function (now)
+    local mods = own_mods(a, ctx, c.band)
+    local function sent(now)
         observed.sent(observed.key(a), { need = need_at, mult = c.mult, at = now,
             per_tick = a.tick and a.tick + s.regen_potency, seconds = a.duration })
-    end }
+    end
+    return { action = a, target = around_pet(a) and ctx.g.me or c.centre, why = why(c), mods = mods[1] and mods or nil,
+             sent = sent }
 end
 
 local function lines(u, ctx)
@@ -325,11 +397,14 @@ end
 
 -- What's up on you (boosts by status) and what healing may fire (Accession).
 local function context(g, cat, cfg, emergencies)
-    local ctx = { g = g, s = cfg.heal, up = {}, sky = heal.sky(g), focus = util.named(g.units, cfg.heal.focus) }
+    local ctx = { g = g, s = cfg.heal, up = {}, sky = heal.sky(g), focus = util.named(g.units, cfg.heal.focus),
+                  cat = cat, cfg = cfg, mods_critical = {}, mods_danger = {}, mods_efficient = {},
+                  reserve = true }  -- best_of leaves out what heal.tp_reserve holds back
     for _, a in ipairs(cat) do
         if a.boost and any(g.me.buffs, a.status) then
             ctx.up[#ctx.up + 1] = a.boost
             ctx.factor_up = ctx.factor_up or a.boost.factor > 1
+            ctx.waltz_up = ctx.waltz_up or a.boost.kind == 'waltz'
             ctx.area = ctx.area or a.boost.area and a.boost
         end
     end
@@ -346,7 +421,7 @@ function heal.critical(g, cfg)
     return list[1]
 end
 
-local function want(g, cat, cfg, bands)
+local function want(g, cat, cfg, bands, mem)
     local emergencies = settings.enabled(cat, cfg, 'emergency')
     local ctx = context(g, cat, cfg, emergencies)
     local ready, waiting = {}, {}
@@ -356,7 +431,11 @@ local function want(g, cat, cfg, bands)
         if not settings.never_heal(cfg, a) then heals[#heals + 1] = a end  -- unticked on its own: waking's only
     end
     for _, a in ipairs(heals) do
-        local ok, _, wait = can.use(a, g)
+        local ok, short, wait = can.use(a, g)
+        if short == 'MP' then  -- affordable at its own MP cut (Penury), when that will go: forms() says in which bands
+            local _, cost = own_mods(a, ctx, 'danger')
+            if cost < 1 then ok, _, wait = can.use(util.overlay(a, { mp = (a.mp or 0) * cost }), g) end
+        end
         if a.tick then
             if ok and a.tick > 0 then ready[#ready + 1] = a; ctx.regens[#ctx.regens + 1] = a end
         elseif ok then ready[#ready + 1] = a
@@ -374,9 +453,19 @@ local function want(g, cat, cfg, bands)
             local e = band == 'critical' and not ctx.factor_up and emergency(ctx, list, best, emergencies, ready, members)
             if e then return e end
             if best then return intent(best, ctx) end
+            -- What the reserve alone held back: the best with it waived, for /sk plan (core/engine.lua).
+            if mem and not mem.tp_held and kept(ctx, band) > 0 then
+                ctx.reserve = false
+                local waived = best_of(band, ctx, ready, members)
+                ctx.reserve = true
+                if waived and can.tp(waived.a, g) > 0 then mem.tp_held = { action = waived.a } end
+            end
             if band == 'danger' then
                 for _, u in ipairs(list) do
-                    for _, a in ipairs(waiting) do if can.reach(a, u) then return { hold = true } end end
+                    for _, a in ipairs(waiting) do
+                        -- a waltz the reserve will hold back once ready is no reason to wait
+                        if can.reach(a, u) and not reserved(a, ctx, band) then return { hold = true } end
+                    end
                 end
             end
         end
@@ -402,7 +491,7 @@ function heal.efficient_heals(cat, cfg)
 end
 
 -- Critical and danger, which go ahead of removal; efficient after it (core/engine.lua).
-function heal.urgent(g, cat, cfg) return want(g, cat, cfg, URGENT) end
-function heal.efficient(g, cat, cfg) return want(g, cat, cfg, EFFICIENT) end
+function heal.urgent(g, cat, cfg, mem) return want(g, cat, cfg, URGENT, mem) end
+function heal.efficient(g, cat, cfg, mem) return want(g, cat, cfg, EFFICIENT, mem) end
 
 return heal

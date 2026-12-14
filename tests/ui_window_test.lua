@@ -2363,6 +2363,62 @@ test('SCH: a buff row\'s stratagem chips follow its targets and each toggles', f
     eq({ button('Penury##buff_Protect_mod_Penury'), button('Hold##buff_Protect_hold') }, { false, false })  -- WHM: no stratagems
 end)
 
+test('SCH: each heal on a line of its own, its stratagems after it: those on always, the others while hovered', function ()
+    open_settings()
+    local sch = fake.catalog(20, 75, 5, 37, { 'Light Arts', 'Penury', 'Celerity', 'Accession', 'Perpetuance' })
+    local cfg, st = settings.defaults(), status()
+    local function view() return model.build(snap(), sch, cfg, st, NAMES) end
+    local PEN1, PEN4 = 'Penury##heal_Cure_Cure_mod_Penury', 'Penury##heal_Cure_Cure IV_mod_Penury'
+    local RAP4 = 'Rapture##heal_Cure_Cure IV_mod_Rapture'
+    render(cfg, st, on('Heal'), view())
+    eq({ button(PEN1), button(PEN4) }, { false, false })  -- none on, the pointer away: none
+    local cure, cy1 = box('Cure##sk_heal_spell_Cure')
+    local cure4, cy4 = box('Cure IV##sk_heal_spell_Cure IV')
+    eq({ cure4[1], cy4 > cy1 }, { cure[1], true })  -- one under the other, not side by side
+    render(cfg, st, on('Heal', { over = true }), view())
+    local pen1, py1 = box(PEN1)
+    local pen4, py4 = box(PEN4)
+    eq({ pen1[1], py1, py4, pen1[1] > cure[1] + kit.measure('Cure IV', kit.fonts.text, kit.S(kit.SMALL + 0.5)) },
+       { pen4[1], cy1, cy4, true })  -- on its heal's line, from one column after the longest name
+    eq({ button(RAP4), button('Rapture##heal_Regen_Regen II_mod_Rapture'), button('Accession##heal_Cure_Cure IV_mod_Accession'),
+         button('Hold##heal_Cure_hold') }, { true, false, false, false })
+    local rapture = box(RAP4)
+    eq(render(cfg, st, on('Heal', { over = true, [RAP4] = true }), view()), 1)
+    eq({ cfg.heal.mods, cfg.rows.Cure }, { { ['Cure IV'] = { Rapture = true } }, nil })  -- that heal's alone; no row made
+    render(cfg, st, on('Heal', { over = true }), view())  -- the pointer still there: nothing moved from under it
+    eq({ box(RAP4)[1], box(PEN4)[1] }, { rapture[1], pen4[1] })
+    render(cfg, st, on('Heal'), view())  -- the pointer gone: the one on alone, first in the column
+    eq({ button(RAP4), button(PEN4), button('Rapture##heal_Cure_Cure_mod_Rapture'), box(RAP4)[1] },
+       { true, false, false, pen4[1] })
+    eq({ tipped('Heals half as much again'), tipped('first:') }, { true, false })  -- what it does, alone
+    eq(render(cfg, st, on('Heal', { [RAP4] = true }), view()), 1)  -- clicked again: off
+    eq(cfg.heal.mods, {})
+    render(cfg, st, on('Heal', { over = true }))  -- WHM: no stratagems, its tiers side by side as before
+    local _, w1 = box('Cure##sk_heal_spell_Cure')
+    local _, w2 = box('Cure II##sk_heal_spell_Cure II')
+    eq({ w1, button(PEN1) }, { w2, false })
+end)
+
+test('Classic: a heal\'s own S button, before its checkbox, sets its stratagems alone', function ()
+    local classic = themes.get('classic')
+    local was_shown = settings_shown
+    local sch = fake.catalog(20, 75, 5, 37, { 'Light Arts', 'Penury', 'Celerity', 'Accession' })
+    local cfg = settings.defaults()
+    local st = status({ settings = true })
+    handlers.CollapsingHeader = function () return true end  -- the fake's headers are shut: open them, here alone
+    local err = draw(classic.ui, cfg, st, { ['Penury  (half the MP)##sk_mod_heal_Cure_Cure IV_Penury'] = true },
+        model.build(snap(), sch, cfg, st, NAMES))
+    local each = has(frame.args.Button, 'S##sk_mods_heal_Cure_Cure')
+    local fourth, row = has(frame.args.Button, 'S##sk_mods_heal_Cure_Cure IV'), has(frame.args.Button, 'S##sk_mods_heal_Cure')
+    local hold = has(frame.args.Checkbox, 'Hold for Stratagem##sk_hold_heal_Cure_Cure IV')
+    local does = tipped('Penury: half the MP\nCelerity: half the casting time\nRapture: heals half as much again\n'
+        .. 'Tranquility: less enmity')
+    handlers.CollapsingHeader = nil
+    render(settings.defaults(), status({ settings = was_shown }))
+    eq({ err, each, fourth, row, hold, does, cfg.heal.mods },
+       { nil, true, true, false, false, true, { ['Cure IV'] = { Penury = true } } })
+end)
+
 test('SCH: the storm row\'s list has Auto first, which turns Match on; a tier picked turns it off', function ()
     open_settings()
     local sch = fake.catalog(20, 75, 5, 37, { 'Light Arts' })
@@ -2411,6 +2467,66 @@ test('Classic: Resource Recovery aims Devotion, Lowest MP for no one in particul
     handlers.CollapsingHeader = nil
     render(settings.defaults(), status({ settings = was_shown }))
     eq({ err, err2, err3, picked, listed, cfg.recover.target, without }, { nil, nil, nil, 'A', true, '', false })
+end)
+
+test('DNC: TP Reserve and the chips of what keeps it, under Heal, only with a waltz; dead while 0', function ()
+    open_settings()
+    local dnc = fake.catalog(19, 75, 1, 37, { 'Curing Waltz', 'Healing Waltz' })
+    local cfg, st = settings.defaults(), status()
+    local function view(list) return model.build(snap(), list or dnc, cfg, st, NAMES) end
+    eq(render(cfg, st, on('Heal', { ['TP Reserve##sk_heal_tp_reserve'] = 1000 }), view()), 1)
+    eq(cfg.heal.tp_reserve, 1000)
+    eq({ button('efficient##sk_tp_keep_efficient'), button('danger##sk_tp_keep_danger'),
+         button('critical##sk_tp_keep_critical'), button('remove##sk_tp_keep_remove') }, { true, true, true, true })
+    eq({ drew('Critical heals'), drew('Debuff Removal'), drew('Kept by') }, { true, true, false })
+    -- the chips start a line of their own under the slider, where the line's label would
+    local slider_box, chip = box('TP Reserve##sk_heal_tp_reserve'), box('efficient##sk_tp_keep_efficient')
+    eq({ chip[1], chip[2] >= slider_box[2] + slider_box[4] }, { box('ME##sk_heal_0')[1], true })
+    eq(render(cfg, st, on('Heal', { ['efficient##sk_tp_keep_efficient'] = true }), view()), 1)
+    eq(cfg.heal.tp_keep.efficient, false)
+    render(cfg, st, on('Heal'), view())
+    eq(drew('Efficient heals spend the TP before anyone is under Danger under.'), true)
+    -- Critical heals: off until ticked; ticking it ticks Danger heals (which heal everyone under Critical under too)
+    eq(cfg.heal.tp_keep.critical, false)
+    cfg.heal.tp_keep.efficient, cfg.heal.tp_keep.danger = true, false
+    eq(render(cfg, st, on('Heal', { ['critical##sk_tp_keep_critical'] = true }), view()), 1)
+    eq({ cfg.heal.tp_keep.critical, cfg.heal.tp_keep.danger }, { true, true })
+    eq(render(cfg, st, on('Heal', { ['danger##sk_tp_keep_danger'] = true }), view()), 1)
+    eq({ cfg.heal.tp_keep.critical, cfg.heal.tp_keep.danger }, { false, false })
+    cfg.heal.tp_keep.danger = true
+    -- no Healing Waltz (a /DNC under 25): no chip for it
+    render(cfg, st, on('Heal'), view(fake.catalog(3, 75, 19, 20, { 'Curing Waltz' })))
+    eq({ button('danger##sk_tp_keep_danger'), button('remove##sk_tp_keep_remove') }, { true, false })
+    cfg.heal.tp_reserve = 0
+    eq(render(cfg, st, on('Heal', { ['danger##sk_tp_keep_danger'] = true }), view()), 0)  -- off: dead
+    eq(cfg.heal.tp_keep.danger, true)
+    eq(render(cfg, st, on('Heal', { ['TP Reserve##sk_heal_tp_reserve'] = 500 })), 0)  -- WHM: not drawn
+end)
+
+test('Healing: who it looks after is its first line, over Heal under', function ()
+    open_settings()
+    render(settings.defaults(), status(), on('Heal'))
+    local me, slider_box = box('ME##sk_heal_0'), box('Heal under##sk_heal_threshold')
+    eq(me[2] + me[4] <= slider_box[2], true)
+end)
+
+test('Classic: TP Reserve and its chips, only with a waltz', function ()
+    local classic = themes.get('classic')
+    local was_shown = settings_shown
+    local dnc = fake.catalog(19, 75, 1, 37, { 'Curing Waltz', 'Healing Waltz' })
+    local cfg, st = settings.defaults(), status({ settings = true })
+    cfg.heal.tp_reserve = 1000
+    handlers.CollapsingHeader = function () return true end
+    local err = draw(classic.ui, cfg, st, { ['Debuff Removal##sk_tp_keep_remove'] = true }, model.build(snap(), dnc, cfg, st, NAMES))
+    local drawn = has(frame.args.Button, 'Efficient heals##sk_tp_keep_efficient')
+    local critical = has(frame.args.Button, 'Critical heals##sk_tp_keep_critical')
+    local kept_by = tipped('Kept By')
+    local err2 = draw(classic.ui, cfg, st, {}, model.build(snap(), cat, cfg, st, NAMES))  -- WHM: no waltz
+    local without = has(frame.args.Button, 'Efficient heals##sk_tp_keep_efficient')
+    handlers.CollapsingHeader = nil
+    render(settings.defaults(), status({ settings = was_shown }))
+    eq({ err, err2, drawn, critical, kept_by, cfg.heal.tp_keep.remove, without },
+       { nil, nil, true, true, false, false, false })
 end)
 
 test('SCH: Keep a stratagem for healing, under Heal, only for a job with stratagems', function ()
@@ -2959,9 +3075,11 @@ test('on a Japanese client every page, tooltip and list is in Japanese, every jo
         { fake.catalog(18, 75, 19, 37, { 'Fire Maneuver', 'Ice Maneuver', 'Repair', 'Maintenance', 'Deploy' }), 18, 19 },
         { fake.catalog(21, 75, 3, 37, { 'Full Circle', 'Entrust', 'Blaze of Glory', 'Radial Arcana' }), 21, 3 },
         { fake.catalog(9, 75, 3, 37, { 'Reward', 'Fight', 'Call Beast' }), 9, 3 },
+        { fake.catalog(19, 75, 1, 37, { 'Curing Waltz', 'Healing Waltz', 'Contradance' }), 19, 1 },
     }
     local cfg = settings.defaults()
     cfg.ui.widget, cfg.heal.threshold, cfg.heal.focus_threshold = true, 40, 50  -- the notes under the heal lines too
+    cfg.heal.tp_reserve, cfg.heal.tp_keep.efficient = 1000, false  -- DNC: TP Reserve's chips live, and its note
     cfg.profiles.Healer, cfg.profile = {}, 'Healer'
     local st = status({ running = true, why = 'nothing to do', sessions = { Other = { running = true, halted = 'mounted',
         members = { { sid = 900, name = 'Other' } }, act = { behavior = 'buff', action = 'Haste', target = 'A' } } } })

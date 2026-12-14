@@ -907,9 +907,24 @@ test('a remote setting is one of the window\'s, held to its slider\'s range', fu
     eq({ set('roll.risk', 'highest'), cfg.roll.risk, set('buff.hold_aoe', true), cfg.buff.hold_aoe, set('heal.focus', 'A') },
        { true, 'highest', true, true, true })
     for path in pairs(model.REMOTE_SET) do  -- every one is a real setting
-        local part, key = path:match('^(%w+)%.(.+)$')
-        eq(cfg[part][key] ~= nil, true, path)
+        local t = cfg
+        for part in path:gmatch('[^.]+') do t = t[part] end
+        eq(t ~= nil, true, path)
     end
+end)
+
+test('TP reserve: Critical heals ticks Danger heals, and unticking Danger heals unticks it, remotely too', function ()
+    local cfg = settings.defaults()
+    local act = model.actions(cfg, status(), function () end)
+    local keep = cfg.heal.tp_keep
+    keep.danger = false
+    eq(model.apply(act, cfg, call('set', 'heal.tp_keep.critical', true), whm), true)
+    eq({ keep.critical, keep.danger }, { true, true })
+    act.set('heal.tp_keep.danger', false)
+    eq({ keep.critical, keep.danger }, { false, false })
+    act.set('heal.tp_keep.danger', true)  -- ticking Danger heals leaves Critical heals as it was
+    act.set('heal.tp_keep.critical', false)  -- and unticking Critical heals, Danger heals
+    eq({ keep.critical, keep.danger }, { false, true })
 end)
 
 test('a row\'s gate: none at first, else the one set; one built in (Raise, an action on the enemy) is fixed', function ()
@@ -1079,8 +1094,9 @@ test('in Japanese a job\'s pickers are labelled from the DAT: songs, rolls, stra
     eq(keys(cor.roll.choices, 'label'), { 'カオスロール（攻撃力+）', 'コルセアズロール（経験値+）' })
     eq(keys(cor.roll.choices, 'name'), { 'Chaos Roll', 'Corsair\'s Roll' })
     local sch = japanese_view(fake.catalog(SCH, 75, WHM, 37, { 'Light Arts', 'Penury', 'Celerity', 'Accession' }))
-    eq(keys(row(sch, 'buff', 'Protect').mods, 'label'), { '簡素清貧の章', '電光石火の章', '女神降臨の章' })
-    eq(keys(row(sch, 'buff', 'Protect').mods, 'name'), { 'Penury', 'Celerity', 'Accession' })
+    -- Tranquility's kanji aren't in the tests' table (tests/fake.lua): the client's own mark for each.
+    eq(keys(row(sch, 'buff', 'Protect').mods, 'label'), { '簡素清貧の章', '電光石火の章', '女神降臨の章', '〓〓〓〓の章' })
+    eq(keys(row(sch, 'buff', 'Protect').mods, 'name'), { 'Penury', 'Celerity', 'Accession', 'Tranquility' })
     eq(row(sch, 'buff', 'Protect').mods[1].note, '消費MP半減')
 end)
 

@@ -188,3 +188,25 @@ test('the view lists the profiles and the loaded one; act loads, saves, renames,
         { job = function () return 'WHM' end, statuses = {} })
     eq(view.profiles, { names = { 'Dynamis' } })
 end)
+
+test('a profile keeps the TP reserve and what keeps it; one saved before them loads the defaults', function ()
+    local cfg = cfg_with(function (c)
+        c.heal.tp_reserve, c.heal.tp_keep.efficient, c.heal.tp_keep.critical = 1000, false, true
+    end)
+    profiles.save(cfg, 'EXP')
+    cfg.heal.tp_reserve, cfg.heal.tp_keep.efficient, cfg.heal.tp_keep.critical = 0, true, false
+    profiles.load(cfg, 'EXP')
+    eq({ cfg.heal.tp_reserve, cfg.heal.tp_keep },
+       { 1000, { efficient = false, danger = true, critical = true, remove = true } })
+    cfg.profiles.Old = settings.defaults()
+    cfg.profiles.Old.heal.tp_reserve, cfg.profiles.Old.heal.tp_keep = nil, nil
+    cfg.profiles.Old.ui = nil
+    profiles.load(cfg, 'Old')
+    eq({ cfg.heal.tp_reserve, cfg.heal.tp_keep },
+       { 0, { efficient = true, danger = true, critical = false, remove = true } })
+    -- one saved before Critical heals had a chip: it stays off
+    cfg.heal.tp_keep.critical = true
+    cfg.profiles.Old.heal.tp_keep = { efficient = false, danger = true, remove = true }
+    profiles.load(cfg, 'Old')
+    eq(cfg.heal.tp_keep, { efficient = false, danger = true, critical = false, remove = true })
+end)
