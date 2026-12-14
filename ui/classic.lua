@@ -14,15 +14,17 @@
                                                or keep it to combat or idle.
       /sk widget   Sidekick Widget             the window's header alone, floating.
       /sk hud      Sidekick: Party State       2.9.1's /sk panel: the party, then its row of
-                                               settings (Hold AOE, potency, Song Duration, AFK
-                                               Sleep, UI Opacity, Japanese Client), and Theme.
+                                               settings (Hold AOE, the potencies your heals go
+                                               by, Song Duration, AFK Sleep, UI Opacity,
+                                               Japanese Client), and Theme.
       /sk alt      Sidekick Configuration: Name, another session's, its changes sent to it.
 
     Sidekick 3 keeps some things differently, so 2.9.1's controls are drawn over its
     settings: a buff is on while any of its ME/P1... buttons is lit; each heal tier is
     a checkbox of its own; songs are rows of [A] ME P1... buttons over each target's two
-    song slots; Focus Healing is checked while a Focus Target is picked. The section
-    layout, window size, opacity and favorites are this UI's own (ui.classic_*).
+    song slots; Focus Healing is checked while a Focus Target is picked, its HP lines
+    shown only then; a potency field shows only for a job with a heal it raises. The
+    section layout, window size, opacity and favorites are this UI's own (ui.classic_*).
 
     English only, as 2.9.1 was: on a Japanese client names still go out in Japanese
     (Japanese Client), but the window, drawn in ImGui's own font, stays in English.
@@ -985,7 +987,9 @@ end
 
 local function focus_body(c)
     local h = c.view.heal
-    name_pick(c, 'Focus Target', 'heal.focus', h.focus, h.focus_names, TIP.focus_target)
+    -- A focus away from the party reads as its name, not None: it's kept, and its lines show under it.
+    name_pick(c, 'Focus Target', 'heal.focus', h.focus, h.focus_names, TIP.focus_target, 'None')
+    if h.focus == '' then return end  -- checked, no one picked yet: the lines come with them
     slider(c, 'Focus (HP%)', 'heal.focus_threshold', h.focus_threshold, 'For the focus member:\n' .. TIP.group_hp, nil, nil,
         h.no_focus_efficient and 'All efficient healing abilities that can reach the focus member are disabled, so Focus '
             .. 'can\'t work.' or nil)
@@ -1824,12 +1828,20 @@ local function panel_body(view, act)
     if changed then act.set('buff.one_shadow', on) end
     tip(TIP.one_shadow)
 
-    int_field(c, 'Cure Potency +%', 'heal.cure_potency', view.heal.cure_potency, INT_W, TIP.cure_potency)
-    imgui.SameLine(0, 20)
-    int_field(c, 'Waltz Potency +%', 'heal.waltz_potency', view.heal.waltz_potency, INT_W, TIP.waltz_potency)
-    imgui.SameLine(0, 20)
-    int_field(c, 'Regen Potency +', 'heal.regen_potency', view.heal.regen_potency, INT_W, TIP.regen_potency)
-    imgui.SameLine(0, 20)
+    -- Each potency only for a job with a heal it raises.
+    local p = view.heal.potencies or {}
+    if p.cure then
+        int_field(c, 'Cure Potency +%', 'heal.cure_potency', view.heal.cure_potency, INT_W, TIP.cure_potency)
+        imgui.SameLine(0, 20)
+    end
+    if p.waltz then
+        int_field(c, 'Waltz Potency +%', 'heal.waltz_potency', view.heal.waltz_potency, INT_W, TIP.waltz_potency)
+        imgui.SameLine(0, 20)
+    end
+    if p.regen then
+        int_field(c, 'Regen Potency +', 'heal.regen_potency', view.heal.regen_potency, INT_W, TIP.regen_potency)
+        imgui.SameLine(0, 20)
+    end
     int_field(c, 'Song Duration (s)', 'song.duration', view.song.duration, INT_W, TIP.song_duration)
 
     -- Debug Mode's readout: what was sent, newest first.

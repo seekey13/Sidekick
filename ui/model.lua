@@ -835,6 +835,7 @@ function model.build(g, cat, cfg, status, names)
         heal = { threshold = h.threshold, danger = h.danger, critical = h.critical, focus = h.focus,
                  focus_threshold = h.focus_threshold, focus_danger = h.focus_danger, focus_critical = h.focus_critical,
                  cure_potency = h.cure_potency, waltz_potency = h.waltz_potency, regen_potency = h.regen_potency,
+                 potencies = heal_behavior.potencies(cat),  -- which of the three a heal of yours goes by
                  reserve = h.reserve, stratagems = stratagems,
                  tp_reserve = h.tp_reserve, waltzes = waltzes, tp_keep = tp_chips(h, tp_remover),
                  -- every heal efficient healing could use is off (for the focus member: every one that can
@@ -914,7 +915,7 @@ end
 -- HUD's (its labels and sizes) and the views it shows of others itself,
 -- with the view's `version`, VIEW: raise it when a field the window draws changes,
 -- so a session still running older code isn't drawn from a view it can't read.
-model.VIEW = 14
+model.VIEW = 15
 function model.published(view)
     local out = util.shallow_copy(view)
     out.pointer, out.others, out.ui, out.remote, out.sessions, out.themes = nil, nil, nil, nil, nil, nil
