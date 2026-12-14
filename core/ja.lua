@@ -180,6 +180,8 @@ ja.words = {
     ['Untick to never heal with it; the other tiers still go, and it still wakes a sleeper.'] =
         'オフにすると回復には使いません。他の段階は使います。睡眠中のメンバーを起こすのには使います。',
     ['Untick to never heal with it; the other tiers still go.'] = 'オフにすると回復には使いません。他の段階は使います。',
+    ['Fired just before this heal alone, when it is ready: healing never waits for it, and under Critical the heal goes at once without it. Each spends a stratagem charge.'] =
+        'この回復魔法の直前にだけ、使える時に使います。回復は待たず、瀕死の時は使わずにすぐ回復します。1回ごとに戦術魔道書を1回消費します。',
     ['Keep a stratagem for healing'] = '回復用に戦術魔道書を1回残す',
     ['Buff rows and efficient healing never spend the last stratagem charge, so danger healing has one for Accession, Rapture or the stratagems on heal rows.'] =
         '強化の行と効率回復は戦術魔道書の最後の1回を使わず、女神降臨の章や意気昂然の章、回復の行の戦術魔道書のために危険時の回復用に残します。',

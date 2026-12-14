@@ -1780,6 +1780,72 @@ local function revealed(pg, id, y, h, gate)
     return kit.ease(id .. '_gates', over and 1 or 0, 22), lead
 end
 
+-- By window and tier id (kit.prefix, as leads), while the pointer is over a heal's line: the order its stratagems had
+-- when it came, by name.
+local mod_orders = {}
+
+-- Heal tier `tr`'s stratagem chips ({ w, m, x, line }), laid out from `x` on lines whose first's middle is `cy`; `id`
+-- its id. Those on come first, then the others, each in the catalog's order; but while the pointer is over their
+-- lines, in the order they had when it came, so a click never moves one from under it (one turned on there joins those
+-- on once the pointer leaves). Returns them, the lines they take (1 at least) and whether the pointer is over those.
+local function tier_chips(pg, id, tr, x, cy)
+    local key, mods = kit.prefix .. id, tr.mods or {}
+    local function lay(order)
+        local chips = {}
+        for i, m in ipairs(order) do chips[i] = { w = kit.chip_width(m.label), m = m } end
+        return chips, #chips > 0 and flow(chips, x, pg.right, S(4)) or 1
+    end
+    local function lit_first()
+        local order = {}
+        for _, lit in ipairs({ true, false }) do
+            for _, m in ipairs(mods) do
+                if m.on == lit then order[#order + 1] = m end
+            end
+        end
+        return order
+    end
+    local order = lit_first()
+    if mod_orders[key] then
+        local of, kept = {}, {}
+        for _, m in ipairs(mods) do of[m.name] = m end
+        for _, name in ipairs(mod_orders[key]) do kept[#kept + 1] = of[name] end
+        -- Not the stratagems it came to (another job's view): as if it had just come.
+        if #kept == #mods then order = kept else mod_orders[key] = nil end
+    end
+    local chips, n = lay(order)
+    local over = kit.over(pg.x + S(4), cy - S(CHIP_LINE) / 2, pg.w - S(8), n * S(CHIP_LINE))
+    if not over and mod_orders[key] then
+        mod_orders[key] = nil
+        chips, n = lay(lit_first())
+    elseif over and not mod_orders[key] then
+        local names = {}
+        for i, m in ipairs(order) do names[i] = m.name end
+        mod_orders[key] = names
+    end
+    return chips, n, over
+end
+
+local HEAL_MOD_TIP = 'Fired just before this heal alone, when it is ready: healing never waits for it, and under '
+    .. 'Critical the heal goes at once without it. Each spends a stratagem charge.'
+
+-- Heal tier `tr`'s stratagem chips (tier_chips's, from its first line's middle `cy`), `id` its id: those on always;
+-- with the pointer `over` their lines, the others too, eased in, as a row's gate pills. Dimmed while the heal can't go
+-- (its row off, or it unticked), as its name is.
+local function tier_mods(pg, id, r, tr, chips, cy, over)
+    local reveal = kit.ease(id .. '_mods', over and 1 or 0, 22)
+    local alpha = pg.alpha * (r.on and tr.on and 1 or 0.5)
+    for _, c in ipairs(chips) do
+        local m = c.m
+        if m.on or reveal > 0 then
+            if kit.chip(m.label .. '##' .. id .. '_mod_' .. m.name, c.x, cy + (c.line - 1) * S(CHIP_LINE), c.w, m.label,
+                    m.on and 'on' or 'off', true, alpha * (m.on and 1 or reveal)) then
+                act.heal_mod(tr.name, m.name, not m.on)
+            end
+            kit.tip((m.note and f('%s first: %s', lang.name(m.name), m.note) or lang.name(m.name)) .. '\n' .. t(HEAL_MOD_TIP))
+        end
+    end
+end
+
 local NAME_MIN = 72  -- px a row's name keeps (when it's that long) before its readiness gives way
 
 -- Row `r`'s readiness, ending at `right`: ready or why not, cut to leave its name (`label`, from `lx`: NAME_MIN of
@@ -1800,8 +1866,9 @@ end
 
 -- One row per settings key: its name (and how many you carry), ready or why not, its switch. Under that, on their
 -- own lines: its pick, then its targets a row at a time (ME P1-P5, then B0-B5, C0-C5 and tracked; no empty slot), then its
--- modifiers fired before its spell (Penury, Celerity, Accession, Embolden...) and Hold (a heal row's stratagems
--- have none: healing never waits), then a heal's tiers as checkboxes. Its gate's pills (Combat, Idle) follow its name, pick or not.
+-- modifiers fired before its spell (Penury, Celerity, Accession, Embolden...) and Hold, then a heal's tiers as
+-- checkboxes; a heal row whose heals take stratagems (SCH's) has each on a line of its own, its stratagems after it
+-- from one column (tier_mods). Its gate's pills (Combat, Idle) follow its name, pick or not.
 local function family_row(pg, sid, r)
     local id = sid .. '_' .. r.key
     local n = r.count or r.tools
@@ -1815,14 +1882,29 @@ local function family_row(pg, sid, r)
     end
     local mods = {}
     for _, m in ipairs(r.mods or {}) do mods[#mods + 1] = { w = kit.chip_width(m.label), m = m } end
-    if r.mods and not r.heal_mods then mods[#mods + 1] = { w = kit.chip_width(hold), hold = true } end
+    if r.mods then mods[#mods + 1] = { w = kit.chip_width(hold), hold = true } end
     local mod_lines = #mods > 0 and flow(mods, pg.lx, pg.right, S(4)) or 0
-    local tiers, px_tier = {}, S(SMALL + 0.5)
-    for _, tr in ipairs(r.tiers or {}) do
-        tiers[#tiers + 1] = { w = S(kit.CB) + S(6) + kit.measure(tr.label, kit.fonts.text, px_tier), pre = S(8), tr = tr }
-    end
-    local tier_lines = #tiers > 0 and flow(tiers, pg.lx, pg.right, S(4)) or 0
     local pick_lines = r.choices and 1 or 0
+    -- The first line under the name: line() puts the name's middle (cy) ROW_H / 2 down, whatever the row's height.
+    local top = pg.y + S(ROW_H) / 2 + S(ROW_H) / 2 + S(CHIP_LINE) / 2 - S(2)
+    local tiers, px_tier, tier_lines = {}, S(SMALL + 0.5), 0
+    if r.heal_mods then
+        local name_w = 0
+        for _, tr in ipairs(r.tiers) do name_w = math.max(name_w, kit.measure(tr.label, kit.fonts.text, px_tier)) end
+        local mx = pg.lx + S(kit.CB) + S(6) + name_w + S(12)  -- the stratagems' column
+        for _, tr in ipairs(r.tiers) do
+            local tid = id .. '_' .. tr.name
+            local chips, chip_lines, over = tier_chips(pg, tid, tr, mx,
+                top + (pick_lines + tlines + mod_lines + tier_lines) * S(CHIP_LINE))
+            tiers[#tiers + 1] = { x = pg.lx, line = tier_lines + 1, tr = tr, id = tid, chips = chips, over = over }
+            tier_lines = tier_lines + chip_lines
+        end
+    else
+        for _, tr in ipairs(r.tiers or {}) do
+            tiers[#tiers + 1] = { w = S(kit.CB) + S(6) + kit.measure(tr.label, kit.fonts.text, px_tier), pre = S(8), tr = tr }
+        end
+        tier_lines = #tiers > 0 and flow(tiers, pg.lx, pg.right, S(4)) or 0
+    end
     local lines = pick_lines + tlines + mod_lines + tier_lines
     local y0, h = pg.y, S(ROW_H) + lines * S(CHIP_LINE) + (lines > 0 and S(4) or 0)
     local cy = line(pg, nil, nil, h)
@@ -1843,7 +1925,6 @@ local function family_row(pg, sid, r)
 
     local any = false
     for _, m in ipairs(r.mods or {}) do any = any or m.on end
-    local top = cy + S(ROW_H) / 2 + S(CHIP_LINE) / 2 - S(2)  -- the first line under the name
     local line_i = 0
     if r.choices then
         line_i = 1
@@ -1881,7 +1962,7 @@ local function family_row(pg, sid, r)
         else
             local m = it.m
             if kit.chip(m.label .. '##' .. id .. '_mod_' .. m.name, it.x, icy, it.w, m.label, m.on and 'on' or 'off', true, pg.alpha) then
-                if r.heal_mods then act.heal_mod(r.key, m.name, not m.on) else act.mod(r.key, m.name, not m.on) end
+                act.mod(r.key, m.name, not m.on)
             end
             kit.tip(m.note and f('%s first: %s', lang.name(m.name), m.note) or lang.name(m.name))
         end
@@ -1894,6 +1975,7 @@ local function family_row(pg, sid, r)
         kit.tip(t(tr.wakes and WAKE_TIP or TIER_TIP))
         kit.text_mid(pg.dl, it.x + S(kit.CB) + S(6), icy, tr.label, r.on and tr.on and P.text2 or P.dim, kit.fonts.text,
             px_tier, pg.alpha)
+        if it.chips then tier_mods(pg, it.id, r, tr, it.chips, icy, it.over) end
     end
 end
 

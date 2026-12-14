@@ -231,19 +231,35 @@ local function chips(acts, r, units, outsiders)
     return out
 end
 
+-- A chip for modifier `m`, labelled with its full name ('Penury', 簡素清貧の章), on when `on` names it.
+local function mod_chip(m, on)
+    return { name = m.name, label = lang.name(m.name, m.jp), note = m.note and lang.t(m.note), on = on[m.name] == true }
+end
+
 -- Modifier chips (SCH's stratagems, RUN's Embolden): each one in the catalog that fits one of
--- the row's spells, labelled with its full name ('Penury', 簡素清貧の章). A heal row's (`heal`): those that fit
--- one of its heals and are marked `heal` (SCH's stratagems), none that spreads (Accession: healing's own call).
-local function mod_chips(acts, r, modifiers, heal)
+-- the row's spells.
+local function mod_chips(acts, r, modifiers)
     local on, out = r.mods or {}, {}
     for _, m in ipairs(modifiers) do
         local fits = false
-        for _, a in ipairs(acts) do
-            fits = fits or (not heal or a.role == 'heal' and m.heal and not m.spreads) and m.applies(a)
-        end
-        if fits then
-            out[#out + 1] = { name = m.name, label = lang.name(m.name, m.jp), note = m.note and lang.t(m.note), on = on[m.name] == true }
-        end
+        for _, a in ipairs(acts) do fits = fits or m.applies(a) end
+        if fits then out[#out + 1] = mod_chip(m, on) end
+    end
+    return out[1] and out or nil
+end
+
+-- Whether modifier `m` may be set on heal `a` (heal.mods): one marked `heal` (SCH's stratagems; not RUN's Embolden)
+-- that fits it, none that spreads (Accession: healing's own call).
+local function heal_takes(m, a)
+    return a.role == 'heal' and m.role == 'modifier' and m.heal and not m.spreads and m.applies ~= nil and m.applies(a)
+end
+
+-- Heal `a`'s own modifier chips (heal.mods[a.name]), from `modifiers`: nil when none fits it.
+local function heal_mod_chips(a, cfg, modifiers)
+    local set = type(cfg.heal.mods) == 'table' and cfg.heal.mods[a.name]
+    local on, out = type(set) == 'table' and set or {}, {}
+    for _, m in ipairs(modifiers or {}) do
+        if heal_takes(m, a) then out[#out + 1] = mod_chip(m, on) end
     end
     return out[1] and out or nil
 end
@@ -251,21 +267,24 @@ end
 -- A heal row's tiers, a checkbox each (heal.never): healing uses only those left ticked, waking any of them that
 -- wakes. Only for a row with more than one (Cure, Curaga, Regen, the waltzes, Drain, Healing Ruby), in the catalog's
 -- order, one per name. A Ready move (spent only in danger) doesn't count as a tier; an unticked one alone on its row
--- is listed, to tick again.
-local function heal_tiers(acts, cfg)
-    local out, seen, count, never = {}, {}, 0, false
+-- is listed, to tick again. Each one `modifiers` (SCH's stratagems) fit has its own `mods`, chips set with
+-- act.heal_mod; a row with any lists its tiers, one alone too, so each can be set. The second result: it has any.
+local function heal_tiers(acts, cfg, modifiers)
+    local out, seen, count, never, modded = {}, {}, 0, false, false
     for _, a in ipairs(acts) do
         if a.role == 'heal' and not seen[a.name] then
             seen[a.name] = true
             local off = settings.never_heal(cfg, a)
             if not a.charges or off then
-                out[#out + 1] = { name = a.name, label = lang.name(a.name, a.jp), on = not off, wakes = can.wakes(a) }
+                local mods = heal_mod_chips(a, cfg, modifiers)
+                out[#out + 1] = { name = a.name, label = lang.name(a.name, a.jp), on = not off, wakes = can.wakes(a),
+                                  mods = mods }
                 if not a.charges then count = count + 1 end
-                never = never or off
+                never, modded = never or off, modded or mods ~= nil
             end
         end
     end
-    return (count > 1 or never) and out or nil
+    if count > 1 or never or modded then return out, modded end
 end
 
 -- The gate every one of `acts` has built in (can.built_gate), when they share one; nil when any has none.
@@ -289,7 +308,8 @@ local function gate_of(row, acts, cfg)
     end
 end
 
--- `modifiers` (a list, maybe empty) only for buff and luopan rows; `heal_mods` the same list, only for healing's rows.
+-- `modifiers` (a list, maybe empty) only for buff and luopan rows; `heal_mods` the same list, only for healing's rows
+-- (each tier's own: heal_tiers).
 local function build_row(key, acts, cfg, g, units, modifiers, outsiders, heal_mods)
     local r = settings.row(cfg, acts[1])
     local notes = distinct(acts, 'note')
@@ -301,10 +321,6 @@ local function build_row(key, acts, cfg, g, units, modifiers, outsiders, heal_mo
         row.targets = chips(acts, r, units, outsiders)
         row.mods = mod_chips(acts, r, modifiers)
         if row.mods then row.hold = r.hold == true end  -- wait for them, or go without
-    elseif heal_mods then
-        -- A heal row's stratagems (behaviors/heal.lua): set with act.heal_mod; no Hold, healing never waits.
-        row.mods = mod_chips(acts, r, heal_mods, true)
-        row.heal_mods = row.mods and true or nil
     end
     if row.choices then
         row.pick = r.pick
@@ -350,7 +366,10 @@ local function build_row(key, acts, cfg, g, units, modifiers, outsiders, heal_mo
             if not ok then row.ready, row.avail = false, lang.f('waits for %s: %s', lang.name(m.name, m.jp), lang.why(why)) end
         end
     end
-    row.tiers = heal_tiers(acts, cfg)
+    -- A heal's stratagems (behaviors/heal.lua) are its tier's, set per spell; no Hold: healing never waits.
+    local modded
+    row.tiers, modded = heal_tiers(acts, cfg, heal_mods)
+    row.heal_mods = modded or nil
     if acts[1].kind == 'item' then row.count = g.items and g.items[acts[1].id] or 0 end
     if acts[1].tool then row.tools = can.tools(acts[1], g) end
     return row
@@ -950,13 +969,12 @@ local function chipped(cat, key)
     return false
 end
 
--- Whether `name` is a modifier of this job's a heal row takes (`heal`, none that spreads) that fits one of row `key`'s heals:
--- act.heal_mod makes a heal row on, as it is by default.
-local function heal_modded(cat, key, name)
+-- Whether `name` is a modifier of this job's that heal `spell` of this job's takes (heal_takes).
+local function heal_modded(cat, spell, name)
     for _, m in ipairs(cat or {}) do
-        if m.role == 'modifier' and m.name == name and m.applies and m.heal and not m.spreads then
+        if m.name == name and m.role == 'modifier' then
             for _, a in ipairs(cat) do
-                if a.role == 'heal' and settings.key(a) == key and m.applies(a) then return true end
+                if a.name == spell and heal_takes(m, a) then return true end
             end
         end
     end
@@ -1123,12 +1141,15 @@ function model.actions(cfg, status, changed, tracking, send, theme)
         r.mods = r.mods or {}
         flag(r.mods, name, on)
     end)
-    -- A heal row's modifier (a stratagem: 'Penury', 'Tranquility'...), fired before each of its heals that it fits
-    -- (behaviors/heal.lua), on or off by `on` (toggled without it). A heal row is on by default, so it's made on.
-    act.heal_mod = saving(function (key, name, on)
-        local r = saved_row(cfg, key, true)
-        r.mods = r.mods or {}
-        flag(r.mods, name, on)
+    -- A heal's own modifier (a stratagem: 'Penury', 'Tranquility'...), fired before each cast of that heal alone
+    -- (a heal row's `tiers` name: 'Cure IV'; behaviors/heal.lua), on or off by `on` (toggled without it). Kept in
+    -- heal.mods, so no row is made; a heal with none left drops out.
+    act.heal_mod = saving(function (spell, name, on)
+        if type(cfg.heal.mods) ~= 'table' then cfg.heal.mods = {} end
+        local set = cfg.heal.mods[spell]
+        if type(set) ~= 'table' then set = {}; cfg.heal.mods[spell] = set end
+        flag(set, name, on)
+        if next(set) == nil then cfg.heal.mods[spell] = nil end
     end)
     -- Whether a row's spell waits while one of its modifiers can't go with it (Hold), or goes without (the default).
     act.hold = saving(function (key, on) saved_row(cfg, key, false).hold = on or nil end)

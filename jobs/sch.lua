@@ -24,7 +24,7 @@ function sch.reserves(a) return sch.POOL:spends(a) end
 
 -- Whether a buff row, or efficient healing, may spend stratagem action `a` (a modifier,
 -- an Addendum): with heal.reserve on, the last charge is kept for danger and critical
--- healing (Accession, Rapture, a heal row's own stratagems).
+-- healing (Accession, Rapture, a heal's own stratagems).
 function sch.spare(a, g, cfg)
     if not (cfg.heal.reserve and sch.reserves(a)) then return true end
     return g.stratagems == nil or g.stratagems > 1
@@ -77,8 +77,8 @@ sch.knowledge = {
           note = 'on everyone near you, at twice the MP', learn = { [SCH] = 40 } },
     },
     -- Rapture, Tranquility: emergencies healing fires on its own when someone is critical (Tranquility, a merit,
-    -- listed at 75 whether merited or not, is sent only once the client lists it), and chips on a heal row
-    -- (or a buff row: Tranquility) that fire them before each cast of it.
+    -- listed at 75 whether merited or not, is sent only once the client lists it), and chips on a heal (or a buff
+    -- row: Tranquility) that fire them before each cast of it.
     ['Rapture'] = {
         { role = 'emergency', requires = LIGHT, boost = { 'healing', 1.5 }, learn = { [SCH] = 55 } },
         { role = 'modifier', requires = LIGHT, applies = sch.healing, note = 'heals half as much again', heals = 1.5,

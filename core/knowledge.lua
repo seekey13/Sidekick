@@ -74,12 +74,12 @@
                nothing else but danger healing goes (core/engine.lua)
     duration   seconds a buff lasts (or per tier), for statuses read off packets (trusts)
     mob_skill  the id a jug pet's move carries in its action packet (the server's mob skill)
-    applies    a modifier's test of a catalog record: which spells a buff row, or a heal row (one
-               marked `heal`), may turn it on for (a remove_mod's: which removals it goes before)
+    applies    a modifier's test of a catalog record: which spells a buff row, or a heal itself (one
+               marked `heal`: heal.mods), may turn it on for (a remove_mod's: which removals it goes before)
     cost       a modifier's factor on the spell's MP (Penury, Parsimony: 0.5): healing counts it
                while the modifier will go (behaviors/heal.lua)
     heals      a modifier's factor on what a heal restores (Rapture: 1.5), counted the same way
-    heal       a modifier a heal row may turn on (SCH's stratagems; not Embolden, whose long recast and
+    heal       a modifier a heal may turn on for itself (SCH's stratagems; not Embolden, whose long recast and
                boost to Regen healing doesn't weigh)
     spreads    { area =, mp =, others = }: the modifier makes a single-target spell land on everyone
                in your party within `area` yalms of you, at `mp` x the cost (Accession, Diffusion);
