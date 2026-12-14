@@ -6,7 +6,7 @@
     use ("Regen (keep up)", when one family has several):
         rows[key] = { on = bool, pick = action name or nil (= best tier),
                       targets = { [party or alliance slot] = true, [tracked name] = true },  -- buffs only
-                      mods = { [modifier name] = true },  -- buffs only: stratagems, Embolden fired first
+                      mods = { [modifier name] = true },  -- buffs only: stratagems, Embolden fired first (a heal's: heal.mods)
                       hold = true,  -- buffs only: the spell waits while one of its mods can't go
                       match = true }  -- enspells, storms: Auto, the tier matching the sky, `pick` when none does (core/sky.lua)
     A tracked player's name stays on the row after they're untracked, so tracking
@@ -32,11 +32,13 @@ local DEFAULTS = {
     -- The alliance's other parties are healed whenever a heal reaches them.
     -- never = { [spell or ability name] = true }: healing never uses that one, its row's other tiers
     -- still; waking still does.
+    -- mods = { [spell name] = { [modifier name] = true } }: SCH's stratagems fired before that heal alone
+    -- (Penury on Cure IV, not on Cure II: behaviors/heal.lua).
     heal = { on = true, threshold = 75, danger = 50, critical = 30,
-             focus = '', focus_threshold = 85, focus_danger = 60, focus_critical = 40, skip = {}, never = {},
+             focus = '', focus_threshold = 85, focus_danger = 60, focus_critical = 40, skip = {}, never = {}, mods = {},
              cure_potency = 0, waltz_potency = 0,  -- +% from gear
              regen_potency = 0,                    -- +HP per Regen tick from gear
-             reserve = false,  -- SCH: buff rows leave the last stratagem charge for healing (as v2's, opt-in)
+             reserve = false,  -- SCH: buff rows and efficient healing leave the last stratagem charge for danger healing (as v2's, opt-in)
              -- Waltzes leave this much TP for weapon skills and steps (0: off), for what keeps it: efficient
              -- heals, danger heals, critical heals (off unless ticked), removal (Healing Waltz). Waking always
              -- may spend it (can.tp_kept).
@@ -213,14 +215,23 @@ function settings.buff_order(cat, cfg)
     return place
 end
 
--- The modifiers (Penury, Accession...) turned on for `a`'s row that fit `a`.
-function settings.mods(cat, cfg, a)
-    local on, out = settings.row(cfg, a).mods, {}
-    if not on then return out end
+-- The modifiers in `cat` named in `on` that fit `a`.
+local function fitting(cat, on, a)
+    local out = {}
+    if type(on) ~= 'table' then return out end
     for _, m in ipairs(cat) do
-        if m.role == 'modifier' and m.applies and on[m.name] and m.applies(a) then out[#out + 1] = m end
+        if m.role == 'modifier' and m.applies and on[m.name] == true and m.applies(a) then out[#out + 1] = m end
     end
     return out
+end
+
+-- The modifiers (Penury, Accession...) turned on for buff `a`'s row that fit `a`.
+function settings.mods(cat, cfg, a) return fitting(cat, settings.row(cfg, a).mods, a) end
+
+-- The modifiers (SCH's stratagems) turned on for heal `a` itself (heal.mods, by its name) that fit it.
+function settings.heal_mods(cat, cfg, a)
+    local mods = cfg.heal and cfg.heal.mods
+    return fitting(cat, type(mods) == 'table' and mods[a.name], a)
 end
 
 -- A fresh copy of the defaults, the job modules' sections too, for tests and new files.
