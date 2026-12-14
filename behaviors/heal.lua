@@ -88,8 +88,13 @@ function heal.sky(g)
         + (g.day == LIGHTSDAY and 0.1 or g.day == DARKSDAY and -0.1 or 0)) / 3
 end
 
+-- The gear potency setting heal `a` goes by: 'regen' (heal.regen_potency, on each tick: amount, below, sizes a Regen
+-- by its ticks alone), 'waltz' (heal.waltz_potency), 'cure' (heal.cure_potency), or nil.
+local function potency(a) return a.tick and 'regen' or waltz(a) and 'waltz' or cure(a) and 'cure' or nil end
+
 local function gear(a, s)
-    return math.min(waltz(a) and s.waltz_potency or cure(a) and s.cure_potency or 0, GEAR_CAP)
+    local p = potency(a)
+    return math.min(p == 'waltz' and s.waltz_potency or p == 'cure' and s.cure_potency or 0, GEAR_CAP)
 end
 
 -- What's up on you multiplies a heal: boosts of its kind (Divine Seal x2,
@@ -490,17 +495,14 @@ function heal.efficient_heals(cat, cfg)
     return mine, focus
 end
 
--- Which gear potency settings the job's heals go by (amount and gear, above): { cure, waltz, regen }, each true
--- once a heal takes heal.cure_potency (Cure, Curaga, a blue magic cure), heal.waltz_potency (a heal costing TP) or
+-- Which gear potency settings the job's heals go by (potency, above): { cure, waltz, regen }, each true once a heal
+-- takes heal.cure_potency (Cure, Curaga, a blue magic cure), heal.waltz_potency (a heal costing TP) or
 -- heal.regen_potency (a Regen). ui/ shows only those.
 function heal.potencies(cat)
     local out = { cure = false, waltz = false, regen = false }
     for _, a in ipairs(cat) do
-        if a.role == 'heal' then
-            if a.tick then out.regen = true
-            elseif waltz(a) then out.waltz = true
-            elseif cure(a) then out.cure = true end
-        end
+        local p = a.role == 'heal' and potency(a)
+        if p then out[p] = true end
     end
     return out
 end

@@ -1958,10 +1958,13 @@ test('Heal shows the focus member\'s lines once there\'s a focus, and each poten
         for i, id in ipairs(SLIDERS) do out[i] = button(id) end
         return out
     end
+    local NOTE = 'Focus heal under is at or under Focus danger under'
+    cfg.heal.focus_threshold = cfg.heal.focus_danger  -- the focus member's note too, once there's one
     eq(sliders(), { false, false, false, true, false, true })  -- WHM/BLM, no focus: Cure and Regen
-    eq(drew('Focus heal under'), false)
+    eq({ drew('Focus heal under'), drew(NOTE) }, { false, false })
     cfg.heal.focus = 'A'
     eq(sliders(), { true, true, true, true, false, true })
+    eq(drew(NOTE), true)
     local function job(...) return model.build(snap(), fake.catalog(...), cfg, st, NAMES) end
     eq(sliders(job(19, 75, 1, 37, { 'Curing Waltz' })), { true, true, true, false, true, false })  -- DNC/WAR
     eq(sliders(job(2, 75, 1, 37, { 'Chakra' })), { true, true, true, false, false, false })        -- MNK/WAR
@@ -2272,8 +2275,10 @@ test('Classic: Focus Healing\'s lines once a Focus Target is picked; Party State
             if label:find('Potency', 1, true) or label:find('Song', 1, true) then fields[#fields + 1] = label:match('^(.-)##') end
         end
         return { err, has(frame.args.BeginCombo, 'Focus Target##sk_heal_focus'),
-                 has(frame.args.SliderInt, 'Focus (HP%)##sk_heal_focus_threshold'), fields }
+                 has(frame.args.SliderInt, 'Focus (HP%)##sk_heal_focus_threshold'),
+                 tipped('Focus is at or under Focus Danger'), fields }
     end
+    cfg.heal.focus_threshold = cfg.heal.focus_danger  -- the focus member's note too, once there's one
     local armed = fields_of(cat, { ['##sk_on_focus'] = true })  -- checked, no one picked yet
     cfg.heal.focus = 'A'
     local picked = fields_of(cat)
@@ -2282,10 +2287,10 @@ test('Classic: Focus Healing\'s lines once a Focus Target is picked; Party State
     handlers.CollapsingHeader = nil
     render(settings.defaults(), status({ settings = was_shown }))
     local SONG = 'Song Duration (s)'
-    eq(armed, { nil, true, false, { 'Cure Potency +%', 'Regen Potency +', SONG } })
-    eq(picked, { nil, true, true, { 'Cure Potency +%', 'Regen Potency +', SONG } })
-    eq(dnc, { nil, true, true, { 'Waltz Potency +%', SONG } })
-    eq(mnk, { nil, true, true, { SONG } })
+    eq(armed, { nil, true, false, false, { 'Cure Potency +%', 'Regen Potency +', SONG } })
+    eq(picked, { nil, true, true, true, { 'Cure Potency +%', 'Regen Potency +', SONG } })
+    eq(dnc, { nil, true, true, true, { 'Waltz Potency +%', SONG } })
+    eq(mnk, { nil, true, true, true, { SONG } })
 end)
 
 test('Classic is ui/classic.lua; Party State\'s Theme lists every theme, a click on another picks it', function ()
