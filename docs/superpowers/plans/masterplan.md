@@ -56,6 +56,7 @@ From the install's SDK header [Ashita.h](../../../../../plugins/sdk/Ashita.h):
 | MP, TP, recast, cast time | `ISpell.ManaCost / RecastDelay / CastTime`, `IAbility.TPCost / RecastTimerId` |
 | Who it can target | `.Targets` flags: self-only, party, outside party, enemy, corpse |
 | AoE, range, element, skill, type | `.AreaRange / Range / Element / Skill / Type` |
+| English name | `.Name[3]`, not `.Name[1]`: that's the client's language, Japanese on a Japanese client (#112) |
 | Japanese name | `.Name[2]`, so `lang.lua` goes away |
 | Tooltips | `.Description[]` |
 | Status names | `GetString('buffs.names', id)` |

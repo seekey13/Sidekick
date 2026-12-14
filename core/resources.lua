@@ -6,11 +6,20 @@
 
 local resources = {}
 
+-- A DAT row's names: English and Japanese. Name is { the client's language, Japanese, English }, so a Japanese
+-- client's first name is Japanese (issue #112): the English one is the third, or the first where there's no third.
+function resources.names(r)
+    local en = r.Name[3]
+    if en == nil or en == '' then en = r.Name[1] end
+    return en, r.Name[2]
+end
+
 function resources.spells(rm)
     local out = {}
     for id = 1, 1023 do
         local s = rm:GetSpellById(id)
-        local en = s and s.Name[1]
+        local en, jp
+        if s then en, jp = resources.names(s) end
         if en and en ~= '' then
             -- { [job_id] = level }; -1 = unlearnable, >99 = job point unlock.
             local lv = {}
@@ -18,7 +27,7 @@ function resources.spells(rm)
                 local l = s.LevelRequired[job + 1]
                 if l > 0 then lv[job] = l end
             end
-            out[id] = { en = en, jp = s.Name[2], type = s.Type, skill = s.Skill, element = s.Element,
+            out[id] = { en = en, jp = jp, type = s.Type, skill = s.Skill, element = s.Element,
                 targets = s.Targets, mp = s.ManaCost, cast = s.CastTime, recast = s.RecastDelay,
                 range = s.Range, area = s.AreaRange, req = s.Requirements, lv = lv }
         end
@@ -30,9 +39,10 @@ function resources.abilities(rm)
     local out = {}
     for id = 1, 2047 do
         local a = rm:GetAbilityById(id)
-        local en = a and a.Name[1]
+        local en, jp
+        if a then en, jp = resources.names(a) end
         if en and en ~= '' then
-            out[id] = { en = en, jp = a.Name[2], type = a.Type, element = a.Element, mp = a.ManaCost,
+            out[id] = { en = en, jp = jp, type = a.Type, element = a.Element, mp = a.ManaCost,
                 tp = a.TPCost, recast_id = a.RecastTimerId, targets = a.Targets, range = a.Range, area = a.AreaRange }
         end
     end
@@ -54,8 +64,9 @@ end
 function resources.items(rm)
     return setmetatable({}, { __index = function (t, id)
         local i = rm:GetItemById(id)
-        local en = i and i.Name[1]
-        t[id] = en and en ~= '' and { en = en, jp = i.Name[2] } or false
+        local en, jp
+        if i then en, jp = resources.names(i) end
+        t[id] = en and en ~= '' and { en = en, jp = jp } or false
         return t[id]
     end })
 end
