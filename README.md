@@ -96,6 +96,8 @@ Sidekick's own commands are never queued, and with automation stopped yours go s
 
 For example, as WHM with Sidekick casting Cure IV, press your `/ja "Divine Seal" <me>` macro: it's queued, shows on your card, and goes once Cure IV has landed and the server will take it, before Sidekick's next spell.
 
+Queue my commands comes from Benthere's [SidekickCP](https://github.com/Benthere407/SidekickCP), where it's called Hold my commands.
+
 ## Job logic
 
 Every job gets healing, removal, buffs and recovery from what it knows. These jobs also have logic of their own.
@@ -209,5 +211,7 @@ See [docs/e2e.md](docs/e2e.md) for in-game end-to-end tests.
 ## License
 
 Sidekick is released under the [GNU GPL v3 or later](LICENSE). Copyright © 2026 Seekey.
+
+**Queue my commands** (`core/hold.lua`) is based on Hold my commands in Benthere's [SidekickCP](https://github.com/Benthere407/SidekickCP) (Copyright © 2026 Benthere, GPL-3.0).
 
 The UI kit (`ui/kit.lua`) and settings layout (`ui/window.lua`) are based on VanaCore's `/vana` window (Copyright © 2026 Vekien, GPL-3.0-or-later). Sidekick is not affiliated with or endorsed by VanaCore or Vekien. `tests/data/` is dumped from the game client and isn't covered by this license.

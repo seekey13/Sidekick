@@ -17,7 +17,11 @@
       - the command of yours that just went, pressed again with nothing sent since (hold.again): the game turns it
         down, as before, rather than a double-tap running it twice.
     A choice from the game's own menus (Abilities, Magic) is no command and never reaches here.
-    Adapted from SidekickCP's Hold my commands (Benthere407/SidekickCP, core/hold.lua).
+
+    Based on Hold my commands in SidekickCP's core/hold.lua, by Benthere (Benthere407,
+    https://github.com/Benthere407/SidekickCP; Copyright (C) 2026 Benthere, GPL-3.0): the feature and its design are
+    theirs (yours go now or wait for Sidekick's cast, one held at a time, the wait and weapon skill drops, Sidekick's
+    own commands passing by hold.mine). Adapted for Sidekick from 2026-12-11.
 ]]--
 
 local hold = {}
