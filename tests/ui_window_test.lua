@@ -3051,9 +3051,11 @@ test('on a Japanese client every page, tooltip and list is in Japanese, every jo
         { fake.catalog(18, 75, 19, 37, { 'Fire Maneuver', 'Ice Maneuver', 'Repair', 'Maintenance', 'Deploy' }), 18, 19 },
         { fake.catalog(21, 75, 3, 37, { 'Full Circle', 'Entrust', 'Blaze of Glory', 'Radial Arcana' }), 21, 3 },
         { fake.catalog(9, 75, 3, 37, { 'Reward', 'Fight', 'Call Beast' }), 9, 3 },
+        { fake.catalog(19, 75, 1, 37, { 'Curing Waltz', 'Healing Waltz', 'Contradance' }), 19, 1 },
     }
     local cfg = settings.defaults()
     cfg.ui.widget, cfg.heal.threshold, cfg.heal.focus_threshold = true, 40, 50  -- the notes under the heal lines too
+    cfg.heal.tp_reserve, cfg.heal.tp_keep.efficient = 1000, false  -- DNC: TP Reserve's chips live, and its note
     cfg.profiles.Healer, cfg.profile = {}, 'Healer'
     local st = status({ running = true, why = 'nothing to do', sessions = { Other = { running = true, halted = 'mounted',
         members = { { sid = 900, name = 'Other' } }, act = { behavior = 'buff', action = 'Haste', target = 'A' } } } })

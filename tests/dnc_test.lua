@@ -153,6 +153,11 @@ test('TP reserve: nothing left to spend says why in /sk plan', function ()
     eq({ cmd, why }, { nil, 'holding Curing Waltz IV: TP reserve' })
     cmd, why = fake.decide(war(1100, { { name = 'A', hpp = 65 } }), bare, reserving(1000))
     eq({ cmd, why }, { nil, 'holding Curing Waltz III: TP reserve' })
+    -- at or under the reserve, the same one: weighed with the reserve waived, not by TP under it
+    for _, tp in ipairs({ 1000, 700 }) do
+        eq(select(2, fake.decide(war(tp, { { name = 'A', hpp = 65 } }), bare, reserving(1000))),
+           'holding Curing Waltz III: TP reserve', tp)
+    end
     eq(select(2, fake.decide(war(1100, { { name = 'A', hpp = 90 } }), bare, reserving(1000))), 'nothing to do')
 end)
 

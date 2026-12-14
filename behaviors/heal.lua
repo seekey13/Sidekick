@@ -185,9 +185,10 @@ local function need(u, efficient)
     return math.max(0, (u.max_hp or u.hp) - u.hp - (efficient and pending(u) or 0))
 end
 
--- The TP band `band` leaves (heal.tp_reserve): none while a waltz boost (Contradance) is up on you.
+-- The TP band `band` leaves (heal.tp_reserve): none while a waltz boost (Contradance) is up on you, or
+-- while it is waived (ctx.reserve false: /sk plan's look at what it held back).
 local function kept(ctx, band)
-    return ctx.waltz_up and 0 or can.tp_kept(ctx.s, band)
+    return (ctx.waltz_up or not ctx.reserve) and 0 or can.tp_kept(ctx.s, band)
 end
 
 -- Whether the TP `band` keeps holds `a` back.
@@ -457,7 +458,7 @@ local function want(g, cat, cfg, bands, mem)
                 ctx.reserve = false
                 local waived = best_of(band, ctx, ready, members)
                 ctx.reserve = true
-                if waived then mem.tp_held = { action = waived.a } end
+                if waived and can.tp(waived.a, g) > 0 then mem.tp_held = { action = waived.a } end
             end
             if band == 'danger' then
                 for _, u in ipairs(list) do
