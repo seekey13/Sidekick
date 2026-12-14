@@ -878,27 +878,44 @@ local ok2, err2 = pcall(function ()
         eq({ e.out, queued(e, PROVOKE) }, { { 'Queued command dropped, not sent within 10 s: ' .. PROVOKE }, 0 })
     end)
 
-    test('/up (another addon\'s) is queued as an ability; once it goes, the action that addon sends passes', function ()
+    test('/up goes to its addon, not queued; the /ma that addon sends is queued like yours', function ()
         local e = boot(false)
         e.sk('/sk start')
         e.over = { casting = true }
         e.frame()
-        eq({ e.command('/up fire').blocked, e.out }, { true, { 'Queued until Sidekick is free: /up fire' } })
-        e.over = {}
-        e.frame()
-        eq(queued(e, '/up fire'), 1)
-        eq(e.command('/up fire').blocked, nil)  -- Sidekick's queued one coming back
-        eq(e.command('/ma "Fire" <t>').blocked, nil)  -- what the addon sends for it: not queued again
-        eq(e.command('/ma "Fire" <t>').blocked, true)  -- yours, Sidekick in its wait: queued
+        eq({ e.command('/up fire').blocked, e.out }, { nil, {} })
+        eq({ e.command('/ma "Fire IV" <t>').blocked, e.out }, { true, { 'Queued until Sidekick is free: /ma "Fire IV" <t>' } })
     end)
 
-    test('/up with Sidekick free goes now, and the action it sends passes too', function ()
+    test('a command with a sub-target goes straight to the game, Sidekick busy: its cursor opens now', function ()
         local e = boot(false)
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        eq({ e.command('/ma "Cure" <stpc>').blocked, e.out }, { nil, {} })
+    end)
+
+    test('a double-tap of the command of yours that just went goes to the game, not queued to run twice', function ()
+        local e = boot(false, true)
         e.sk('/sk start')
         e.frame()
         e.frame()
-        eq(e.command('/up fire').blocked, nil)
-        eq(e.command('/ma "Fire" <t>').blocked, nil)
+        local HASTE = '/ma "Haste" <me>'
+        eq(e.command(PROVOKE).blocked, nil)  -- Sidekick free: it goes
+        eq({ e.command(PROVOKE).blocked, e.out }, { nil, {} })  -- pressed again in its gap: the game turns it down
+        eq(e.command(HASTE).blocked, true)  -- another of yours waits its turn
+        eq(e.command(PROVOKE).blocked, nil)  -- Provoke again, still a double-tap: Haste stays queued
+        e.party = { { name = 'B', hpp = 40 } }
+        e.frame()  -- in the gap
+        e.frame()
+        local n = #e.queued
+        eq(e.queued[n], HASTE)  -- released
+        eq(e.command(HASTE).blocked, nil)  -- its own coming back through the event
+        eq(e.command(HASTE).blocked, nil)  -- and you pressing it again: a double-tap
+        e.frame()
+        e.frame()
+        eq(#e.queued, n + 1)  -- Sidekick's heal, after its gap
+        eq(e.command(HASTE).blocked, true)  -- something went since: yours is queued again
     end)
 
     test('Queue my commands off, your commands go straight to the game while it runs too', function ()

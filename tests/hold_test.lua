@@ -80,22 +80,18 @@ test('an ability on recast stays held till it\'s ready; one that won\'t be ready
     eq(hold.take(snap(1), find), '/ja "Unknown Thing" <t>')
 end)
 
-test('/up (another addon\'s) is held; once it goes, the action that addon sends passes, once, within FOLLOW', function ()
+test('another addon\'s /up, and a command with a sub-target, are never held', function ()
     hold.clear()
-    eq(hold.kind('/up fire', 0), 'addon')
-    hold.follow(10)
-    eq(hold.kind('/up ice', 10.2), 'addon')  -- another /up isn't the addon's own: held as ever
-    eq(hold.kind('/ma "Fire" <t>', 10.5), nil)  -- the addon's
-    eq(hold.kind('/ma "Fire" <t>', 10.6), 'ma')  -- once only
-    hold.follow(20)
-    eq(hold.kind('/ja "Provoke" <t>', 20 + hold.FOLLOW + 0.1), 'ja')  -- too late: yours
-    eq(hold.kind('/ja "Provoke" <t>', 21.5), 'ja')
+    eq({ hold.kind('/up fire', 0), hold.kind('/upcast fire', 0) }, { nil, nil })
+    eq({ hold.kind('/ma "Cure" <stpc>', 0), hold.kind('/ja "Provoke" <st>', 0), hold.kind('/MA "Cure" <STPT>', 0),
+         hold.kind('/item "Echo Drops" <stal>', 0) }, { nil, nil, nil, nil })
+    eq(hold.kind('/ma "Cure" <t>', 0), 'ma')
 end)
 
-test('a held /up looks up no recast: its word is no action of yours', function ()
-    hold.put('/up provoke', 'addon', 0)
-    eq(hold.peek(0).name, 'provoke')
-    eq(hold.take(snap(1, nil, { Provoke = 60 }), find), '/up provoke')
+test('again: the one of yours that just went, pressed again with nothing sent since; not after another send', function ()
+    hold.went('/ma "Cure IV" <t>', 10)
+    eq({ hold.again('/ma "Cure IV" <t>', 10), hold.again('/ma "Haste" <t>', 10), hold.again('/ma "Cure IV" <t>', 12) },
+       { true, false, false })
 end)
 
 hold.clear()

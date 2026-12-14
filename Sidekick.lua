@@ -278,8 +278,8 @@ local function send_held(g)
     if not command then return wait ~= nil and wait <= hold.SOON end
     hold.mine(command, g.now)
     AshitaCore:GetChatManager():QueueCommand(0, command)
-    if h.kind == 'addon' then hold.follow(os.clock()) end  -- what that addon sends for it passes
     mem.sent_at = g.now
+    hold.went(command, g.now)
     table.insert(status.sent, 1, { at = g.now, command = command, action = h.name ~= '' and h.name or command,
                                    kind = h.kind, behavior = 'queued', why = 'your command' })
     status.sent[SENT_KEPT + 1] = nil
@@ -1051,17 +1051,19 @@ local PREFIXES = { ['/sk'] = true, ['/sidekick'] = true }
 -- v2's names for the commands v3 renamed, so v2's macros still work. Help lists only v3's.
 local V2_NAMES = { config = '', panel = 'hud', addtarget = 'track', removetarget = 'untrack', debug = 'log' }
 
--- Your own /ja, /ma, /ws, /ra, /item (or /up, another addon's) while automation runs (ui.hold_commands): through now when Sidekick is free, it
--- waiting its gap after it; else queued, and sent ahead of Sidekick's next action (core/hold.lua).
+-- Your own /ja, /ma, /ws, /ra, /item while automation runs (ui.hold_commands): through now when Sidekick is free, it
+-- waiting its gap after it; else queued, and sent ahead of Sidekick's next action (core/hold.lua). The one of yours
+-- that just went, pressed again with nothing sent since, goes through too: the game turns it down, as before.
 local function hold_command(e, kind)
     if not (status.running and cfg and cfg.ui.hold_commands ~= false) then return end
     local g = refresh(os.clock())
     if g.loading then return end
     if not g.casting and engine.ready(g, mem) then
         mem.sent_at = g.now
-        if kind == 'addon' then hold.follow(os.clock()) end  -- what that addon sends for it passes
+        hold.went(e.command, g.now)
         return
     end
+    if hold.again(e.command, mem.sent_at) then return end
     e.blocked = true
     local before = hold.peek(g.now)
     hold.put(e.command, kind, g.now)
