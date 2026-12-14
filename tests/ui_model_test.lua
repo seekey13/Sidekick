@@ -907,9 +907,24 @@ test('a remote setting is one of the window\'s, held to its slider\'s range', fu
     eq({ set('roll.risk', 'highest'), cfg.roll.risk, set('buff.hold_aoe', true), cfg.buff.hold_aoe, set('heal.focus', 'A') },
        { true, 'highest', true, true, true })
     for path in pairs(model.REMOTE_SET) do  -- every one is a real setting
-        local part, key = path:match('^(%w+)%.(.+)$')
-        eq(cfg[part][key] ~= nil, true, path)
+        local t = cfg
+        for part in path:gmatch('[^.]+') do t = t[part] end
+        eq(t ~= nil, true, path)
     end
+end)
+
+test('TP reserve: Critical heals ticks Danger heals, and unticking Danger heals unticks it, remotely too', function ()
+    local cfg = settings.defaults()
+    local act = model.actions(cfg, status(), function () end)
+    local keep = cfg.heal.tp_keep
+    keep.danger = false
+    eq(model.apply(act, cfg, call('set', 'heal.tp_keep.critical', true), whm), true)
+    eq({ keep.critical, keep.danger }, { true, true })
+    act.set('heal.tp_keep.danger', false)
+    eq({ keep.critical, keep.danger }, { false, false })
+    act.set('heal.tp_keep.danger', true)  -- ticking Danger heals leaves Critical heals as it was
+    act.set('heal.tp_keep.critical', false)  -- and unticking Critical heals, Danger heals
+    eq({ keep.critical, keep.danger }, { false, true })
 end)
 
 test('a row\'s gate: none at first, else the one set; one built in (Raise, an action on the enemy) is fixed', function ()

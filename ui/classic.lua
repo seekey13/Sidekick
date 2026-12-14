@@ -164,6 +164,9 @@ local TIP = {
     danger_hp = 'Under this HP%, heal fastest instead, and\nwait for a heal nearly ready.',
     critical_hp = 'Under this HP%, boost the heal first (Divine\nSeal) or save them (Martyr) -- before Focus\nor Group healing.',
     group_target = '\nUntick to never heal them for their own sake;\nan area heal may still land on them.',
+    tp_reserve = 'Waltzes leave this much TP for weapon skills\nand steps, for what the buttons under it name.\n'
+        .. 'Waking, and a waltz with Contradance up,\nalways may spend it. 0: off.',
+    tp_keep = '\nUntick to let it spend the TP Reserve.',
     reserve = 'Keep one stratagem in reserve for healing.\nBuff rows and efficient healing never spend\n'
         .. 'the last charge, so danger healing has one\nfor Accession, Rapture or a heal row\'s stratagems.',
     wake = 'Wakes a sleeping member with a cure or waltz;\nan area one when two or more are asleep.\nYou cannot wake yourself.',
@@ -1012,6 +1015,21 @@ local function heal_body(c)
         local changed, on = check('Hold a Stratagem for Healing##sk_heal_reserve', h.reserve)
         if changed then c.act.set('heal.reserve', on) end
         tip(TIP.reserve)
+    end
+    if h.waltzes then
+        slider(c, 'TP Reserve', 'heal.tp_reserve', h.tp_reserve, TIP.tp_reserve)
+        local off = h.tp_reserve == 0
+        for i, k in ipairs(h.tp_keep) do
+            if i > 1 then imgui.SameLine() end
+            if chip_button(k.label, 'sk_tp_keep_' .. k.key, off and 'dead' or k.on and 'on' or 'off', k.tip .. TIP.tp_keep, 0) then
+                c.act.set('heal.tp_keep.' .. k.key, not k.on)
+            end
+        end
+        local keep = {}
+        for _, k in ipairs(h.tp_keep) do keep[k.key] = k.on end
+        if not off and keep.danger and not keep.efficient then
+            colored(YELLOW, 'Efficient heals spend the TP before anyone is under Danger.')
+        end
     end
 end
 

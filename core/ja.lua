@@ -180,6 +180,20 @@ ja.words = {
     ['Untick to never heal with it; the other tiers still go, and it still wakes a sleeper.'] =
         'オフにすると回復には使いません。他の段階は使います。睡眠中のメンバーを起こすのには使います。',
     ['Untick to never heal with it; the other tiers still go.'] = 'オフにすると回復には使いません。他の段階は使います。',
+    ['TP Reserve'] = 'TP温存',
+    ['Waltzes leave this much TP for weapon skills and steps, for what the chips under it name. Waking, and a waltz with Contradance up, always may spend it.'] =
+        'ワルツはこのTPをウェポンスキルやステップのために、下のチップが示すものに残します。起こすときと、コントラダンス中のワルツは使います。',
+    ['Untick to let it spend the TP.'] = 'オフにするとそのTPを使います。',
+    ['Efficient heals'] = '効率回復', ['Danger heals'] = '危険回復', ['Critical heals'] = '瀕死回復',
+    ['Debuff Removal'] = '弱体回復',
+    ['Heals for chip damage, from Danger under up to Heal under, leave the TP.'] =
+        '危険ラインから回復ラインまでの小さなダメージの回復はTPを残します。',
+    ['Heals under Danger under, over Critical under, leave the TP.'] = '危険ライン未満、瀕死ライン以上の回復はTPを残します。',
+    ['Heals under Critical under leave the TP. Danger heals heal them too, so ticking it ticks Danger heals.'] =
+        '瀕死ライン未満の回復はTPを残します。危険回復もその回復を行うため、オンにすると危険回復もオンになります。',
+    ['Removing debuffs leaves the TP.'] = '弱体回復はTPを残します。',
+    ['Efficient heals spend the TP before anyone is under Danger under.'] =
+        '誰かが危険ラインを下回る前に、効率回復がTPを使ってしまいます。',
     ['Keep a stratagem for healing'] = '回復用に戦術魔道書を1回残す',
     ['Buff rows and efficient healing never spend the last stratagem charge, so danger healing has one for Accession, Rapture or the stratagems on heal rows.'] =
         '強化の行と効率回復は戦術魔道書の最後の1回を使わず、女神降臨の章や意気昂然の章、回復の行の戦術魔道書のために危険時の回復用に残します。',
@@ -603,6 +617,8 @@ ja.words = {
     ['/sk untrack <name|all>'] = '/sk untrack <名前|all>', ['Tracking no one.'] = '誰も追跡していません。',
     ['Other sessions\' players kept off until tracked by hand (/sk track <name>): %s.'] =
         '他のセッションのプレイヤーは、手動で追跡するまで外したままにします（/sk track <名前>）: %s',
+    ['TP reserve off.'] = 'TP温存: オフ', ['Waltzes leave %d TP.'] = 'ワルツはTPを%d残します。',
+    ['/sk tpreserve <0-3000|off>'] = '/sk tpreserve <0-3000|off>',
     ['Resting %s.'] = 'ヒーリング: %s', ['Waiting for the game to load your job.'] = 'ゲームがジョブを読み込むのを待っています。',
     ['asked'] = '指定',
     ['%s, then Double-Up at lowest.'] = '%s、続いてダブルアップ（最低リスク）。',
@@ -612,13 +628,13 @@ ja.words = {
     ['No roll "%s". /sk help lists the commands.'] = 'ファントムロール「%s」はありません。/sk help でコマンド一覧。',
     ['/sk (or /sidekick) opens or closes Sidekick Settings. Commands: hud, alt [name|all], alt start|stop [name|all], widget, '
         .. 'start [name|all], stop [name|all], toggle, plan, state, '
-        .. 'buff [name] [me p1..p5 b0..c5 <tracked>|off], focus <name|off>, devotion <name|off>, follow [name|on|off], rest [on|off], '
-        .. 'track [name], untrack <name|all>, profile [name|default], afk [on|off|minutes], theme [name], catalog [unknown], '
+        .. 'buff [name] [me p1..p5 b0..c5 <tracked>|off], focus <name|off>, devotion <name|off>, tpreserve [0-3000|off], '
+        .. 'follow [name|on|off], rest [on|off], track [name], untrack <name|all>, profile [name|default], afk [on|off|minutes], theme [name], catalog [unknown], '
         .. 'log, help. A Phantom Roll\'s name (Bolter\'s Roll) rolls it now, then Double-Ups at Lowest'] =
         '/sk（または /sidekick）でSidekick設定を開閉します。コマンド: hud、alt [名前|all]、alt start|stop [名前|all]、widget、'
         .. 'start [名前|all]、stop [名前|all]、toggle、plan、state、'
-        .. 'buff [名前] [me p1..p5 b0..c5 <追跡>|off]、focus <名前|off>、devotion <名前|off>、follow [名前|on|off]、rest [on|off]、'
-        .. 'track [名前]、untrack <名前|all>、profile [名前|default]、afk [on|off|分数]、theme [名前]、catalog [unknown]、log、help。'
+        .. 'buff [名前] [me p1..p5 b0..c5 <追跡>|off]、focus <名前|off>、devotion <名前|off>、tpreserve [0-3000|off]、'
+        .. 'follow [名前|on|off]、rest [on|off]、track [名前]、untrack <名前|all>、profile [名前|default]、afk [on|off|分数]、theme [名前]、catalog [unknown]、log、help。'
         .. 'ファントムロールの名前（ボルターズロール）で今すぐロールし、最低リスクでダブルアップします',
 }
 
@@ -645,6 +661,7 @@ ja.patterns = {
     { '^(.+) is due$', '%1 の歌い直し' },
     { '^(.+): one shadow left$', '%1: 分身残り1枚' },
     -- the engine's reasons for nothing (core/engine.lua)
+    { '^holding (.-): TP reserve$', '%1待機: TP温存', { 'name' } },
     { '^holding (.-): (.+) ([%d%.]+)y away$', '%1待機: %2 %3y先', { 'name' } },
     { '^holding (.-): (.+) not in sight$', '%1待機: %2 が見えない', { 'name' } },
     { '^holding (.+) for (.+)$', '%1: %2待ち', { 'name', 'name' } },

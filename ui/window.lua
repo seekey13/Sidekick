@@ -1173,11 +1173,40 @@ local function heal_targets(pg, h)
     end)
 end
 
+-- heal.tp_reserve, and on the lines under it the chips naming what keeps it, greyed and dead while it's 0.
+local TP_RESERVE_TIP = 'Waltzes leave this much TP for weapon skills and steps, for what the chips under it name. '
+    .. 'Waking, and a waltz with Contradance up, always may spend it.'
+local function tp_reserve(pg, h)
+    slider(pg, 'TP Reserve', 'heal.tp_reserve', h.tp_reserve, TP_RESERVE_TIP)
+    local off, keep, items = h.tp_reserve == 0, {}, {}
+    for i, c in ipairs(h.tp_keep) do
+        items[i] = { w = kit.chip_width(c.label), c = c }
+        keep[c.key] = c.on
+    end
+    local y = pg.y
+    line(pg, nil, nil, flow(items, pg.lx, pg.right, S(4)) * S(CHIP_LINE))
+    local untick = '\n' .. t('Untick to let it spend the TP.')
+    for _, it in ipairs(items) do
+        local c = it.c
+        if kit.chip(c.key .. '##sk_tp_keep_' .. c.key, it.x, y + (it.line - 0.5) * S(CHIP_LINE), it.w, c.label,
+                c.on and 'on' or 'off', not off, off and pg.alpha * 0.45 or pg.alpha) then
+            act.set('heal.tp_keep.' .. c.key, not c.on)
+        end
+        kit.tip(t(c.tip) .. untick)
+    end
+    -- Danger heals keeping it while efficient heals don't: they spend it first. (Critical heals ticks Danger
+    -- heals, ui/model.lua's act.set.)
+    if not off and keep.danger and not keep.efficient then
+        note(pg, t('Efficient heals spend the TP before anyone is under Danger under.'), P.amber)
+    end
+end
+
 local function draw_heal_settings(view, pg)
     local h = view.heal
     local off = function (key)
         return (key == 'focus_threshold' and h.no_focus_efficient or h.no_efficient) and NO_EFFICIENT[key] or nil
     end
+    heal_targets(pg, h)
     for _, l in ipairs(HEAL_LINES) do slider(pg, l[1], 'heal.' .. l[2], h[l[2]], l[3], '%', nil, off(l[2])) end
     -- A heal line at or under its danger line leaves nothing between them: only danger heals go.
     if h.threshold <= h.danger and not h.no_efficient then note(pg, t('Heal under is at or under Danger under: no efficient heals, only danger ones.'), P.amber) end
@@ -1192,12 +1221,12 @@ local function draw_heal_settings(view, pg)
     slider(pg, 'Cure potency +', 'heal.cure_potency', h.cure_potency, 'Cure potency % from gear, until a cure has been seen healing.', '%')
     slider(pg, 'Waltz potency +', 'heal.waltz_potency', h.waltz_potency, 'Waltz potency % from gear, until a waltz has been seen healing.', '%')
     slider(pg, 'Regen potency +', 'heal.regen_potency', h.regen_potency, 'HP per Regen tick from gear.')
+    if h.waltzes then tp_reserve(pg, h) end
     if h.stratagems then
         switch(pg, 'Keep a stratagem for healing', 'heal.reserve', h.reserve,
             'Buff rows and efficient healing never spend the last stratagem charge, so danger healing has one for '
                 .. 'Accession, Rapture or the stratagems on heal rows.')
     end
-    heal_targets(pg, h)
 end
 
 local function draw_recover_settings(view, pg)

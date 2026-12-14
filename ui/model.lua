@@ -753,6 +753,25 @@ end
 
 -- The view ---------------------------------------------------------------------
 
+-- What keeps heal.tp_reserve, as chips: { key, label, tip, on }, Debuff Removal's only with a remover costing
+-- TP (`remover`: Healing Waltz).
+local TP_KEEP = {
+    { 'efficient', 'Efficient heals', 'Heals for chip damage, from Danger under up to Heal under, leave the TP.' },
+    { 'danger', 'Danger heals', 'Heals under Danger under, over Critical under, leave the TP.' },
+    { 'critical', 'Critical heals', 'Heals under Critical under leave the TP. Danger heals heal them too, so ticking it ticks Danger heals.' },
+    { 'remove', 'Debuff Removal', 'Removing debuffs leaves the TP.' },
+}
+local function tp_chips(h, remover)
+    local out = {}
+    for _, k in ipairs(TP_KEEP) do
+        local key = k[1]
+        if key ~= 'remove' or remover then
+            out[#out + 1] = { key = key, label = lang.t(k[2]), tip = k[3], on = h.tp_keep[key] == true }
+        end
+    end
+    return out
+end
+
 -- Whether `a` spends what heal.reserve keeps for healing (core/jobs.lua: `reserves`).
 local function reserved(a) return job_modules.first('reserves', a) ~= nil end
 
@@ -783,7 +802,12 @@ function model.build(g, cat, cfg, status, names)
     local stratagems = false               -- what heal.reserve keeps (SCH's charges): the reserve is worth showing
     local shadows = false                  -- NIN: Utsusemi, so recasting at one shadow is worth showing
     local sends = false                    -- Assault, Fight, Deploy: where the pet is sent is worth showing
+    local waltzes, tp_remover = false, false -- a heal or remover costing TP: heal.tp_reserve is worth showing
     for _, a in ipairs(cat) do
+        if (a.role == 'heal' or a.role == 'remove') and (a.tp or 0) > 0 then
+            waltzes = true
+            tp_remover = tp_remover or a.role == 'remove'  -- Healing Waltz: Debuff Removal's chip
+        end
         stratagems = stratagems or reserved(a)
         shadows = shadows or a.last_shadow ~= nil
         sends = sends or a.role == 'pet_send'
@@ -812,6 +836,7 @@ function model.build(g, cat, cfg, status, names)
                  focus_threshold = h.focus_threshold, focus_danger = h.focus_danger, focus_critical = h.focus_critical,
                  cure_potency = h.cure_potency, waltz_potency = h.waltz_potency, regen_potency = h.regen_potency,
                  reserve = h.reserve, stratagems = stratagems,
+                 tp_reserve = h.tp_reserve, waltzes = waltzes, tp_keep = tp_chips(h, tp_remover),
                  -- every heal efficient healing could use is off (for the focus member: every one that can
                  -- reach them): Heal under (Focus heal under) can do nothing
                  no_efficient = efficient == 'off', no_focus_efficient = focus_efficient == 'off',
@@ -921,6 +946,8 @@ model.REMOTE_SET = {
     ['heal.threshold'] = { 1, 99 }, ['heal.danger'] = { 1, 99 }, ['heal.critical'] = { 1, 99 },
     ['heal.focus_threshold'] = { 1, 99 }, ['heal.focus_danger'] = { 1, 99 }, ['heal.focus_critical'] = { 1, 99 }, ['heal.cure_potency'] = { 0, 50 }, ['heal.waltz_potency'] = { 0, 50 },
     ['heal.regen_potency'] = { 0, 30 }, ['heal.focus'] = 'name', ['heal.reserve'] = 'bool',
+    ['heal.tp_reserve'] = { 0, 3000 }, ['heal.tp_keep.efficient'] = 'bool', ['heal.tp_keep.danger'] = 'bool',
+    ['heal.tp_keep.critical'] = 'bool', ['heal.tp_keep.remove'] = 'bool',
     ['recover.mp'] = { 1, 99 }, ['recover.tp'] = { 0, 3000 }, ['recover.min_tp'] = { 0, 3000 }, ['recover.target'] = 'name',
     ['pet.heal'] = { 1, 99 }, ['pet.at_t'] = 'bool',
     ['follow.on'] = 'bool', ['follow.target'] = 'name', ['follow.distance'] = { 1, 15 },
@@ -1195,6 +1222,11 @@ function model.actions(cfg, status, changed, tracking, send, theme)
         local parent, key = path:match('^(.-)%.?([^.]+)$')
         for part in parent:gmatch('[^.]+') do t = t[part] end
         t[key] = value
+        -- Critical heals keeps the TP reserve only with Danger heals keeping it, since danger heals everyone
+        -- under Critical under too: ticking it ticks Danger heals, unticking Danger heals unticks it.
+        local keep = cfg.heal and cfg.heal.tp_keep
+        if path == 'heal.tp_keep.critical' and value then keep.danger = true end
+        if path == 'heal.tp_keep.danger' and not value then keep.critical = false end
     end)
     -- Another session's Sidekick Settings shown here, or not: this session only.
     function act.watch(name, on)
