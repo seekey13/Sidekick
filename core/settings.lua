@@ -270,20 +270,25 @@ local lib, alias, loaded
 
 -- The job pair's file under `old`, its name before issue #123 (白_黒.lua for WHM_BLM on a Japanese client), moved to
 -- `pair`'s whenever it is still there: not only while `pair`'s is missing, as on a relog the library first writes, for
--- the character coming in, every pair's file it has loaded this session, from the defaults where they have none. The
--- old file is removed once the new one is written, so it is moved once; a failed write leaves it for the next load.
+-- the character coming in, every pair's file it has loaded this session, from the defaults where they have none.
+-- `pair`'s file already there is kept as <pair>.lua.bak, over an older one: a relog's defaults, or the settings a
+-- downgrade to an older Sidekick left behind. The move is a rename, so the old file is moved once or not at all; when it
+-- can't be, `pair`'s file is put back and the old one waits for the next load.
 local function carry_over(pair, old)
     if not old or old == pair or type(lib.settings_path) ~= 'function' then return end
     local function file(name) return ('%s\\%s.lua'):format(lib.settings_path(), name) end  -- as the library names it
-    local f = io.open(file(old), 'rb')
+    local from, to = file(old), file(pair)
+    local f = io.open(from, 'rb')
     if not f then return end
-    local text = f:read('*a')
     f:close()
-    if not text then return end
-    local out = io.open(file(pair), 'wb')
-    if not out then return end
-    local wrote = out:write(text)
-    if out:close() and wrote then os.remove(file(old)) end
+    local bak = to .. '.bak'
+    local kept = io.open(to, 'rb')
+    if kept then
+        kept:close()
+        os.remove(bak)  -- a rename doesn't replace a file
+        if not os.rename(to, bak) then return end
+    end
+    if not os.rename(from, to) and kept then os.rename(bak, to) end
 end
 
 -- `old_pair`: the pair's file's name before issue #123, moved to `job_pair`'s (carry_over).
