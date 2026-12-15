@@ -23,7 +23,8 @@ local copy = require('core.util').copy
 
 -- Ashita's language the client's, Japanese (issue #123): a job's abbreviation asked with no language is its Japanese,
 -- in Shift-JIS (WHM's 白); asked in English (2), WHM. The jobs the fake game reads (tests/fake.lua's snap: WHM/BLM).
-local japanese_client = false
+-- `no_english`: asked in English, nothing.
+local japanese_client, no_english = false, false
 local ABBR = { [3] = { 'WHM', '\148\146' }, [4] = { 'BLM', '\141\149' } }
 
 -- What a session file of another Sidekick session reads as (core/share.lua).
@@ -68,6 +69,7 @@ local function boot(custom, spells, ui, login)
         GetMemoryManager = function () return { GetPlayer = function () return player end } end,
         GetResourceManager = function ()
             return { GetString = function (_, _, id, language)
+                if no_english and language == 2 then return nil end
                 local job = ABBR[id] or ABBR[3]
                 return japanese_client and language ~= 2 and job[2] or job[1]
             end }
@@ -93,6 +95,7 @@ local function boot(custom, spells, ui, login)
         end,
         save = function () end,
         get = function (alias) return env.files[alias] end,
+        settings_path = function () return 'C:/nowhere/config' end,
     }
     local fake = require('tests.fake')
     local loading = login == true
@@ -767,10 +770,18 @@ local ok, err = pcall(function ()
     end)
 
     -- Issue #123: the job pair's file and the job line by the jobs' English abbreviations, whatever Ashita's language.
+    -- `looked`: the files looked for to move to the English name (core/settings.lua's carry_over), none of them there.
+    local looked
     local function on_japanese_client(body)
-        japanese_client = true
+        japanese_client, looked = true, {}
+        local real_open = io.open
+        rawset(io, 'open', function (path, mode)
+            if path:find('C:/nowhere/config', 1, true) == 1 then looked[#looked + 1] = path; return nil end
+            return real_open(path, mode)
+        end)
         local done, why = pcall(body)
-        japanese_client = false
+        japanese_client, no_english = false, false
+        rawset(io, 'open', real_open)
         if not done then error(why, 0) end
     end
 
@@ -778,11 +789,13 @@ local ok, err = pcall(function ()
         on_japanese_client(function ()
             local s = boot(false)
             eq({ s.files.WHM_BLM ~= nil, s.files['\148\146_\141\149'] }, { true, nil })
+            eq(looked, { 'C:/nowhere/config\\\148\146_\141\149.lua' })  -- 白_黒.lua, the file's old name
             s.sk('/sk hud')
             eq(s.frame().job, 'WHM 75 / BLM 37')
             s.over = { zone = 230 }  -- for /sk state's line
             s.frame()
             eq(s.sk('/sk state'):sub(1, 11), 'WHM75/BLM37')
+            eq(s.sk('/sk profile'):sub(1, 20), 'Profiles for WHM_BLM')
         end)
     end)
 
@@ -794,6 +807,16 @@ local ok, err = pcall(function ()
             s.over = { zone = 230 }  -- for /sk state's line
             s.frame()
             eq(s.sk('/sk state'):sub(1, 9), '\148\14675/\141\14937')  -- 白75/黒37, in Shift-JIS as chat takes it
+            eq(s.sk('/sk profile'):sub(1, 5), '\148\146_\141\149')  -- 白_黒のプロファイル
+        end)
+    end)
+
+    test('a client in Japanese with no English abbreviations: the job pair\'s file by Ashita\'s, nothing moved',
+         function ()
+        on_japanese_client(function ()
+            no_english = true
+            local s = boot(false)
+            eq({ s.files['\148\146_\141\149'] ~= nil, looked }, { true, {} })
         end)
     end)
 end)

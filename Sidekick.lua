@@ -68,9 +68,12 @@ local function named(a)
 end
 
 -- A job's abbreviation in English (WHM), whatever the client's language (issue #123): the job pair's settings file
--- goes by it (WHM_BLM.lua), and the UI finds a job's name by it. 'none' for no job.
+-- goes by it (WHM_BLM.lua), and the UI finds a job's name by it. 'none' for no job. With no English, Ashita's own: the
+-- old file's name (old_pair) is then the same, so nothing is moved.
 local function abbr(job)
-    return job > 0 and AshitaCore:GetResourceManager():GetString('jobs.names_abbr', job, 2) or 'none'  -- 2: English
+    if job <= 0 then return 'none' end
+    local rm = AshitaCore:GetResourceManager()
+    return rm:GetString('jobs.names_abbr', job, 2) or rm:GetString('jobs.names_abbr', job) or 'none'  -- 2: English
 end
 -- The job pair's settings file as Sidekick named it before issue #123: by the abbreviations in Ashita's language, on a
 -- Japanese client 白_黒 for WHM_BLM. core/settings.lua moves that file to the English name.
@@ -81,6 +84,8 @@ local function old_pair(main, sub)
 end
 -- A job for a chat line: in the client's language (白 for WHM with Japanese client on).
 local function job_word(job) return lang.job(abbr(job), japanese()) end
+-- The job pair for a chat line: WHM_BLM, or 白_黒 with Japanese client on.
+local function pair_word() return (cfg_pair:gsub('[^_]+', function (j) return lang.job(j, japanese()) end)) end
 
 -- The catalog for the character as it is right now, rebuilt when job, level, the
 -- blue magic set changes, or the server's spell or ability list arrives (a job
@@ -542,7 +547,7 @@ local function profile_command(args)
     local name = table.concat(args, ' ', 3)
     if name == '' then
         local list = profiles.names(cfg)
-        printf('Profiles for %s (loaded: %s): Default%s', cfg_pair, profiles.active(cfg) or word('Default'),
+        printf('Profiles for %s (loaded: %s): Default%s', pair_word(), profiles.active(cfg) or word('Default'),
             #list > 0 and (', ' .. table.concat(list, ', ')) or '')
         return
     end
@@ -553,7 +558,7 @@ local function profile_command(args)
         return
     end
     local stored = profiles.find(cfg, name)
-    if not stored then printf('No profile "%s" for %s. /sk profile lists them.', name, cfg_pair); return end
+    if not stored then printf('No profile "%s" for %s. /sk profile lists them.', name, pair_word()); return end
     profiles.load(cfg, stored)
     settings.save()
     printf('Profile loaded: %s.', stored)
