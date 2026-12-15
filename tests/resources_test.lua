@@ -52,6 +52,14 @@ test('spells on a Japanese client: by their English names, the Japanese kept', f
     eq({ out[1].en, out[1].jp, out[1].lv }, { 'Cure', 'ケアル', { [3] = 1 } })
 end)
 
+test('a client that reads in Japanese: Cure\'s first name is its Japanese one', function ()
+    local function client(name) return rm({ spells = { [1] = name and { Name = name } } }) end
+    eq(resources.japanese(client({ 'ケアル', 'ケアル', 'Cure' })), true)
+    eq(resources.japanese(client({ 'Cure', 'ケアル', 'Cure' })), false)  -- an English client
+    eq(resources.japanese(client({ 'Cure', '', 'Cure' })), false)  -- no Japanese name
+    eq(resources.japanese(client(nil)), false)  -- no Cure
+end)
+
 test('items on a Japanese client: by their English names, the Japanese kept; a missing one false', function ()
     local items = resources.items(rm({ items = { [4148] = { Name = { '毒消し', '毒消し', 'Antidote' } } } }))
     eq(items[4148], { en = 'Antidote', jp = '毒消し' })

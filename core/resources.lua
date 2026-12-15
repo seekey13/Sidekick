@@ -72,13 +72,21 @@ function resources.items(rm)
     end })
 end
 
--- All of them, read once: the DATs don't change while the client runs.
+-- Whether the client reads in Japanese: Cure's first name (Ashita's language) is its Japanese one, not its English.
+function resources.japanese(rm)
+    local s = rm:GetSpellById(1)
+    if not s then return false end
+    local en, jp = resources.names(s)
+    return (jp or '') ~= '' and s.Name[1] == jp and jp ~= en
+end
+
+-- All of them, read once: the DATs don't change while the client runs. `japanese`: the client reads in Japanese.
 local cache
 function resources.load()
     if not cache then
         local rm = AshitaCore:GetResourceManager()
         cache = { spells = resources.spells(rm), abilities = resources.abilities(rm), statuses = resources.statuses(rm),
-                  items = resources.items(rm) }
+                  items = resources.items(rm), japanese = resources.japanese(rm) }
     end
     return cache
 end

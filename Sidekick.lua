@@ -49,6 +49,8 @@ local cfg, cfg_pair    -- settings for the current job pair
 
 -- Whether chat is in Japanese: the client is (Shift-JIS, whatever the window can draw).
 local function japanese() return cfg ~= nil and cfg.ui.japanese == true end
+-- A client that reads in Japanese with Japanese client off told to turn it on, once a session (issue #112).
+local warned_japanese = false
 
 -- A line in chat in `style` (chat.message, chat.error, chat.warning), in the client's language.
 local function say(style, fmt, ...)
@@ -206,6 +208,13 @@ local function refresh(now)
             end
         end
         stopped_early = false
+        -- Japanese client off on a client that reads in Japanese: every name goes in English, which it won't take.
+        -- It stays opt-in (the masterplan's Japanese), so it's said, not switched.
+        if not warned_japanese and not japanese() and resources.load().japanese then
+            warned_japanese = true
+            say(chat.warning, 'This game client is in Japanese, but Japanese client is off in Sidekick Settings: '
+                .. 'commands go out in English, which the client won\'t take. Turn it on there.')
+        end
         -- AFK sleep counts only while running, and starts over on a start or a job change.
         if status.restart then mem.afk, status.restart = nil, nil end
         if status.running then
