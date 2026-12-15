@@ -832,6 +832,21 @@ local ok2, err2 = pcall(function ()
         eq(queued(e, '/pet "Dia" <t>'), 1)
     end)
 
+    test('a command queued by its Japanese name (a Japanese client\'s macro) waits out its recast too', function ()
+        local e = boot(false, true)
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        local dia = '/ma "\131f\131B\131A" <t>'  -- ディア, in Shift-JIS as the client sends it (tests/data/spells.lua)
+        e.command(dia)
+        e.over = { recast = function (a) return a.name == 'Dia' and 8 or 0 end }  -- the cast lands, Dia on recast
+        e.frame()
+        eq(queued(e, dia), 0)
+        e.over = {}
+        e.frame()
+        eq(queued(e, dia), 1)
+    end)
+
     test('a line an earlier addon already took is left to it: not queued, so not run twice', function ()
         local e = boot(false)
         e.sk('/sk start')

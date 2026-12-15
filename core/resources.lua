@@ -6,8 +6,9 @@
 
 local resources = {}
 
--- A DAT row's names: English and Japanese. Name is { the client's language, Japanese, English }, so a Japanese
--- client's first name is Japanese (issue #112): the English one is the third, or the first where there's no third.
+-- A DAT row's names: English and Japanese. Name is { Ashita's language (the client's, unless the boot config sets
+-- another), Japanese, English }, so a Japanese client's first name is Japanese (issue #112): the English one is the
+-- third, or the first where there's no third.
 function resources.names(r)
     local en = r.Name[3]
     if en == nil or en == '' then en = r.Name[1] end

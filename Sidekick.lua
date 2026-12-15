@@ -252,14 +252,14 @@ end
 -- spell's. None for a weapon skill or a ranged attack: no recast is read for them.
 local HELD_KINDS = { ja = { ja = true, pet = true }, ma = { ma = true }, item = { item = true } }
 
--- The catalog's action named `name` (any case) of `kind`, for a queued command's recast; nil for one Sidekick doesn't
--- know.
+-- The catalog's action named `name` (any case) of `kind`, for a queued command's recast: by its English name or its
+-- Japanese one (a Japanese client's macro, in the DAT's encoding). nil for one Sidekick doesn't know.
 local function held_action(name, kind)
     local kinds = HELD_KINDS[kind]
     if not kinds then return nil end
     name = name:lower()
     for _, a in ipairs(cat.list) do
-        if kinds[a.kind] and a.name:lower() == name then return a end
+        if kinds[a.kind] and (a.name:lower() == name or (a.jp or '') ~= '' and a.jp:lower() == name) then return a end
     end
 end
 
