@@ -245,6 +245,14 @@ test('a pick-one group needs a pick: no Auto, and it says so', function ()
     eq({ r.label, r.choice, r.choices[1].label, r.ready, r.avail }, { 'Barelement', 'Pick one', 'Barfira', false, 'pick one' })
 end)
 
+test('RDM 99: the Gain- spells are one Buffs row to pick from, Temper a row of its own', function ()
+    local view = build(fake.catalog(RDM, 99, WHM, 49))
+    local gain = row(view, 'buff', 'gain')
+    eq({ gain.label, gain.choice }, { 'Gain', 'Pick one' })
+    eq(keys(gain.choices, 'name'), { 'Gain-STR', 'Gain-DEX', 'Gain-VIT', 'Gain-AGI', 'Gain-INT', 'Gain-MND', 'Gain-CHR' })
+    eq(row(view, 'buff', 'Temper').choices, nil)  -- one tier: Temper II waits on job points
+end)
+
 test('BRD 75 / WHM 37: Songs under Buff, Area then each party slot; no song is a buff row', function ()
     local cat = fake.catalog(BRD, 75, WHM, 37, { 'Pianissimo', 'Nightingale' })
     local cfg = settings.defaults()
@@ -1104,7 +1112,8 @@ test('in Japanese no word the view asks for is missing from core/ja.lua', functi
     lang.misses = {}
     for _, cat in ipairs({ whm, fake.catalog(BRD, 75, WHM, 37, { 'Pianissimo', 'Nightingale' }),
                            fake.catalog(SCH, 75, WHM, 37, { 'Light Arts', 'Dark Arts', 'Penury', 'Accession', 'Sublimation' }),
-                           fake.catalog(COR, 75, NIN, 37, { 'Corsair\'s Roll', 'Phantom Roll', 'Double-Up', 'Fold' }) }) do
+                           fake.catalog(COR, 75, NIN, 37, { 'Corsair\'s Roll', 'Phantom Roll', 'Double-Up', 'Fold' }),
+                           fake.catalog(RDM, 99, WHM, 49) }) do
         japanese_view(cat, nil, fake.snap({ { name = 'A' }, { name = 'B', kind = 'trust' } }, { combat = true, safe = true }),
             status({ running = true, why = 'nothing to do', sent = { { at = 999, action = 'Haste', target = 'A', behavior = 'buff',
                                                                          why = 'A lacks it' } } }))

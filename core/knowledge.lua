@@ -271,6 +271,8 @@ local K = {
     ['Refresh']   = { role = 'buff', priority = 50, duration = 150 },
     ['Flurry']    = { role = 'buff', priority = 25, status = 581, duration = 180 },
     ['Phalanx']   = { role = 'buff' },
+    -- Temper and Temper II (RDM 95, 1200 job points): Multi Strikes on you.
+    ['Temper']    = { role = 'buff', status = 'Multi Strikes', duration = 180 },
     ['Stoneskin'] = { role = 'buff' },
     ['Blink']     = { role = 'buff' },
     ['Aquaveil']  = { role = 'buff' },
@@ -434,6 +436,15 @@ for name, status in pairs({
 end
 K['Absorb-Attri'] = { role = 'buff', pick_one = 'absorb', status = false }
 K['Absorb-TP']    = { role = 'buff', pick_one = 'absorb', status = false }
+
+-- Gain- spells (RDM 81-99): a stat boost on you, one at a time (a new one takes the last one's place, LSB's
+-- enhancing_spell.lua). Retail shows it as 119-125, LSB as the lower "STR Boost"... (80-86): either counts.
+for name, status in pairs({
+    STR = { 80, 119 }, DEX = { 81, 120 }, VIT = { 82, 121 }, AGI = { 83, 122 },
+    INT = { 84, 123 }, MND = { 85, 124 }, CHR = { 86, 125 },
+}) do
+    K['Gain-' .. name] = { role = 'buff', pick_one = 'gain', status = status, duration = 300 }
+end
 
 -- The job modules' own rows (core/jobs.lua).
 for _, rows in jobs.each('knowledge') do

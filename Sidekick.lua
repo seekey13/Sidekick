@@ -87,17 +87,19 @@ local function job_word(job) return lang.job(abbr(job), japanese()) end
 -- The job pair for a chat line: WHM_BLM, or 白_黒 with Japanese client on.
 local function pair_word() return (cfg_pair:gsub('[^_]+', function (j) return lang.job(j, japanese()) end)) end
 
--- The catalog for the character as it is right now, rebuilt when job, level, the
--- blue magic set changes, or the server's spell or ability list arrives (a job
--- change's abilities may trail the job: core/packets.lua), or on demand.
+-- The catalog for the character as it is right now, rebuilt when job, level, job
+-- points spent (spells past 99), the blue magic set changes, or the server's spell
+-- or ability list arrives (a job change's abilities may trail the job: core/packets.lua),
+-- or on demand.
 local cat = { key = nil, list = {}, by_spell = {}, removers = {} }
 -- The blue magic set not known yet: said once, and only when loaded in game
 -- (on login the zone-in 0x044 may come a moment after the job level).
 local said_unset = AshitaCore:GetMemoryManager():GetPlayer():GetMainJobLevel() == 0
 local function current_catalog(force)
     local p = AshitaCore:GetMemoryManager():GetPlayer()
-    local key = ('%d/%d/%d/%d/%d/%d'):format(p:GetMainJob(), p:GetMainJobLevel(), p:GetSubJob(), p:GetSubJobLevel(),
-                                         blu.version(), packets.lists())
+    local jp = p:GetJobPointsSpent(p:GetMainJob())
+    local key = ('%d/%d/%d/%d/%d/%d/%d'):format(p:GetMainJob(), p:GetMainJobLevel(), p:GetSubJob(), p:GetSubJobLevel(),
+                                            jp, blu.version(), packets.lists())
     if force or key ~= cat.key then
         cat.key, cat.by_spell, cat.removers = key, {}, {}
         local blue = p:GetMainJob() == blu.JOB or p:GetSubJob() == blu.JOB
@@ -108,7 +110,7 @@ local function current_catalog(force)
         local res = resources.load()
         cat.list = catalog.build(res, {
             main = p:GetMainJob(), main_lv = p:GetMainJobLevel(),
-            sub = p:GetSubJob(), sub_lv = p:GetSubJobLevel(),
+            sub = p:GetSubJob(), sub_lv = p:GetSubJobLevel(), jp_spent = jp,
             has_spell = function (id) return p:HasSpell(id) end,
             has_ability = function (id) return p:HasAbility(id) end,
             set_spells = blu.set() or {},  -- none until the server says (jobs/blu.lua)

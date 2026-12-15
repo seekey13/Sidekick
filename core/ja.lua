@@ -43,7 +43,7 @@ ja.words = {
     ['None'] = 'なし', ['keep up'] = '維持', ['Duration'] = '効果時間', ['Effect'] = '効果',
     -- a pick-one group's name, when it's too many spells to list
     ['Barelement'] = 'バ系（属性）', ['Barstatus'] = 'バ系（状態異常）', ['Enspell'] = 'エン系', ['Storm'] = '陣',
-    ['Absorb'] = 'アブゾ系', ['Indi'] = 'インデ系', ['Geo debuff'] = '風水（弱体）',  -- 'Geo' is the behavior's, above
+    ['Absorb'] = 'アブゾ系', ['Gain'] = 'ゲイン系', ['Indi'] = 'インデ系', ['Geo debuff'] = '風水（弱体）',  -- 'Geo' is the behavior's, above
     -- what a modifier does
     ['half the MP'] = '消費MP半減', ['half the casting time'] = '詠唱時間半減', ['longer duration'] = '効果時間延長',
     ['heals half as much again'] = '回復量1.5倍', ['less enmity'] = '敵対心軽減',

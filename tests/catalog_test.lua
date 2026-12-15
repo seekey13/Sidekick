@@ -127,6 +127,32 @@ test('the tiers past 75 have their values: Cure VI, Curaga V, Regen IV and V, Cu
     eq(find(build(DNC, 99, nil, 0, { 'Curing Waltz V' }), 'Curing Waltz V').potency, 787)
 end)
 
+test('RDM past 75: Temper and the Gain- spells are buffs, the Gain- spells one pick, either server\'s status counting', function ()
+    local cat = build(RDM, 99)
+    local temper, str, chr = find(cat, 'Temper'), find(cat, 'Gain-STR'), find(cat, 'Gain-CHR')
+    eq({ temper.role, temper.status, temper.duration, temper.level }, { 'buff', { 432 }, 180, 95 })
+    eq({ str.role, str.pick_one, str.status, str.duration }, { 'buff', 'gain', { 80, 119 }, 300 })
+    eq(chr.status, { 86, 125 })
+    eq(find(build(RDM, 94), 'Temper'), nil)
+    eq(find(build(RDM, 80), 'Gain-VIT'), nil)
+end)
+
+test('past 99 a spell\'s level is the job points spent on the main job: Refresh III and Temper II at 1200', function ()
+    local function jp(main, main_lv, spent, sub, sub_lv)
+        return catalog.build(res, { main = main, main_lv = main_lv, sub = sub, sub_lv = sub_lv or 0, jp_spent = spent,
+            has_spell = function () return true end, has_ability = function () return false end }, K)
+    end
+    local cat = jp(RDM, 99, 1200)
+    local r3, t2 = find(cat, 'Refresh III'), find(cat, 'Temper II')
+    eq({ r3.role, r3.from, r3.level, r3.status }, { 'buff', 'main', 1200, { 43 } })
+    eq({ t2.role, t2.family, t2.tier, t2.status, t2.level }, { 'buff', 'Temper', 2, { 432 }, 1200 })
+    eq(find(jp(RDM, 99, 1199), 'Temper II'), nil)
+    eq(find(build(RDM, 99), 'Refresh III'), nil)  -- no job points read: none
+    eq(find(jp(RDM, 98, 2100), 'Refresh III'), nil)  -- job points count at 99 only
+    eq(find(jp(WHM, 99, 2100, RDM, 49), 'Refresh III'), nil)  -- a subjob's never: they're the main job's
+    eq(find(jp(22, 99, 550), 'Temper').from, 'main')  -- RUN's Temper is a job point spell
+end)
+
 test('items: last, used on you, specific first, spelled as the client does', function ()
     local named = { spells = res.spells, abilities = res.abilities, statuses = res.statuses,
                     items = { [5356] = { en = 'Rmdy. Ointment', jp = '' } } }

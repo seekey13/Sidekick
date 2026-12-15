@@ -167,7 +167,7 @@ Handles **Light/Dark Arts** and Addendum automatically, fires **stratagems** (Pe
 <details>
 <summary><b>Red Mage</b></summary>
 
-Choose **Auto** at the top of your enspell's list and it casts the enspell your weather (a storm on you counts) and the day favor most, at the best tier you have: Enfire under Hot Spell, but Enwater under Hot Spell on Watersday, where the day cancels the weather's bonus. There's no light or dark enspell, so when neither your weather nor the day helps one (Lightsday under clear skies, say), the last enspell you picked goes. Convert and the rest come from the shared engine, as for the jobs below.
+Choose **Auto** at the top of your enspell's list and it casts the enspell your weather (a storm on you counts) and the day favor most, at the best tier you have: Enfire under Hot Spell, but Enwater under Hot Spell on Watersday, where the day cancels the weather's bonus. There's no light or dark enspell, so when neither your weather nor the day helps one (Lightsday under clear skies, say), the last enspell you picked goes. Past 75 (retail) it keeps **Temper** up and the **Gain** spell you pick (one at a time, as the game allows). Spells unlocked with job points, such as Refresh III and Temper II, show once you've spent enough on Red Mage. Convert and the rest come from the shared engine, as for the jobs below.
 </details>
 
 <details>
