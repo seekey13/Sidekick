@@ -578,6 +578,8 @@ test('Spectral Jig is used again only once both its Sneak and its Invisible are 
     eq({ decide(under(g, SNEAK), cfg, dnc) }, { nil, 'nothing to do' }, 'Invisible broken: Sneak is still up')
     g = under(snap(nil, { main = 19, sub = WHM }), INVISIBLE)
     eq(decide(g, cfg, dnc), '/ma "Sneak" 1', 'Sneak lost, Invisible up: the Jig would do nothing')
+    eq(decide(snap(nil, { main = 19, sub = WHM }, { ['Spectral Jig'] = 25 }), cfg, dnc), '/ma "Sneak" 1',
+        'the Jig on recast: Sneak does not wait for it')
 end)
 
 test('your own Invisible waits for a member\'s Sneak briefly on recast, not a long one', function ()

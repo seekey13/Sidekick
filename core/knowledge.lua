@@ -41,7 +41,8 @@
     tool       the ninja tool item a cast spends from your inventory (jobs/nin.lua)
     last_shadow the status that shows one shadow left (Utsusemi, jobs/nin.lua)
     falls_back a buff row on Auto (best) casts a lower tier while the best is on recast (Utsusemi:
-               Ichi while Ni recasts); any other row waits for its best (behaviors/buff.lua)
+               Ichi while Ni recasts; Tonko and Monomi, whose Invisible and Sneak have no potency
+               a lower tier would keep off); any other row waits for its best (behaviors/buff.lua)
     pet_range  yalms your pet may be from you (the server refuses Repair past 20)
     item       an inventory item's id: used on you with /item (opt-in: items cost gil)
     one_of     clears just one of `removes` per use, at random (Remedy Ointment)
@@ -351,8 +352,8 @@ local K = {
     -- buff: Ninja -----------------------------------------------------------------
     -- Each cast spends a tool from your inventory (Shihei, Shinobi-tabi, Sanjaku-tenugui; jobs/nin.lua).
     ['Utsusemi'] = { role = 'buff', status = { 66, 444, 445, 446 }, last_shadow = 66, tool = 1179, falls_back = true },  -- Copy Image (1-4+)
-    ['Monomi']   = { role = 'buff', gate = 'idle', travel = true, priority = -10, status = 'Sneak', tool = 2553 },
-    ['Tonko']    = { role = 'buff', gate = 'idle', travel = true, priority = -20, status = 'Invisible', tool = 1194 },
+    ['Monomi']   = { role = 'buff', gate = 'idle', travel = true, priority = -10, status = 'Sneak', tool = 2553, falls_back = true },
+    ['Tonko']    = { role = 'buff', gate = 'idle', travel = true, priority = -20, status = 'Invisible', tool = 1194, falls_back = true },
     ['Yonin']    = { role = 'buff', pick_one = 'nin_stance' },
     ['Innin']    = { role = 'buff', pick_one = 'nin_stance' },
     ['Sange']    = { role = 'buff', gate = 'combat', ammo = SHURIKEN },  -- Daken then throws the shuriken worn

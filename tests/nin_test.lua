@@ -78,6 +78,16 @@ test('Tonko and Monomi are idle only, and go while you are Invisible', function 
     eq(decide(snap(items, { 71 }), cfg), '/ma "Tonko: Ni" <me>')
     eq({ decide(snap({ [TABI] = 1 }, { INVISIBLE }), cfg) }, { nil, 'invisible' }, 'no Sanjaku-tenugui')
     eq({ decide(snap(items, nil, { combat = true }), cfg) }, { nil, 'nothing to do' })
+    eq(decide(snap(items, { 71 }, nil, { ['Tonko: Ni'] = 40 }), cfg), '/ma "Tonko: Ichi" <me>', 'Ichi while Ni recasts')
+end)
+
+test('your own Tonko waits for Utsusemi: Ichi briefly on recast while Ni recasts long', function ()
+    local cfg = cfg_with({ Utsusemi = true, Tonko = true })
+    local items = { [SHIHEI] = 3, [TABI] = 1 }
+    local g = snap(items, { 71 }, nil, { ['Utsusemi: Ni'] = 30, ['Utsusemi: Ichi'] = 5 })
+    eq({ decide(g, cfg) }, { nil, 'nothing to do' }, 'Ichi goes in 5s, and not under Invisible')
+    g = snap(items, { 71 }, nil, { ['Utsusemi: Ni'] = 30, ['Utsusemi: Ichi'] = 30 })
+    eq(decide(g, cfg), '/ma "Tonko: Ni" <me>')
 end)
 
 -- One shadow -----------------------------------------------------------------------
@@ -222,6 +232,14 @@ test('ui: a ninjutsu row shows its tools (not as an item row) and says when ther
     local war = fake.catalog(WAR, 75, NIN, 37)
     r = rows(model.build(snap({ [FUDA] = 9 }, nil, { main = WAR, sub = NIN }), war, cfg, status(), NAMES))
     eq({ r.Utsusemi.tools, r.Utsusemi.avail }, { 0, 'no tools' }, 'Shikanofuda counts on a NIN main job only')
+end)
+
+test('ui: Utsusemi and Tonko on Auto (best) show Ichi ready while Ni recasts', function ()
+    local cfg = cfg_with({ Utsusemi = true, Tonko = true })
+    local g = snap({ [SHIHEI] = 3, [TABI] = 1 }, nil, nil, { ['Utsusemi: Ni'] = 30, ['Tonko: Ni'] = 40 })
+    local r = rows(model.build(g, cat, cfg, status(), NAMES))
+    eq({ r.Utsusemi.ready, r.Utsusemi.action, r.Tonko.ready, r.Tonko.action },
+       { true, 'Utsusemi: Ichi', true, 'Tonko: Ichi' })
 end)
 
 test('ui: Sange says it equips the shuriken you hold', function ()

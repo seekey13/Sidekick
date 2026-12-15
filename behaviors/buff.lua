@@ -186,13 +186,14 @@ end
 -- Whether `a` makes whoever it lands on Invisible.
 local function veils(a) return util.contains(a.status or {}, status.INVISIBLE) end
 
--- Whether a buff that makes you Invisible and is due on you gives all of `a`'s
--- statuses too (Spectral Jig gives Sneak): `a` then needn't go on you first.
+-- Whether a buff that makes you Invisible, is due on you and can go now gives all of
+-- `a`'s statuses too (Spectral Jig gives Sneak): `a` then needn't go on you first.
+-- One on recast (in `list` all the same: Auto (best) waits it out) covers nothing.
 local function covered(a, list, g)
     if veils(a) or not a.status then return false end
     for _, c in ipairs(list) do
         local v = c.action
-        if veils(v) and can.self_only(v) and lacks(v, g.me) then
+        if veils(v) and can.self_only(v) and lacks(v, g.me) and can.use(v, g) then
             local all = true
             for _, id in ipairs(a.status) do all = all and util.contains(v.status, id) end
             if all then return true end
