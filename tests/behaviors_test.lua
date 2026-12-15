@@ -614,6 +614,16 @@ test('your own Invisible waits at most OTHERS_FIRST seconds for a buff briefly o
     eq(decide(g, cfg, whm, {}), '/ma "Invisible" 1', 'a long recast is not waited for')
 end)
 
+test('your own Invisible waits for the tier Auto (best) waits for, not a lower one off recast sooner', function ()
+    local cfg = travel_cfg()
+    local g = snap({ { name = 'A', buffs = { [SNEAK] = true, [INVISIBLE] = true } } })
+    g.me.buffs[SNEAK] = true
+    g.recast = function (a) return a.name == 'Protect IV' and 60 or a.name:find('Protect') and 5 or 0 end
+    eq(decide(g, cfg, whm, {}), '/ma "Invisible" 1', 'Protect III, 5s off, is never cast meanwhile')
+    g.recast = function (a) return a.name == 'Protect IV' and 5 or 0 end
+    eq({ decide(g, cfg, whm, {}) }, { nil, 'nothing to do' }, 'Protect IV 5s off, A lacks it')
+end)
+
 test('resting starts and stops while you are Invisible', function ()
     local cfg = cfg_with({ ['rest.on'] = true })
     local g = under(snap(nil, { moved_at = 0 }), INVISIBLE)

@@ -392,6 +392,26 @@ test('buffs are opt-in, and go only where they are missing', function ()
     eq({ decide(g, cfg) }, { nil, 'nothing to do' })
 end)
 
+test('Auto (best) waits out its best tier\'s recast, never casting a lower one meanwhile; short on MP, a lower one goes',
+        function ()
+    local cfg = settings.defaults()
+    cfg.rows.Protect = { on = true, targets = { [1] = true } }
+    cfg.rows.Protectra = { on = true }
+    local g = snap({ { name = 'A' } }, nil, { ['Protect IV'] = 10, ['Protectra V'] = 30 })
+    eq({ decide(g, cfg) }, { nil, 'nothing to do' }, 'Protect III would keep Protect IV off A until it wore')
+    g.recast = function () return 0 end
+    eq(decide(g, cfg), '/ma "Protect IV" 101')
+    g.me.mp = 50  -- Protect IV takes 65
+    eq(decide(g, cfg), '/ma "Protect III" 101')
+    g.me.mp, g.units[2].buffs[40] = 1000, true
+    eq(decide(g, cfg), '/ma "Protectra V" <me>')
+    -- A tier picked waits for its own recast, as before.
+    cfg.rows.Protect.pick, cfg.rows.Protectra.on = 'Protect II', false
+    g.units[2].buffs[40] = nil
+    g.recast = function (a) return a.name == 'Protect II' and 5 or 0 end
+    eq({ decide(g, cfg) }, { nil, 'nothing to do' })
+end)
+
 test('a pick_one group casts only its pick; an area buff covers those near you', function ()
     local cfg = settings.defaults()
     cfg.rows.barelement = { on = true }
