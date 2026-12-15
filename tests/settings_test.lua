@@ -127,6 +127,108 @@ test('after a relog the library saves new tables: switched() says to load them a
     end)
 end)
 
+-- Issue #123: a job pair's file named before in the client's language, 白_黒 (as UTF-8 here; in game Shift-JIS) for
+-- WHM_BLM. fn(settings, lib, disk) with the library's files where io.open, os.remove and os.rename find them too, as
+-- the library names them (`DIR`, then \<alias>.lua; a backup, WHM_BLM.lua.bak, by its whole name); disk.locked[name]:
+-- that file can't be removed or renamed (as when another program holds it). A rename doesn't replace a file, as on
+-- Windows.
+local DIR = 'X:\\Game\\config\\addons\\sidekick\\Kupipi_1\\'
+local OLD = '白_黒'
+local BAK = 'WHM_BLM.lua.bak'
+local function on_disk(files, fn)
+    local real_open, real_remove, real_rename = io.open, os.remove, os.rename
+    local disk = { locked = {} }
+    local function alias(p)
+        if p:sub(1, #DIR + 1) ~= DIR .. '\\' then return nil end
+        local name = p:sub(#DIR + 2)
+        return name:match('^(.+)%.lua$') or name
+    end
+    with_lib(files, function (settings, lib)
+        lib.settings_path = function () return DIR end
+        rawset(io, 'open', function (p, mode)
+            local a = alias(p)
+            if not a then return real_open(p, mode) end
+            if mode ~= 'rb' then error('carry_over writes no file') end
+            if lib.files[a] == nil then return nil end
+            return { close = function () return true end }
+        end)
+        rawset(os, 'remove', function (p)
+            local a = alias(p)
+            if not a then return real_remove(p) end
+            if disk.locked[a] or lib.files[a] == nil then return nil, 'denied' end
+            lib.files[a] = nil
+            return true
+        end)
+        rawset(os, 'rename', function (p, q)
+            local a, b = alias(p), alias(q)
+            if not a then return real_rename(p, q) end
+            if disk.locked[a] or lib.files[a] == nil or lib.files[b] ~= nil then return nil, 'denied' end
+            lib.files[b], lib.files[a] = lib.files[a], nil
+            return true
+        end)
+        local ok, err = pcall(fn, settings, lib, disk)
+        rawset(io, 'open', real_open)
+        rawset(os, 'remove', real_remove)
+        rawset(os, 'rename', real_rename)
+        if not ok then error(err, 0) end
+    end)
+end
+
+test('a job pair\'s file named in the client\'s language is moved to its English name: its settings and profiles kept',
+     function ()
+    on_disk({ [OLD] = { heal = { danger = 40 }, profiles = { Dyna = { heal = { danger = 45 } } } } }, function (settings, lib)
+        local cfg = settings.load('WHM_BLM', OLD)
+        eq({ cfg.heal.danger, cfg.profiles.Dyna.heal.danger }, { 40, 45 })
+        eq({ lib.files[OLD], lib.files.WHM_BLM.heal.danger, lib.files[BAK] }, { nil, 40, nil })
+        cfg.heal.danger = 35
+        settings.save()
+        eq({ lib.files[OLD], settings.load('WHM_BLM', OLD).heal.danger }, { nil, 35 })  -- moved once
+    end)
+end)
+
+test('the old file is moved over the English one there too, which is kept as WHM_BLM.lua.bak over an older one',
+     function ()
+    -- A relog writes the English file from the defaults first; a downgrade and upgrade leaves it holding settings.
+    on_disk({ [OLD] = { heal = { danger = 40 } }, WHM_BLM = { heal = { danger = 55 } }, [BAK] = { heal = { danger = 60 } } },
+            function (settings, lib)
+        eq(settings.load('WHM_BLM', OLD).heal.danger, 40)
+        eq({ lib.files[OLD], lib.files[BAK].heal.danger }, { nil, 55 })
+    end)
+end)
+
+test('no old file, or a name the same in English: the job pair\'s own file, as it is', function ()
+    on_disk({ WHM_BLM = { heal = { danger = 40 } } }, function (settings, lib)
+        eq(settings.load('WHM_BLM', OLD).heal.danger, 40)
+        eq(settings.load('WHM_BLM', 'WHM_BLM').heal.danger, 40)  -- an English client: nothing moved, nothing removed
+        eq(settings.load('WHM_BLM').heal.danger, 40)
+        eq(lib.files.WHM_BLM.heal.danger, 40)
+    end)
+end)
+
+test('the old file can\'t be moved: it stays, to move at the next load, and the English one is put back', function ()
+    on_disk({ [OLD] = { heal = { danger = 40 } }, WHM_BLM = { heal = { danger = 55 } } }, function (settings, lib, disk)
+        disk.locked[OLD] = true
+        eq(settings.load('WHM_BLM', OLD).heal.danger, 55)  -- the English file, this time
+        eq({ lib.files[OLD].heal.danger, lib.files[BAK] }, { 40, nil })
+        disk.locked[OLD] = nil
+        eq(settings.load('WHM_BLM', OLD).heal.danger, 40)
+        eq({ lib.files[OLD], lib.files[BAK].heal.danger }, { nil, 55 })
+    end)
+    on_disk({ [OLD] = { heal = { danger = 40 } } }, function (settings, lib, disk)  -- no English file
+        disk.locked[OLD] = true
+        eq(settings.load('WHM_BLM', OLD).heal.danger, 50)  -- the defaults, this time
+        eq(lib.files[OLD].heal.danger, 40)
+    end)
+end)
+
+test('the English file can\'t be set aside: nothing is moved, and it loads as it is', function ()
+    on_disk({ [OLD] = { heal = { danger = 40 } }, WHM_BLM = { heal = { danger = 55 } } }, function (settings, lib, disk)
+        disk.locked.WHM_BLM = true
+        eq(settings.load('WHM_BLM', OLD).heal.danger, 55)
+        eq({ lib.files[OLD].heal.danger, lib.files[BAK] }, { 40, nil })
+    end)
+end)
+
 test('a key the file lacks is the defaults\' table in Ashita\'s library: writing a profile there leaves its defaults alone', function ()
     with_lib({ WHM_BLM = { heal = { danger = 40 } } }, function (settings, lib)
         -- As Ashita's merge: a missing key takes the defaults' own table, and the defaults are kept.

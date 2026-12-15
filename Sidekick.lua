@@ -67,9 +67,25 @@ local function named(a)
     return lang.name(a, nil, japanese())
 end
 
+-- A job's abbreviation in English (WHM), whatever the client's language (issue #123): the job pair's settings file
+-- goes by it (WHM_BLM.lua), and the UI finds a job's name by it. 'none' for no job. With no English, Ashita's own: the
+-- old file's name (old_pair) is then the same, so nothing is moved.
 local function abbr(job)
-    return job > 0 and AshitaCore:GetResourceManager():GetString('jobs.names_abbr', job) or 'none'
+    if job <= 0 then return 'none' end
+    local rm = AshitaCore:GetResourceManager()
+    return rm:GetString('jobs.names_abbr', job, 2) or rm:GetString('jobs.names_abbr', job) or 'none'  -- 2: English
 end
+-- The job pair's settings file as Sidekick named it before issue #123: by the abbreviations in Ashita's language, on a
+-- Japanese client 白_黒 for WHM_BLM. core/settings.lua moves that file to the English name.
+local function old_pair(main, sub)
+    local rm = AshitaCore:GetResourceManager()
+    local function old(job) return job > 0 and rm:GetString('jobs.names_abbr', job) or 'none' end
+    return old(main) .. '_' .. old(sub)
+end
+-- A job for a chat line: in the client's language (白 for WHM with Japanese client on).
+local function job_word(job) return lang.job(abbr(job), japanese()) end
+-- The job pair for a chat line: WHM_BLM, or 白_黒 with Japanese client on.
+local function pair_word() return (cfg_pair:gsub('[^_]+', function (j) return lang.job(j, japanese()) end)) end
 
 -- The catalog for the character as it is right now, rebuilt when job, level, the
 -- blue magic set changes, or the server's spell or ability list arrives (a job
@@ -191,7 +207,9 @@ local function refresh(now)
         local pair = abbr(snap.main) .. '_' .. abbr(snap.sub)
         if pair ~= cfg_pair then brd.clear() end  -- your songs go with the job
         local relog = settings.switched()  -- logged out and in: the library has loaded every file afresh
-        if pair ~= cfg_pair or relog then cfg, cfg_pair, mem = settings.load(pair), pair, {} end
+        if pair ~= cfg_pair or relog then
+            cfg, cfg_pair, mem = settings.load(pair, old_pair(snap.main, snap.sub)), pair, {}
+        end
         -- The first settings load: the HUD as it was left. It stays as it is across a job change and a relog; only
         -- /sk hud and its close button move it.
         local first = status.open == nil
@@ -378,7 +396,8 @@ local function show_state(g)
     local statuses = resources.load().statuses
     local flags = {}
     for _, f in ipairs(model.FLAGS) do if g[f] then flags[#flags + 1] = f end end
-    printf('%s%d/%s%d  zone %d  %s', abbr(g.main), g.main_lv, abbr(g.sub), g.sub_lv, g.zone, table.concat(flags, ' '))
+    printf('%s%d/%s%d  zone %d  %s', job_word(g.main), g.main_lv, job_word(g.sub), g.sub_lv, g.zone,
+        table.concat(flags, ' '))
     for _, u in ipairs(g.units) do
         local names = {}
         for id in pairs(u.buffs) do names[#names + 1] = statuses[id] and statuses[id].en or tostring(id) end
@@ -388,7 +407,7 @@ local function show_state(g)
         local kind = u.auto and 'auto' or out and 'track' or u.kind == 'alliance' and model.TAGS[u.slot] or u.kind
         printf('  %-5s %-14s HP %3d%%%s %s  %s  %s', kind, u.name, u.hpp,
             u.max_hp and ((guess and '/~' or '/') .. u.max_hp) or '',
-            out and (u.main_lv and ('%s%d'):format(abbr(u.main), u.main_lv) or 'lv ?')
+            out and (u.main_lv and ('%s%d'):format(job_word(u.main), u.main_lv) or 'lv ?')
                 .. (u.uses_mp and (' MP %3d%%'):format(u.mpp) or '') or ('MP %3d%%'):format(u.mpp),
             u.in_zone and ('%.1fy'):format(u.dist or 0) or 'away', table.concat(names, ', '))
     end
@@ -528,7 +547,7 @@ local function profile_command(args)
     local name = table.concat(args, ' ', 3)
     if name == '' then
         local list = profiles.names(cfg)
-        printf('Profiles for %s (loaded: %s): Default%s', cfg_pair, profiles.active(cfg) or word('Default'),
+        printf('Profiles for %s (loaded: %s): Default%s', pair_word(), profiles.active(cfg) or word('Default'),
             #list > 0 and (', ' .. table.concat(list, ', ')) or '')
         return
     end
@@ -539,7 +558,7 @@ local function profile_command(args)
         return
     end
     local stored = profiles.find(cfg, name)
-    if not stored then printf('No profile "%s" for %s. /sk profile lists them.', name, cfg_pair); return end
+    if not stored then printf('No profile "%s" for %s. /sk profile lists them.', name, pair_word()); return end
     profiles.load(cfg, stored)
     settings.save()
     printf('Profile loaded: %s.', stored)
@@ -1012,7 +1031,7 @@ local COMMANDS = {
         if not tracked.list[1] then printf('Tracking no one. Target a player, then /sk track (or /sk track <name>).'); return end
         local list = {}
         for i, t in ipairs(tracked.list) do
-            list[i] = t.name .. (t.main_lv and (' (%s%d)'):format(abbr(t.main), t.main_lv) or '')
+            list[i] = t.name .. (t.main_lv and (' (%s%d)'):format(job_word(t.main), t.main_lv) or '')
                 .. (t.auto and (' from ' .. t.auto) or '')
         end
         printf('Tracking: %s. Target another player to add them.', table.concat(list, ', '))

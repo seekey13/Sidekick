@@ -1,6 +1,7 @@
 --[[
     Settings: one file per job pair (config/addons/sidekick/<character>/WHM_BLM.lua),
-    and the row rule shared by the engine and the UI.
+    named in English whatever the client's language, and the row rule shared by the
+    engine and the UI.
 
     A row is a spell family ("Cure"), a pick_one group ("barelement") or a labelled
     use ("Regen (keep up)", when one family has several):
@@ -266,9 +267,35 @@ end
 -- Ashita's settings library, loaded only in game. The job pair's file holds
 -- everything but `ui`, which loads from and saves to its own file.
 local lib, alias, loaded
-function settings.load(job_pair)
+
+-- The job pair's file under `old`, its name before issue #123 (白_黒.lua for WHM_BLM on a Japanese client), moved to
+-- `pair`'s whenever it is still there: not only while `pair`'s is missing, as on a relog the library first writes, for
+-- the character coming in, every pair's file it has loaded this session, from the defaults where they have none.
+-- `pair`'s file already there is kept as <pair>.lua.bak, over an older one: a relog's defaults, or the settings a
+-- downgrade to an older Sidekick left behind. The move is a rename, so the old file is moved once or not at all; when it
+-- can't be, `pair`'s file is put back and the old one waits for the next load.
+local function carry_over(pair, old)
+    if not old or old == pair or type(lib.settings_path) ~= 'function' then return end
+    local function file(name) return ('%s\\%s.lua'):format(lib.settings_path(), name) end  -- as the library names it
+    local from, to = file(old), file(pair)
+    local f = io.open(from, 'rb')
+    if not f then return end
+    f:close()
+    local bak = to .. '.bak'
+    local kept = io.open(to, 'rb')
+    if kept then
+        kept:close()
+        os.remove(bak)  -- a rename doesn't replace a file
+        if not os.rename(to, bak) then return end
+    end
+    if not os.rename(from, to) and kept then os.rename(bak, to) end
+end
+
+-- `old_pair`: the pair's file's name before issue #123, moved to `job_pair`'s (carry_over).
+function settings.load(job_pair, old_pair)
     lib = lib or require('settings')
     alias = job_pair
+    carry_over(job_pair, old_pair)
     local d = T_(settings.defaults())
     local ui, since = d.ui, {}
     d.ui = nil

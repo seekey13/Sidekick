@@ -63,6 +63,8 @@ end)
 test('a job\'s abbreviation is its one character in Japanese', function ()
     eq(lang.job('WHM'), 'WHM')
     japanese(function () eq({ lang.job('WHM'), lang.job('BLM'), lang.job('RUN') }, { '白', '黒', '剣' }) end)
+    eq({ lang.job('WHM', true), lang.job('none', true) }, { '白', 'none' })  -- chat's language, whatever the UI's
+    japanese(function () eq(lang.job('WHM', false), 'WHM') end)
 end)
 
 -- A reason as each behavior builds it, and what it reads as in Japanese.
