@@ -60,6 +60,7 @@ From the install's SDK header [Ashita.h](../../../../../plugins/sdk/Ashita.h):
 | Japanese name | `.Name[2]`, so `lang.lua` goes away |
 | Tooltips | `.Description[]` |
 | Status names | `GetString('buffs.names', id, 2)` English, `id, 1` Japanese (with no language: Ashita's) |
+| Job abbreviations | `GetString('jobs.names_abbr', id, 2)` English, for the job pair's file name and the job lines (with no language: Ashita's, #123) |
 
 **What the DATs don't have:** what a spell *does*. That means which status it grants, which statuses a "-na" spell removes, heal potency, and the Corsair lucky/unlucky numbers. That knowledge goes into one small table keyed by spell family (Cure, not Cure IV) and not by job. A family is then the same for WHM, RDM, SCH and PLD.
 

@@ -1,6 +1,7 @@
 --[[
     Settings: one file per job pair (config/addons/sidekick/<character>/WHM_BLM.lua),
-    and the row rule shared by the engine and the UI.
+    named in English whatever the client's language, and the row rule shared by the
+    engine and the UI.
 
     A row is a spell family ("Cure"), a pick_one group ("barelement") or a labelled
     use ("Regen (keep up)", when one family has several):
@@ -266,9 +267,30 @@ end
 -- Ashita's settings library, loaded only in game. The job pair's file holds
 -- everything but `ui`, which loads from and saves to its own file.
 local lib, alias, loaded
-function settings.load(job_pair)
+
+-- The job pair's file under `old`, its name before issue #123 (白_黒.lua for WHM_BLM on a Japanese client), moved to
+-- `pair`'s whenever it is still there: not only while `pair`'s is missing, as on a relog the library first writes, for
+-- the character coming in, every pair's file it has loaded this session, from the defaults where they have none. The
+-- old file is removed once the new one is written, so it is moved once; a failed write leaves it for the next load.
+local function carry_over(pair, old)
+    if not old or old == pair or type(lib.settings_path) ~= 'function' then return end
+    local function file(name) return ('%s\\%s.lua'):format(lib.settings_path(), name) end  -- as the library names it
+    local f = io.open(file(old), 'rb')
+    if not f then return end
+    local text = f:read('*a')
+    f:close()
+    if not text then return end
+    local out = io.open(file(pair), 'wb')
+    if not out then return end
+    local wrote = out:write(text)
+    if out:close() and wrote then os.remove(file(old)) end
+end
+
+-- `old_pair`: the pair's file's name before issue #123, moved to `job_pair`'s (carry_over).
+function settings.load(job_pair, old_pair)
     lib = lib or require('settings')
     alias = job_pair
+    carry_over(job_pair, old_pair)
     local d = T_(settings.defaults())
     local ui, since = d.ui, {}
     d.ui = nil

@@ -127,6 +127,83 @@ test('after a relog the library saves new tables: switched() says to load them a
     end)
 end)
 
+-- Issue #123: a job pair's file named before in the client's language, 白_黒 (as UTF-8 here; in game Shift-JIS) for
+-- WHM_BLM. fn(settings, lib, disk) with the library's files where io.open and os.remove find them too, as the library
+-- names them (`DIR`, then \<alias>.lua); disk.unwritable: no file opens to be written.
+local DIR = 'X:\\Game\\config\\addons\\sidekick\\Kupipi_1\\'
+local OLD = '白_黒'
+local function on_disk(files, fn)
+    local real_open, real_remove = io.open, os.remove
+    local disk = {}
+    local function alias(p) return p:sub(1, #DIR + 1) == DIR .. '\\' and p:sub(#DIR + 2):match('^(.+)%.lua$') or nil end
+    with_lib(files, function (settings, lib)
+        lib.settings_path = function () return DIR end
+        rawset(io, 'open', function (p, mode)
+            local a = alias(p)
+            if not a then return real_open(p, mode) end
+            if mode == 'rb' then
+                if lib.files[a] == nil then return nil end
+                return { read = function () return copy(lib.files[a]) end, close = function () return true end }
+            end
+            if disk.unwritable then return nil end
+            local held
+            return { write = function (self, t) held = t; return self end,
+                     close = function () lib.files[a] = held; return true end }
+        end)
+        rawset(os, 'remove', function (p)
+            local a = alias(p)
+            if not a then return real_remove(p) end
+            lib.files[a] = nil
+            return true
+        end)
+        local ok, err = pcall(fn, settings, lib, disk)
+        rawset(io, 'open', real_open)
+        rawset(os, 'remove', real_remove)
+        if not ok then error(err, 0) end
+    end)
+end
+
+test('a job pair\'s file named in the client\'s language is moved to its English name: its settings and profiles kept',
+     function ()
+    on_disk({ [OLD] = { heal = { danger = 40 }, profiles = { Dyna = { heal = { danger = 45 } } } } }, function (settings, lib)
+        local cfg = settings.load('WHM_BLM', OLD)
+        eq({ cfg.heal.danger, cfg.profiles.Dyna.heal.danger }, { 40, 45 })
+        eq({ lib.files[OLD], lib.files.WHM_BLM.heal.danger }, { nil, 40 })
+        cfg.heal.danger = 35
+        settings.save()
+        eq({ lib.files[OLD], settings.load('WHM_BLM', OLD).heal.danger }, { nil, 35 })  -- moved once
+    end)
+end)
+
+test('the old file is moved over the English one there too: a relog writes that one, from the defaults, first',
+     function ()
+    on_disk({ [OLD] = { heal = { danger = 40 } } }, function (settings, lib)
+        lib.files.WHM_BLM = { heal = { danger = 55 } }  -- as the library leaves it for the character coming in
+        eq(settings.load('WHM_BLM', OLD).heal.danger, 40)
+        eq(lib.files[OLD], nil)
+    end)
+end)
+
+test('no old file, or a name the same in English: the job pair\'s own file, as it is', function ()
+    on_disk({ WHM_BLM = { heal = { danger = 40 } } }, function (settings, lib)
+        eq(settings.load('WHM_BLM', OLD).heal.danger, 40)
+        eq(settings.load('WHM_BLM', 'WHM_BLM').heal.danger, 40)  -- an English client: nothing moved, nothing removed
+        eq(settings.load('WHM_BLM').heal.danger, 40)
+        eq(lib.files.WHM_BLM.heal.danger, 40)
+    end)
+end)
+
+test('the English file can\'t be written: the old one stays, to move at the next load', function ()
+    on_disk({ [OLD] = { heal = { danger = 40 } } }, function (settings, lib, disk)
+        disk.unwritable = true
+        eq(settings.load('WHM_BLM', OLD).heal.danger, 50)  -- the defaults, this time
+        eq(lib.files[OLD].heal.danger, 40)
+        disk.unwritable = false
+        eq(settings.load('WHM_BLM', OLD).heal.danger, 40)
+        eq(lib.files[OLD], nil)
+    end)
+end)
+
 test('a key the file lacks is the defaults\' table in Ashita\'s library: writing a profile there leaves its defaults alone', function ()
     with_lib({ WHM_BLM = { heal = { danger = 40 } } }, function (settings, lib)
         -- As Ashita's merge: a missing key takes the defaults' own table, and the defaults are kept.

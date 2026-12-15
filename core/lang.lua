@@ -14,7 +14,7 @@
                                    for the one lang.learn was given for `en`, '' or false for none), else `en`;
                                    `japanese` the language when not the UI's
     lang.learn(list, ...)          names to find by their English one: records { name or en, jp }, each list once
-    lang.job(abbr)                 a job's abbreviation; in Japanese its one character ('WHM' -> '白')
+    lang.job(abbr[, japanese])     a job's abbreviation, given in English; in Japanese its one character ('WHM' -> '白')
     lang.list(items)               items joined: ', ', or '、' in Japanese
     lang.chat(japanese, fmt, ...)  a chat line: `fmt` in that language, filled in, as Shift-JIS
 
@@ -141,7 +141,7 @@ function lang.f(fmt, ...) return lang.t(fmt):format(...) end
 
 function lang.list(items) return table.concat(items, lang.on and '、' or ', ') end
 
-function lang.job(abbr) return lang.on and ja.jobs[abbr] or abbr end
+function lang.job(abbr, japanese) return language(japanese) and ja.jobs[abbr] or abbr end
 
 -- Names --------------------------------------------------------------------------------
 

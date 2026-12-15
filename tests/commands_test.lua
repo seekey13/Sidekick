@@ -21,6 +21,11 @@ end
 
 local copy = require('core.util').copy
 
+-- Ashita's language the client's, Japanese (issue #123): a job's abbreviation asked with no language is its Japanese,
+-- in Shift-JIS (WHM's 白); asked in English (2), WHM. The jobs the fake game reads (tests/fake.lua's snap: WHM/BLM).
+local japanese_client = false
+local ABBR = { [3] = { 'WHM', '\148\146' }, [4] = { 'BLM', '\141\149' } }
+
 -- What a session file of another Sidekick session reads as (core/share.lua).
 local function alt(name, sid)
     return { name = name, members = { { sid = sid, name = name } }, epoch = 1, calls = {}, acks = {}, watch = {},
@@ -61,7 +66,12 @@ local function boot(custom, spells, ui, login)
     env.player = player
     rawset(_G, 'AshitaCore', {
         GetMemoryManager = function () return { GetPlayer = function () return player end } end,
-        GetResourceManager = function () return { GetString = function () return 'WHM' end } end,
+        GetResourceManager = function ()
+            return { GetString = function (_, _, id, language)
+                local job = ABBR[id] or ABBR[3]
+                return japanese_client and language ~= 2 and job[2] or job[1]
+            end }
+        end,
         GetChatManager = function ()
             return { QueueCommand = function (_, _, command) env.queued[#env.queued + 1] = command end }
         end,
@@ -754,6 +764,37 @@ local ok, err = pcall(function ()
         s.out = {}
         s.frame()
         eq(s.out, {})
+    end)
+
+    -- Issue #123: the job pair's file and the job line by the jobs' English abbreviations, whatever Ashita's language.
+    local function on_japanese_client(body)
+        japanese_client = true
+        local done, why = pcall(body)
+        japanese_client = false
+        if not done then error(why, 0) end
+    end
+
+    test('a client in Japanese: the job pair\'s file is WHM_BLM, and the job line WHM 75 / BLM 37', function ()
+        on_japanese_client(function ()
+            local s = boot(false)
+            eq({ s.files.WHM_BLM ~= nil, s.files['\148\146_\141\149'] }, { true, nil })
+            s.sk('/sk hud')
+            eq(s.frame().job, 'WHM 75 / BLM 37')
+            s.over = { zone = 230 }  -- for /sk state's line
+            s.frame()
+            eq(s.sk('/sk state'):sub(1, 11), 'WHM75/BLM37')
+        end)
+    end)
+
+    test('a client in Japanese, Japanese client on: the job line in Japanese, in chat too', function ()
+        on_japanese_client(function ()
+            local s = boot(false, nil, { japanese = true })
+            s.sk('/sk hud')
+            eq(s.frame().job, '白75/黒37')
+            s.over = { zone = 230 }  -- for /sk state's line
+            s.frame()
+            eq(s.sk('/sk state'):sub(1, 9), '\148\14675/\141\14937')  -- 白75/黒37, in Shift-JIS as chat takes it
+        end)
     end)
 end)
 
