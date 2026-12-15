@@ -731,6 +731,30 @@ local ok, err = pcall(function ()
         v = s.frame()
         eq({ mentions(v, 'Afflatus Solace'), mentions(v, 'Berserk') }, { false, true })
     end)
+
+    -- Issue #112: on a Japanese client every name goes in English while Japanese client is off.
+    local TURN_ON = 'This game client is in Japanese, but Japanese client is off in Sidekick Settings: commands go out '
+        .. 'in English, which the client won\'t take. Turn it on there.'
+
+    test('a client that reads in Japanese, Japanese client off: told to turn it on, once a session', function ()
+        local s = boot(false)
+        eq(s.out, {})  -- an English client: nothing said
+        require('core.resources').load().japanese = true
+        s.frame()
+        eq(s.out, { TURN_ON })
+        s.out = {}
+        s.frame()
+        s.frame()
+        eq(s.out, {})
+    end)
+
+    test('a client that reads in Japanese, Japanese client on: nothing said', function ()
+        local s = boot(false, nil, { japanese = true })
+        require('core.resources').load().japanese = true
+        s.out = {}
+        s.frame()
+        eq(s.out, {})
+    end)
 end)
 
 -- Queue my commands (core/hold.lua), through Sidekick.lua: the command event, the HUD's view and tick.
@@ -830,6 +854,21 @@ local ok2, err2 = pcall(function ()
         e.over = { recast = function (a) return a.name == 'Dia' and 8 or 0 end }  -- the spell Dia's, on recast
         e.frame()
         eq(queued(e, '/pet "Dia" <t>'), 1)
+    end)
+
+    test('a command queued by its Japanese name (a Japanese client\'s macro) waits out its recast too', function ()
+        local e = boot(false, true)
+        e.sk('/sk start')
+        e.over = { casting = true }
+        e.frame()
+        local dia = '/ma "\131f\131B\131A" <t>'  -- ディア, in Shift-JIS as the client sends it (tests/data/spells.lua)
+        e.command(dia)
+        e.over = { recast = function (a) return a.name == 'Dia' and 8 or 0 end }  -- the cast lands, Dia on recast
+        e.frame()
+        eq(queued(e, dia), 0)
+        e.over = {}
+        e.frame()
+        eq(queued(e, dia), 1)
     end)
 
     test('a line an earlier addon already took is left to it: not queued, so not run twice', function ()

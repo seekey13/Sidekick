@@ -64,6 +64,7 @@ local job_modules = require('core.jobs')
 local observed = require('core.observed')
 local packets = require('core.packets')
 local removal = require('core.removal')
+local resources = require('core.resources')
 local status = require('core.status')
 local tracked = require('core.tracked')
 local util = require('core.util')
@@ -313,7 +314,8 @@ function game.owned(ids)
     for _, id in ipairs(ids) do
         local r = bag[id] and rm:GetItemById(id)
         if r then
-            out[#out + 1] = { id = id, en = r.Name[1], jp = r.Name[2], level = r.Level, jobs = r.Jobs, bag = bag[id],
+            local en, jp = resources.names(r)
+            out[#out + 1] = { id = id, en = en, jp = jp, level = r.Level, jobs = r.Jobs, bag = bag[id],
                               count = count[id] }
         end
     end

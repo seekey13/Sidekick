@@ -744,7 +744,8 @@ test('owned ammo: your bag before the wardrobes, by the number /equip names each
     local bags = { [0] = { { Id = 18731, Count = 0 } }, [8] = { { Id = 18731, Count = 3 } },
                    [10] = { { Id = 18731, Count = 1 }, { Id = 19185, Count = 2 } } }
     local items = { [18731] = { Name = { 'Automaton Oil', 'oil' }, Level = 1, Jobs = 2 ^ 18 },
-                    [19185] = { Name = { 'Automat. Oil +3', 'oil3' }, Level = 1, Jobs = 2 ^ 18 } }
+                    -- as a Japanese client reads it: its language first, English third (issue #112)
+                    [19185] = { Name = { 'oil3', 'oil3', 'Automat. Oil +3' }, Level = 1, Jobs = 2 ^ 18 } }
     inventory.GetContainerCountMax = function (_, c) return bags[c] and #bags[c] or 0 end
     inventory.GetContainerItem = function (_, c, i) return bags[c] and bags[c][i] end
     local core = rawget(_G, 'AshitaCore')

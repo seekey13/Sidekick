@@ -28,7 +28,7 @@ Sidekick v3 is a ground-up rewrite of Sidekick v2. Instead of hand-written job f
 - **Alliance and tracked players**: looks after all three parties, plus players outside your alliance.
 - **Multiboxing**: every Sidekick session on one PC sees the others (your alts) and can start, stop and configure them.
 - **Profiles**: named settings snapshots per job pair (Dynamis, EXP...).
-- **Japanese client support**: commands go out in Japanese and the whole UI can be shown in Japanese.
+- **Japanese client support**: commands go out in Japanese and the whole UI can be shown in Japanese. On a Japanese client, turn on **Japanese client** in Sidekick Settings, since the client won't take English names. Sidekick reminds you once if it's off.
 
 ## Installation
 
