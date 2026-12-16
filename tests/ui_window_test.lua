@@ -2519,19 +2519,21 @@ test('Classic: an enspell or storm row\'s list has Auto first; picking a tier le
     eq({ err, err2, matched, enspell, bar, cfg.rows.storm }, { nil, nil, true, true, false, { on = false, pick = 'Hailstorm' } })
 end)
 
-test('Classic: Idle Runes has its checkbox, as each ward', function ()
+test('Classic: Idle Runes has its checkbox, as each ward, ticked as rune.idle is: off, a click turns it back on', function ()
     local classic = themes.get('classic')
     local was_shown = settings_shown
     local run = fake.catalog(22, 75, 4, 37, { 'Ignis', 'Vallation' })
     local cfg = settings.defaults()
     local st = status({ settings = true })
     local g = snap(); g.main = 22
+    local click = { ['Idle Runes##sk_rune_idle'] = true }
     handlers.CollapsingHeader = function () return true end  -- the fake's headers are shut: open them, here alone
-    local err = draw(classic.ui, cfg, st, { ['Idle Runes##sk_rune_idle'] = true }, model.build(g, run, cfg, st, NAMES))
-    local ward = has(frame.args.Checkbox, 'Vallation##sk_rune_vallation')
+    local err = draw(classic.ui, cfg, st, click, model.build(g, run, cfg, st, NAMES))
+    local ward, off = has(frame.args.Checkbox, 'Vallation##sk_rune_vallation'), cfg.rune.idle
+    local err2 = draw(classic.ui, cfg, st, click, model.build(g, run, cfg, st, NAMES))
     handlers.CollapsingHeader = nil
     render(settings.defaults(), status({ settings = was_shown }))
-    eq({ err, cfg.rune.idle, ward }, { nil, false, true })
+    eq({ err, err2, ward, off, cfg.rune.idle }, { nil, nil, true, false, true })
 end)
 
 test('Classic: Resource Recovery aims Devotion, Lowest MP for no one in particular, only for a job with it', function ()
@@ -2728,19 +2730,25 @@ test('RUN: Runes under Buff: a line per set, a rune per slot by what it does, ea
     render(cfg, st, on('Buff'), view())
     eq({ button('##sk_rune_idle_1'), button('##sk_rune_idle_3'), drew('Idle') }, { true, true, true })  -- three slots
     -- A set's line is an ability's: its name once at the left, then whether a ward is ready, then its switch at the right.
-    local name_x, ready_x = {}, {}
-    for _, d in ipairs(calls('AddText')) do
-        if d.args[5] == 'Vallation' then name_x[#name_x + 1] = d.args[3][1] end
-        if d.args[5] == 'ready' then ready_x[#ready_x + 1] = d.args[3][1] end
-    end
     local sw, other = box('Vallation##sk_rune_vallation'), box('Hold area buffs for the group##sk_buff_hold_aoe')
-    local ready = ready_x[#ready_x]
-    eq({ #name_x, name_x[1] == at('Idle')[1], ready ~= nil }, { 1, true, true }, 'its name once, where Idle\'s is')
-    eq({ name_x[1] < ready, ready < sw[1], sw[1] }, { true, true, other[1] }, 'then ready, then its switch at the right')
+    local name_x, ready = {}, nil
+    for _, d in ipairs(calls('AddText')) do
+        local x, y = d.args[3][1], d.args[3][2]
+        if d.args[5] == 'Vallation' then name_x[#name_x + 1] = x end
+        if d.args[5] == 'ready' and y >= sw[2] and y < sw[2] + sw[4] then ready = x end  -- on Vallation's line
+    end
+    local ready_end = ready and ready + kit.measure('ready', kit.fonts.text, kit.S(kit.SMALL + 0.5))
+    eq({ #name_x, name_x[1] == at('Idle')[1], ready ~= nil, fill('Idle') }, { 1, true, true, u32(P.text) },
+        'its name once, where Idle\'s is')
+    eq({ name_x[1] < ready, math.abs(ready_end - (sw[1] - kit.S(12))) <= 1, sw[1] }, { true, true, other[1] },
+        'then ready, ending just before its switch at the right')
     eq(box('Idle##sk_rune_idle')[1], other[1], 'Idle\'s switch too')
     eq(render(cfg, st, on('Buff', { ['Pflug##sk_rune_pflug'] = true, ['Idle##sk_rune_idle'] = true,
         ['Runes##sk_on_rune'] = true }), view()), 3)
     eq({ cfg.rows.Pflug.on, cfg.rune.idle, cfg.rune.on }, { false, false, false })
+    cfg.rune.on = true
+    render(cfg, st, on('Buff'), view())
+    eq(fill('Idle'), u32(P.dim), 'Idle switched off: its name dim')
     cfg.rune.idle_2 = 'Lux'
     render(cfg, st, on('Buff'), view())
     eq({ button('##sk_rune_idle_2'), tipped('Lux (not available)\nEach rune by the element') }, { true, true })  -- cut to fit, whole on hover
