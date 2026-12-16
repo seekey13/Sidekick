@@ -128,6 +128,22 @@ test('Idle\'s switch off: its runes don\'t go, a ward\'s set still does; a file 
     eq(settings.defaults().rune.idle, true)
 end)
 
+test('past 75, Battuta and Liement are wards too, after Pflug, each with its own set', function ()
+    local run99 = fake.catalog(RUN, 99, nil, 0, { 'Ignis', 'Tellus', 'Vallation', 'Valiance', 'Pflug', 'Battuta', 'Liement' })
+    local _, wards = run.actions(run99)
+    local names = {}
+    for _, w in ipairs(wards) do names[#names + 1] = w.name end
+    eq(names, { 'Vallation', 'Valiance', 'Pflug', 'Battuta', 'Liement' })
+    local over = { main_lv = 99, sub = nil, sub_lv = 0 }
+    local cfg = cfg_with({ liement = { 'Tellus' } })  -- the others' sets empty: they take nothing
+    eq(decide(snap(nil, over), cfg, run99), '/ja "Tellus" <me>')
+    over.combat = true
+    eq(decide(snap({ [TELLUS] = 1 }, over), cfg, run99), '/ja "Liement" <me>')
+    cfg = cfg_with({ battuta = { 'Ignis' }, liement = { 'Tellus' } })
+    eq(decide(snap({ [IGNIS] = 1 }, over), cfg, run99), '/ja "Battuta" <me>', 'Battuta first')
+    eq(decide(snap({ [IGNIS] = 1 }, over, { Battuta = 300 }), cfg, run99), '/ja "Tellus" <me>', 'then Liement\'s set')
+end)
+
 test('a ward\'s set waits out the runes\' shared recast rather than letting Idle in', function ()
     local cfg = cfg_with({ idle = { 'Ignis' }, vallation = { 'Tellus' } })
     eq(decide(snap({ [IGNIS] = 1 }, nil, { Tellus = 3, Ignis = 3 }), cfg), nil)
@@ -207,6 +223,11 @@ test('model: Runes under Buff, Idle then each ward with its switch, its readines
     -- A RUN subjob at 37: two slots, and only the wards it has.
     local sub = view(snap(nil, { main = WAR, sub = RUN, sub_lv = 37 }), fake.catalog(WAR, 75, RUN, 37, { 'Ignis', 'Vallation' }))
     eq({ sub.rune.slots, #sub.rune.sets, sub.rune.sets[2].ward }, { 2, 2, 'Vallation' })
+    -- Past 75: Battuta shows what a rune adds (its damage when you parry), Liement what it resists (it absorbs it).
+    local run99 = view(snap(nil, { main_lv = 99, sub = nil, sub_lv = 0 }),
+                       fake.catalog(RUN, 99, nil, 0, { 'Ignis', 'Vallation', 'Battuta', 'Liement' }))
+    local sets = run99.rune.sets
+    eq({ #sets, sets[3].ward, sets[3].shows, sets[4].ward, sets[4].shows }, { 4, 'Battuta', 'element', 'Liement', 'resist' })
 end)
 
 test('model: a buff row of white enhancing magic gets an Embolden chip', function ()

@@ -355,6 +355,7 @@ brd.knowledge = {
     ['Sage Etude']         = SONG('Etude', '++INT'),
     ['Logical Etude']      = SONG('Etude', '++MND'),
     ['Bewitching Etude']   = SONG('Etude', '++CHR'),
+    ['Sentinel\'s Scherzo'] = SONG('Scherzo', '-Severe Dmg.'),  -- BRD 82: less from a blow over a quarter of max HP
     ['Pianissimo'] = { role = 'modifier', note = 'the next song on one member' },  -- fired before a song
 }
 

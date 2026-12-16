@@ -202,8 +202,8 @@ local TIP = {
     max_at_11 = 'While one roll stands at 11, a Bust can\'t\nhappen, so the other is doubled until it is 11\n'
         .. 'too. Once no roll at 11 is up, the Risk Tier\npicked is back.',
     runes = 'Rune Fencer runes (RUN main or sub).\nEach row picks the runes to hold, by what they\n'
-        .. 'do rather than by name: the element they add\n(Idle Runes), the element they resist\n'
-        .. '(Vallation, Valiance), or the ailments they\ndefend against (Pflug).\n'
+        .. 'do rather than by name: the element they add\n(Idle Runes, Battuta), the element they resist\n'
+        .. '(Vallation, Valiance, Liement), or the ailments\nthey defend against (Pflug).\n'
         .. 'Slots follow your RUN level: 1 rune at 5,\n2 at 35, 3 at 65. Picking the same rune twice\n'
         .. 'keeps two of it up. A row with nothing picked\ndoes nothing.\n'
         .. 'A ward row takes over from Idle Runes once its\nrecast is ready: its runes go up, the ward\n'

@@ -21,7 +21,11 @@
     status     what a buff shows: status name (lowest id with that name wins), id,
                or a list (any one counts). Omitted = the status named like the
                action, else like its family. false = nothing readable.
+    others     statuses that count as it up on anyone but you, its own among them: ones a cast would
+               strip (Boost- on a member under another stat boost, a Red Mage's Gain; behaviors/buff.lua)
     removes    statuses a removal clears
+    shared     an area removal cast on you that clears on others only what you have too (Esuna: the
+               server's esuna.lua; behaviors/remove.lua)
     potency    HP healed per tier, before gear and CatsEyeXI's x1.25: a prior until
                a cast is seen (core/observed.lua)
     tick       HP per 3s tick, per tier (Regen)
@@ -39,6 +43,8 @@
     spends_tp  turns all your TP into MP (Chivalry): only from recover.min_tp up
     ammo       item ids, one of which must be in your ammo slot (pet food, oils, shuriken)
     tool       the ninja tool item a cast spends from your inventory (jobs/nin.lua)
+    mpp        your MP, as a % of your max, a cast needs: the server charges that share of max MP
+               where the DAT says 1, which the client checks (Embrava's 20%: LSB's battleutils)
     last_shadow the status that shows one shadow left (Utsusemi, jobs/nin.lua)
     falls_back a buff row on Auto (best) casts a lower tier while the best is on recast (Utsusemi:
                Ichi while Ni recasts; Tonko and Monomi, whose Invisible and Sneak have no potency
@@ -144,6 +150,10 @@ local JUGS = {
     'Left-HandedYoko', 'BraveHeroGlenn', 'Y.BeetleFamiliar', 'EnergizedSefina',
 }
 
+-- The elemental spirits, as the client names them (LSB's pet_list): Elemental Siphon drains one.
+local SPIRITS = { 'FireSpirit', 'IceSpirit', 'AirSpirit', 'EarthSpirit', 'ThunderSpirit', 'WaterSpirit', 'LightSpirit',
+                  'DarkSpirit' }
+
 -- Jobs, for `learn`.
 local BST, SMN, PUP, SCH = 9, 15, 18, 20
 
@@ -166,7 +176,8 @@ local K = {
     -- (600 + 1.25 x 150).
     ['Cure']              = { role = 'heal', wakes = true, potency = { 30, 90, 200, 400, 700, 890 } },
     ['Curing Waltz']      = { role = 'heal', wakes = true, blocked_by = 'Saber Dance', trance = true, potency = { 70, 140, 300, 600, 787 } },
-    ['Drain']             = { role = 'heal', potency = { 90, 180 } },
+    -- Drain III (DRK, 550 job points): Drain II's x4/3, the ratio of their LSB means at a 99 DRK's ~400 skill.
+    ['Drain']             = { role = 'heal', potency = { 90, 180, 240 } },
     ['Pollen']            = { role = 'heal', potency = { 30 } },
     ['Magic Fruit']       = { role = 'heal', wakes = true, potency = { 300 } },
     ['Plenilune Embrace'] = { role = 'heal', wakes = true, potency = { 650 } },
@@ -175,6 +186,14 @@ local K = {
     -- ~230 skill and two runes on ~60.
     ['Vivacious Pulse']   = { role = 'heal', potency = { 185 } },
     ['Healing Ruby']      = { role = 'heal', wakes = true, pet = { 'Carbuncle' }, potency = { 250, 250 }, learn = { [SMN] = { 1, 65 } } },
+    -- Whispering Wind, Spring Water: 16 + 2.5 x, and 47 + 3 x (more with the ward's TP), the avatar's level (LSB):
+    -- ~200 and ~270 at 75. Only Spring Water wakes, and it clears Slow half the time besides.
+    ['Whispering Wind']   = { role = 'heal', pet = { 'Garuda' }, potency = { 200 }, learn = { [SMN] = 36 } },
+    ['Spring Water']      = {
+        { role = 'heal', wakes = true, pet = { 'Leviathan' }, potency = { 270 }, learn = { [SMN] = 47 } },
+        { role = 'remove', pet = { 'Leviathan' }, learn = { [SMN] = 47 },
+          removes = { 'Poison', 'Blindness', 'Paralysis', 'Silence', 'Petrification', 'Disease' } },
+    },
     ['Wild Carrot']       = {
         { kind = 'ma', role = 'heal', wakes = true, potency = { 120 } },
         { kind = 'pet', role = 'heal', pet = { 'KeenearedSteffi', 'Rabbit' }, potency = { 120 }, mob_skill = 3903,
@@ -185,11 +204,25 @@ local K = {
         { role = 'heal', potency = { 300 } },
         { role = 'remove', removes = { 'Poison', 'Blindness' } },
     },
-    -- ponytail: area priors are guesses until the in-game check (Curaga, Divine Waltz, Healing Breeze, Healing Ruby, Wild Carrot).
+    -- ponytail: area priors are guesses until the in-game check (Curaga, Cura, Divine Waltz, Healing Breeze, White Wind,
+    -- Healing Ruby, Whispering Wind, Spring Water, Wild Carrot).
     -- Curaga: each tier's floor (LSB's minCure), Curaga V's too.
     ['Curaga']           = { role = 'heal', wakes = true, potency = { 60, 130, 270, 450, 600 } },
+    -- Cura (WHM, cast on you, healing your party around you): I has Cure's formula (its soft cap), II and III
+    -- Curaga's and Curaga II's (their floors).
+    ['Cura']             = { role = 'heal', wakes = true, potency = { 30, 60, 130 } },
     ['Divine Waltz']     = { role = 'heal', wakes = true, blocked_by = 'Saber Dance', trance = true, potency = { 70, 300 } },
     ['Healing Breeze']   = { role = 'heal', wakes = true, potency = { 90 } },
+    -- White Wind (BLU 94): its floor, max HP / 7 x 2, at a 99 BLU's ~2100 HP. Restoral (BLU 99), on you alone: no
+    -- server script to go by, so it goes only when nothing else can until a cast is seen (behaviors/heal.lua).
+    ['White Wind']       = { role = 'heal', wakes = true, potency = { 600 } },
+    ['Restoral']         = { role = 'heal' },
+    -- Exuviation (BLU 75): Healing Breeze's formula, on you alone (the DAT gives it an area), and one erasable
+    -- ailment off.
+    ['Exuviation']       = {
+        { role = 'heal', wakes = true, potency = { 90 }, area = 0 },
+        { role = 'remove', removes = ERASABLE, one_of = true, area = 0 },
+    },
     -- Mending Halation: 7 x the luopan's level (yours), 525 at 75; +5% a merit.
     ['Mending Halation'] = { role = 'heal', main_only = true, pet = true, potency = { 525 } },
     -- Two rows: healing decides when a Regen is worth casting; "keep up" holds it on chosen targets.
@@ -220,8 +253,14 @@ local K = {
     ['Viruna']        = { role = 'remove', removes = { 'Disease', 'Plague' } },
     ['Cursna']        = { role = 'remove', removes = CURSE },
     ['Erase']         = { role = 'remove', removes = ERASABLE },
-    ['Esuna']         = { role = 'remove', removes = ESUNA },
+    ['Esuna']         = { role = 'remove', removes = ESUNA, shared = true },
     ['Healing Waltz'] = { role = 'remove', removes = WALTZ, blocked_by = 'Saber Dance', trance = true },
+    -- Winds of Promyvion (BLU 89): one erasable ailment off each of your party around you.
+    ['Winds of Promy.'] = { role = 'remove', removes = ERASABLE, one_of = true },
+    -- Soothing Ruby (Carbuncle, SMN 94): erasable ailments and the -na ones but Petrification, at random, as many as
+    -- (summoning skill + 99) / 100, up to 6 (LSB's summoner.lua): 4 at a 99 SMN's.
+    ['Soothing Ruby'] = { role = 'remove', pet = { 'Carbuncle' }, learn = { [SMN] = 94 },
+                          removes = { 3, 4, 5, 6, 8, 9, 31, unpack(ERASABLE) } },
     -- Divine Caress: the target then resists what the -na took off. Its status on you is the lower id (453).
     ['Divine Caress'] = { role = 'remove_mod', applies = na, note = 'before a -na spell' },
 
@@ -246,6 +285,8 @@ local K = {
     ['Convert']          = { role = 'recover', priority = 100, costs_hp = true, swaps = true },
     ['Chivalry']         = { role = 'recover', spends_tp = true },
     ['Devotion']         = { role = 'recover', costs_hp = true },
+    -- Elemental Siphon (SMN 50): MP from the elemental spirit out, more for one the day and weather favor.
+    ['Elemental Siphon'] = { role = 'recover', pet = SPIRITS },
     -- Radial Arcana: jobs/geo.lua
     ['Meditate']         = { role = 'recover', gives = 'tp', priority = 100, status = 801 },
     ['Reverse Flourish'] = { role = 'recover', gives = 'tp', priority = 100, requires = FINISHING_5 },
@@ -274,6 +315,18 @@ local K = {
     ['Refresh']   = { role = 'buff', priority = 50, duration = 150 },
     ['Flurry']    = { role = 'buff', priority = 25, status = 581, duration = 180 },
     ['Phalanx']   = { role = 'buff' },
+    -- Temper and Temper II (RDM 95, 1200 job points): Multi Strikes on you.
+    ['Temper']    = { role = 'buff', status = 'Multi Strikes', duration = 180 },
+    -- Crusade (RUN 56): enmity up on you. Endark and Endark II (DRK 85, 100 job points): one status for both.
+    ['Crusade']   = { role = 'buff', status = 'Enmity Boost', duration = 300 },
+    ['Endark']    = { role = 'buff', status = 'Endark', duration = 180 },
+    -- Scholar's party buffs: Adloquium (88) Regain; Animus Augeo and Minuo (85) enmity up or down, a row each for
+    -- their own targets (the tank, the damage dealers), one overwriting the other on whom both land;
+    -- Embrava (5) only under Tabula Rasa, and only with the 20% of your max MP the server charges for it.
+    ['Adloquium']    = { role = 'buff', status = 'Regain' },
+    ['Animus Augeo'] = { role = 'buff', status = 'Enmity Boost' },
+    ['Animus Minuo'] = { role = 'buff', status = 'Enmity Down' },
+    ['Embrava']      = { role = 'buff', requires = 'Tabula Rasa', mpp = 20, duration = 90 },
     ['Stoneskin'] = { role = 'buff' },
     ['Blink']     = { role = 'buff' },
     ['Aquaveil']  = { role = 'buff' },
@@ -341,6 +394,12 @@ local K = {
     ['Barrier Tusk']    = { role = 'buff', status = 'Physical Shield', area = 0 },
     ['O. Counterstance']= { role = 'buff', status = 'Counterstance' },
     ['Pyric Bulwark']   = { role = 'buff', unbridled = true },
+    -- Past 75: Regeneration (78) on you alone, though the DAT gives it an area; Natural Meditation and Erratic
+    -- Flutter (99); Mighty Guard (99) through Unbridled Learning.
+    ['Regeneration']    = { role = 'buff', status = 'Regen', area = 0 },
+    ['Nat. Meditation'] = { role = 'buff', status = 'Attack Boost' },
+    ['Erratic Flutter'] = { role = 'buff', status = 'Haste' },
+    ['Mighty Guard']    = { role = 'buff', unbridled = true },
     -- Diffusion: jobs/blu.lua
     -- No chip: fired by itself before an Unbridled spell (core/catalog.lua); level 75 on CatsEyeXI.
     ['Unbridled Learning'] = { role = 'modifier', main_only = true },
@@ -356,6 +415,13 @@ local K = {
     ['Tonko']    = { role = 'buff', gate = 'idle', travel = true, priority = -20, status = 'Invisible', tool = 1194, falls_back = true },
     ['Yonin']    = { role = 'buff', pick_one = 'nin_stance' },
     ['Innin']    = { role = 'buff', pick_one = 'nin_stance' },
+    -- Past 75, each its own tool (LSB's spell_list), Shikanofuda standing in: Gekka (88) and Yain (91), enmity up or
+    -- down, one at a time (each takes the other off); Myoshu (85) Subtle Blow, Migawari (88), Kakka (93) Store TP.
+    ['Gekka']    = { role = 'buff', pick_one = 'nin_enmity', status = 'Enmity Boost', tool = 8803 },  -- Ranka
+    ['Yain']     = { role = 'buff', pick_one = 'nin_enmity', status = 'Pax', tool = 8804 },  -- Furusumi
+    ['Myoshu']   = { role = 'buff', status = 'Subtle Blow Plus', tool = 2642 },  -- Kabenro
+    ['Migawari'] = { role = 'buff', tool = 2970 },  -- Mokujin
+    ['Kakka']    = { role = 'buff', status = 'Store TP', tool = 2644 },  -- Ryuno
     ['Sange']    = { role = 'buff', gate = 'combat', ammo = SHURIKEN },  -- Daken then throws the shuriken worn
 
     -- buff: Dancer ------------------------------------------------------------------
@@ -376,6 +442,26 @@ local K = {
     ['Boost']      = { role = 'buff', status = false },
     ['Avatar\'s Favor'] = { role = 'buff', pet = true, learn = { [SMN] = 55 } },
     ['Shining Ruby']    = { role = 'buff', pet = { 'Carbuncle' }, learn = { [SMN] = 24 } },
+    -- The other avatars' Blood Pact: Ward buffs, on your party around the avatar, each with its avatar out (LSB's
+    -- abilities.sql levels). Ecliptic Growl raises every stat; Ecliptic Howl, Dream Shroud and Heavenward Howl
+    -- give two statuses each, which way round the moon decides. Hastega, the pact (the spell of that name is no
+    -- player's): Hastega II its second tier.
+    ['Aerial Armor']     = { role = 'buff', pet = { 'Garuda' }, status = 'Blink', learn = { [SMN] = 25 } },
+    ['Frost Armor']      = { role = 'buff', pet = { 'Shiva' }, status = 'Ice Spikes', learn = { [SMN] = 28 } },
+    ['Rolling Thunder']  = { role = 'buff', pet = { 'Ramuh' }, status = 'Enthunder', learn = { [SMN] = 31 } },
+    ['Crimson Howl']     = { role = 'buff', pet = { 'Ifrit' }, status = 'Warcry', learn = { [SMN] = 38 } },
+    ['Lightning Armor']  = { role = 'buff', pet = { 'Ramuh' }, status = 'Shock Spikes', learn = { [SMN] = 42 } },
+    ['Ecliptic Growl']   = { role = 'buff', pet = { 'Fenrir' }, status = { 80, 119 }, learn = { [SMN] = 43 } },  -- STR Boost
+    ['Earthen Ward']     = { role = 'buff', pet = { 'Titan' }, status = 'Stoneskin', learn = { [SMN] = 46 } },
+    ['Hastega']          = { role = 'buff', kind = 'pet', pet = { 'Garuda' }, status = 'Haste', learn = { [SMN] = { 48, 99 } } },
+    ['Noctoshield']      = { role = 'buff', pet = { 'Diabolos' }, status = 'Phalanx', learn = { [SMN] = 49 } },
+    ['Ecliptic Howl']    = { role = 'buff', pet = { 'Fenrir' }, status = { 'Accuracy Boost', 'Evasion Boost' }, learn = { [SMN] = 54 } },
+    ['Dream Shroud']     = { role = 'buff', pet = { 'Diabolos' }, status = { 'Magic Atk. Boost', 'Magic Def. Boost' },
+                             learn = { [SMN] = 56 } },
+    ['Earthen Armor']    = { role = 'buff', pet = { 'Titan' }, learn = { [SMN] = 82 } },
+    ['Inferno Howl']     = { role = 'buff', pet = { 'Ifrit' }, status = 'Enfire', learn = { [SMN] = 88 } },
+    ['Heavenward Howl']  = { role = 'buff', pet = { 'Fenrir' }, status = { 'Endrain', 'Enaspir' }, learn = { [SMN] = 96 } },
+    ['Soothing Current'] = { role = 'buff', pet = { 'Leviathan' }, status = 'Curing Conduit', learn = { [SMN] = 99 } },
     ['Spirit Bond']     = { role = 'buff', gate = 'combat', pet = true },
     ['Hasso']  = { role = 'buff', pick_one = 'sam_stance' },
     ['Seigan'] = { role = 'buff', pick_one = 'sam_stance' },
@@ -389,18 +475,27 @@ local K = {
     ['Velocity Shot'] = { role = 'buff', gate = 'combat', main_only = true },
     -- Spur: Store TP for a jug pet, on the pet (nothing to read on you), and only while it fights.
     ['Spur'] = { role = 'buff', gate = 'combat', pet = JUGS, pet_fights = true, status = false },
+    -- Mantra (MNK 75): max HP up on your party around you. Killer Instinct (BST 75): your pet's killer effect on
+    -- your party around you, with a pet out.
+    ['Mantra']          = { role = 'buff', gate = 'combat', status = 'Max HP Boost' },
+    ['Killer Instinct'] = { role = 'buff', gate = 'combat', pet = true },
 }
 
 -- Pick-one groups whose members each show the status named like them: the key, then its members.
 -- Enspells and storms can follow the sky (`match`, core/sky.lua).
 local MATCH = { enspell = 'element', storm = 'weather' }
+-- A storm II (SCH, 100 job points) shows a status of its own, 589-596, named as the storm's (178-185), whose
+-- lower id a name gives: each storm row takes both, either one counting.
+local STORM_II = { Firestorm = 589, Hailstorm = 590, Windstorm = 591, Sandstorm = 592, Thunderstorm = 593,
+                   Rainstorm = 594, Aurorastorm = 595, Voidstorm = 596 }
 for key, names in pairs({
     enspell = { 'Enfire', 'Enblizzard', 'Enaero', 'Enstone', 'Enthunder', 'Enwater' },
     spikes = { 'Blaze Spikes', 'Ice Spikes', 'Shock Spikes' },
     storm = { 'Sandstorm', 'Rainstorm', 'Windstorm', 'Firestorm', 'Hailstorm', 'Thunderstorm', 'Voidstorm', 'Aurorastorm' },
 }) do
     for _, name in ipairs(names) do
-        K[name] = { role = 'buff', pick_one = key, duration = key == 'storm' and 180 or nil, match = MATCH[key] }
+        K[name] = { role = 'buff', pick_one = key, duration = key == 'storm' and 180 or nil, match = MATCH[key],
+                    status = STORM_II[name] and { name, STORM_II[name] } }
     end
 end
 
@@ -424,6 +519,8 @@ for _, name in ipairs({
     'Sentinel', 'Holy Circle', 'Arcane Circle', 'Last Resort', 'Souleater', 'Consume Mana',
     'Diabolic Eye', 'Ancient Circle', 'Sharpshot', 'Unlimited Shot', 'Flashy Shot', 'Stealth Shot',
     'Warding Circle', 'Third Eye', 'Swordplay', 'Restraint', 'Saboteur', 'Double Shot', 'Issekigan',
+    -- past 75 (Sacrosanctity and One for All on your party around you)
+    'Formless Strikes', 'Sacrosanctity', 'Palisade', 'Decoy Shot', 'Hover Shot', 'Triple Shot', 'One for All',
 }) do
     K[name] = { role = 'buff', gate = 'combat' }
 end
@@ -437,6 +534,19 @@ for name, status in pairs({
 end
 K['Absorb-Attri'] = { role = 'buff', pick_one = 'absorb', status = false }
 K['Absorb-TP']    = { role = 'buff', pick_one = 'absorb', status = false }
+
+-- Gain- spells (RDM 81-99): a stat boost on you, and Boost- spells (WHM 81-99) the same on your party around you;
+-- one at a time (a new one takes the last one's place, LSB's enhancing_spell.lua). Retail shows it as 119-125, LSB
+-- as the lower "STR Boost"... (80-86): either counts. Boost-'s group isn't "Boost", Monk's ability. Since a Boost-
+-- would strip a member's other stat boost (a Red Mage's Gain), any one on them counts as up (`others`).
+local STAT_BOOSTS = { 80, 81, 82, 83, 84, 85, 86, 119, 120, 121, 122, 123, 124, 125 }
+for name, status in pairs({
+    STR = { 80, 119 }, DEX = { 81, 120 }, VIT = { 82, 121 }, AGI = { 83, 122 },
+    INT = { 84, 123 }, MND = { 85, 124 }, CHR = { 86, 125 },
+}) do
+    K['Gain-' .. name] = { role = 'buff', pick_one = 'gain', status = status, duration = 300 }
+    K['Boost-' .. name] = { role = 'buff', pick_one = 'stat_boost', status = status, others = STAT_BOOSTS, duration = 300 }
+end
 
 -- The job modules' own rows (core/jobs.lua).
 for _, rows in jobs.each('knowledge') do
