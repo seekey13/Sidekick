@@ -2,11 +2,12 @@
     Rune Fencer: runes. The eight share one 5s recast and stand together, as many
     as your RUN level allows (run.slots); a new one pushes the oldest out. Under
     Runes (cfg.rune) each set picks a rune per slot, by name ('' for none; the same
-    rune twice keeps two up): Idle, kept up the rest of the time, and one per ward
-    (Vallation, Valiance, Pflug, Battuta, Liement, in priority order). A ready ward (its row on, off
-    recast, not blocked) takes the slots: its runes go up one at a time, then it
-    fires in combat; out of combat its set waits up for the pull. Once it's on
-    recast Idle takes the slots back, and a set with nothing picked takes nothing.
+    rune twice keeps two up): Idle, kept up the rest of the time while its switch
+    (cfg.rune.idle) is on, and one per ward (Vallation, Valiance, Pflug, Battuta,
+    Liement, in priority order). A ready ward (its row on, off recast, not blocked)
+    takes the slots: its runes go up one at a time, then it fires in combat; out of
+    combat its set waits up for the pull. Once it's on recast Idle takes the slots
+    back, and a set with nothing picked or switched off takes nothing.
     Lunge, Swipe, Gambit and Rayke are yours to use: the runes go back up after.
 ]]--
 
@@ -90,6 +91,7 @@ function run.want(g, cat, cfg)
             end
         end
     end
+    if cfg.rune.idle == false then return nil end  -- a file from before the switch has none: on
     local missing = run.missing(slots.picked(cfg.rune, 'idle', runes, n), g.me)
     if missing and can.use(missing, g) then return { action = missing, why = 'idle' } end
 end
@@ -119,20 +121,21 @@ run.knowledge = K
 run.behaviors = { { name = 'rune', run = run.want, before = 'geo', quick = true } }
 
 -- Each set's rune per slot, by name ('' for none): idle_1..3, then vallation_,
--- valiance_ and pflug_. Every slot starts empty.
-run.settings = { rune = { on = true } }
+-- valiance_ and pflug_. Every slot starts empty. `idle`: Idle's switch (a ward's
+-- is its row's).
+run.settings = { rune = { on = true, idle = true } }
 for _, set in ipairs(run.SETS) do
     for i = 1, run.SLOTS do run.settings.rune[set.key .. '_' .. i] = '' end
 end
 
 -- Sidekick Settings: Runes, for a job with runes (ui/model.lua).
-run.ui = { section = { id = 'rune', title = 'Runes', header = 'Buff', before = 'pet' }, set = {} }
+run.ui = { section = { id = 'rune', title = 'Runes', header = 'Buff', before = 'pet' }, set = { ['rune.idle'] = 'bool' } }
 for _, set in ipairs(run.SETS) do
     for i = 1, run.SLOTS do run.ui.set[slots.path('rune', set.key, i)] = 'name' end
 end
 
--- The view's `rune`: the runes to pick from, and each set's picks: Idle, then each
--- ward you have, with its switch (its row) and whether it's ready; and whether it's shown.
+-- The view's `rune`: the runes to pick from, and each set's picks and switch: Idle (rune.idle), then each
+-- ward you have (its row), with whether it's ready; and whether it's shown.
 function run.ui.view(cat, cfg, g, help)
     local mine, wards = run.actions(cat)
     local lv = util.level(g, run.JOB)
@@ -151,7 +154,7 @@ function run.ui.view(cat, cfg, g, help)
         local w = set.ward and ward[set.ward]
         if not set.ward or w then
             local e = { key = set.key, label = set.label and lang.t(set.label) or lang.name(w.name, w.jp), shows = set.shows, ward = w and w.name,
-                        picks = slots.names(cfg.rune, set.key, run.SLOTS) }
+                        picks = slots.names(cfg.rune, set.key, run.SLOTS), on = cfg.rune.idle ~= false }
             if w then
                 local r = settings.row(cfg, w)
                 e.on = r.on == true

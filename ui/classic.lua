@@ -1169,7 +1169,8 @@ local function roll_body(c)
     end
 end
 
--- 2.9.1's rune rows: Idle Runes, then each ward's checkbox, a drop-down per rune slot (by what the rune does).
+-- 2.9.1's rune rows: Idle Runes, then each ward, each with its checkbox, a drop-down per rune slot (by what the rune
+-- does).
 local function rune_body(c)
     local r = c.view.rune
     local function rune_help(rn) return ('%s: adds %s, resists %s,\nagainst %s.'):format(rn.label, rn.element, rn.resist, rn.ailments) end
@@ -1178,8 +1179,8 @@ local function rune_body(c)
             local changed, on = check(set.label .. '##sk_rune_' .. set.key, set.on)
             if changed then c.act.row(set.ward, on) end
         else
-            imgui.AlignTextToFramePadding()
-            text('Idle Runes')
+            local changed, on = check('Idle Runes##sk_rune_idle', set.on)
+            if changed then c.act.set('rune.idle', on) end
         end
         tip(TIP.runes)
         for i = 1, r.slots do
