@@ -182,6 +182,8 @@ local function availability(acts, r, g)
                 if ok then return true, lang.f('equips %s', lang.name(it.en, it.jp)), lang.name(a.name, a.jp) end
             end
             if w then wait = math.min(wait or w, w) else reason = reason or why end
+            -- A buff row on Auto (best) waits out its best tier's recast, but one that falls back (behaviors/buff.lua).
+            if w and not r.pick and a.role == 'buff' and not a.falls_back then break end
         end
     end
     if wait then return false, lang.f('recast %ds', math.ceil(wait)) end

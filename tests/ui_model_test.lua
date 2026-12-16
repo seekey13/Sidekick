@@ -324,6 +324,15 @@ test('availability: the shortest recast, then MP, combat only', function ()
     eq(row(build(whm, nil, fake.snap({}, { combat = true })), 'revive', 'Raise').avail, 'idle only')
 end)
 
+test('a buff row on Auto (best) shows its best tier\'s recast, not a lower tier ready; short on MP, the lower tier', function ()
+    local r = row(build(whm, nil, fake.snap({}, nil, { ['Protect IV'] = 4 })), 'buff', 'Protect')
+    eq({ r.ready, r.avail, r.action }, { false, 'recast 4s', nil })
+    local g = fake.snap({})
+    g.me.mp = 50  -- Protect IV takes 65
+    r = row(build(whm, nil, g), 'buff', 'Protect')
+    eq({ r.ready, r.action }, { true, 'Protect III' })
+end)
+
 test('a picked tier is the one checked; a pick the job lost says so', function ()
     local cfg = settings.defaults()
     cfg.rows.Protect = { on = true, pick = 'Protect II' }
