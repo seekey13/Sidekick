@@ -117,6 +117,17 @@ test('a ready ward takes the slots: its runes up, then it fires in combat only',
         'on recast, Idle takes the slots back')
 end)
 
+test('Idle\'s switch off: its runes don\'t go, a ward\'s set still does; a file from before the switch keeps Idle on', function ()
+    local cfg = cfg_with({ idle = { 'Ignis' }, vallation = { 'Tellus' } })
+    cfg.rune.idle = false
+    eq(select(2, decide(snap(), cfg)).why, 'for Vallation')
+    local recast = { Vallation = 120, Valiance = 300, Pflug = 180 }
+    eq(decide(snap({ [TELLUS] = 1 }, nil, recast), cfg), nil, 'the ward on recast: Idle stays out')
+    cfg.rune.idle = nil
+    eq(decide(snap({ [TELLUS] = 1 }, nil, recast), cfg), '/ja "Ignis" <me>')
+    eq(settings.defaults().rune.idle, true)
+end)
+
 test('a ward\'s set waits out the runes\' shared recast rather than letting Idle in', function ()
     local cfg = cfg_with({ idle = { 'Ignis' }, vallation = { 'Tellus' } })
     eq(decide(snap({ [IGNIS] = 1 }, nil, { Tellus = 3, Ignis = 3 }), cfg), nil)
@@ -185,7 +196,9 @@ test('model: Runes under Buff, Idle then each ward with its switch, its readines
     eq(section(v, 'rune').header, 'Buff')
     eq({ v.rune.slots, #v.rune.runes, v.rune.runes[1] }, { 3, 3, { name = 'Ignis', label = 'Ignis', element = 'Fire', resist = 'Ice', ailments = 'Paralyze / Bind' } })
     local idle, vallation, valiance = v.rune.sets[1], v.rune.sets[2], v.rune.sets[3]
-    eq({ idle.key, idle.label, idle.shows, idle.ward, idle.picks }, { 'idle', 'Idle', 'element', nil, { 'Ignis', 'Gelus', '' } })
+    eq({ idle.key, idle.label, idle.shows, idle.ward, idle.on, idle.picks }, { 'idle', 'Idle', 'element', nil, true, { 'Ignis', 'Gelus', '' } })
+    cfg.rune.idle = false
+    eq(view(snap(), nil, cfg).rune.sets[1].on, false, 'Idle\'s switch is rune.idle')
     eq({ vallation.ward, vallation.shows, vallation.on, vallation.ready, vallation.avail }, { 'Vallation', 'resist', true, true, 'ready' })
     eq({ valiance.ready, valiance.avail }, { false, 'recast 30s' })
     eq(v.rune.sets[4].shows, 'ailments')

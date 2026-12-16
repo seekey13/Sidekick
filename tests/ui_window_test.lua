@@ -2519,6 +2519,21 @@ test('Classic: an enspell or storm row\'s list has Auto first; picking a tier le
     eq({ err, err2, matched, enspell, bar, cfg.rows.storm }, { nil, nil, true, true, false, { on = false, pick = 'Hailstorm' } })
 end)
 
+test('Classic: Idle Runes has its checkbox, as each ward', function ()
+    local classic = themes.get('classic')
+    local was_shown = settings_shown
+    local run = fake.catalog(22, 75, 4, 37, { 'Ignis', 'Vallation' })
+    local cfg = settings.defaults()
+    local st = status({ settings = true })
+    local g = snap(); g.main = 22
+    handlers.CollapsingHeader = function () return true end  -- the fake's headers are shut: open them, here alone
+    local err = draw(classic.ui, cfg, st, { ['Idle Runes##sk_rune_idle'] = true }, model.build(g, run, cfg, st, NAMES))
+    local ward = has(frame.args.Checkbox, 'Vallation##sk_rune_vallation')
+    handlers.CollapsingHeader = nil
+    render(settings.defaults(), status({ settings = was_shown }))
+    eq({ err, cfg.rune.idle, ward }, { nil, false, true })
+end)
+
 test('Classic: Resource Recovery aims Devotion, Lowest MP for no one in particular, only for a job with it', function ()
     local classic = themes.get('classic')
     local was_shown = settings_shown
@@ -2712,7 +2727,7 @@ test('RUN: Runes under Buff: a line per set, a rune per slot by what it does, ea
     eq(tipped('Ignis: adds Fire, resists Ice, against Paralyze / Bind.'), true)
     render(cfg, st, on('Buff'), view())
     eq({ button('##sk_rune_idle_1'), button('##sk_rune_idle_3'), drew('Idle') }, { true, true, true })  -- three slots
-    -- A ward's line is an ability's: its name once at the left, then whether it's ready, then its switch at the right.
+    -- A set's line is an ability's: its name once at the left, then whether a ward is ready, then its switch at the right.
     local name_x, ready_x = {}, {}
     for _, d in ipairs(calls('AddText')) do
         if d.args[5] == 'Vallation' then name_x[#name_x + 1] = d.args[3][1] end
@@ -2722,8 +2737,10 @@ test('RUN: Runes under Buff: a line per set, a rune per slot by what it does, ea
     local ready = ready_x[#ready_x]
     eq({ #name_x, name_x[1] == at('Idle')[1], ready ~= nil }, { 1, true, true }, 'its name once, where Idle\'s is')
     eq({ name_x[1] < ready, ready < sw[1], sw[1] }, { true, true, other[1] }, 'then ready, then its switch at the right')
-    eq(render(cfg, st, on('Buff', { ['Pflug##sk_rune_pflug'] = true, ['Runes##sk_on_rune'] = true }), view()), 2)
-    eq({ cfg.rows.Pflug.on, cfg.rune.on }, { false, false })
+    eq(box('Idle##sk_rune_idle')[1], other[1], 'Idle\'s switch too')
+    eq(render(cfg, st, on('Buff', { ['Pflug##sk_rune_pflug'] = true, ['Idle##sk_rune_idle'] = true,
+        ['Runes##sk_on_rune'] = true }), view()), 3)
+    eq({ cfg.rows.Pflug.on, cfg.rune.idle, cfg.rune.on }, { false, false, false })
     cfg.rune.idle_2 = 'Lux'
     render(cfg, st, on('Buff'), view())
     eq({ button('##sk_rune_idle_2'), tipped('Lux (not available)\nEach rune by the element') }, { true, true })  -- cut to fit, whole on hover
