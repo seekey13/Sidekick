@@ -195,7 +195,10 @@ test('past 75, Scholar, Rune Fencer, Dark Knight: their buffs, Drain III, Endark
     local up, down = find(sch, 'Animus Augeo'), find(sch, 'Animus Minuo')
     eq({ up.pick_one, up.status, down.pick_one, down.status }, { 'animus', { 289 }, 'animus', { 291 } })
     local em = find(sch, 'Embrava')
-    eq({ em.role, em.requires, em.status }, { 'buff', { 377 }, { 228 } })  -- only under Tabula Rasa
+    eq({ em.role, em.requires, em.status, em.mpp }, { 'buff', { 377 }, { 228 }, 20 })  -- only under Tabula Rasa
+    -- A storm II (100 job points) shows a status of its own named as the storm I's, whose lower id a name gives.
+    eq({ find(sch, 'Sandstorm').status, find(sch, 'Sandstorm II').status, find(sch, 'Voidstorm II').status },
+       { { 181, 592 }, { 181, 592 }, { 185, 596 } })
     local run = maxed(22, { 'One for All', 'Battuta', 'Liement' })
     eq({ find(run, 'Crusade').status, find(run, 'Crusade').role }, { { 289 }, 'buff' })
     eq({ find(run, 'One for All').gate, find(run, 'One for All').status }, { 'combat', { 538 } })

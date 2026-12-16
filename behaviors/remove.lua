@@ -68,7 +68,7 @@ end
 -- (Spring Water, Soothing Ruby) within its area of the pet, as a pet's area heal (behaviors/heal.lua).
 local function around(a, u, g)
     if not can.in_party(u) then return false end
-    if a.pet then return g.pet ~= nil and can.dist(g.pet, u) <= can.yalms(a.area) end
+    if a.pet then return can.near_pet(a, g, u) end
     return can.near(u, ESUNA_RADIUS)
 end
 

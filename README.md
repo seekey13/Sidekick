@@ -155,13 +155,13 @@ Keeps your chosen **maneuvers** up while the automaton is out, skipping them und
 <details>
 <summary><b>Rune Fencer</b></summary>
 
-Keeps your chosen **runes** up with separate sets for idle, **Vallation**, **Valiance** and **Pflug** (and past 75, retail, **Battuta** and **Liement**), firing wards in combat. An **Embolden** chip boosts enhancing spells. Crusade and, past 75, One for All are buffs.
+Keeps your chosen **runes** up with separate sets for idle, **Vallation**, **Valiance**, **Pflug** and **Battuta** (and past 75, retail, **Liement**), firing wards in combat. An **Embolden** chip boosts enhancing spells. Crusade and, past 75, One for All are buffs.
 </details>
 
 <details>
 <summary><b>Scholar</b></summary>
 
-Handles **Light/Dark Arts** and Addendum automatically, fires **stratagems** (Penury, Celerity, Perpetuance, Accession, Tranquility...) just before the spells you tag, buffs and heals alike. Each heal has its own: tag Cure IV with Penury to halve its MP and leave Cure II without it, or a Curaga or Regen with Tranquility to lower its enmity, Celerity to cast it faster or Rapture to heal more. It can save the last charge for emergency healing. Choose **Auto** at the top of your storm's list and it casts the storm matching the zone's weather, going back to the last storm you picked when there's no elemental weather. Past 75 (retail), Adloquium, Animus Augeo or Minuo (one at a time) and Embrava (only while Tabula Rasa is up) are buffs.
+Handles **Light/Dark Arts** and Addendum automatically, fires **stratagems** (Penury, Celerity, Perpetuance, Accession, Tranquility...) just before the spells you tag, buffs and heals alike. Each heal has its own: tag Cure IV with Penury to halve its MP and leave Cure II without it, or a Curaga or Regen with Tranquility to lower its enmity, Celerity to cast it faster or Rapture to heal more. It can save the last charge for emergency healing. Choose **Auto** at the top of your storm's list and it casts the storm matching the zone's weather, going back to the last storm you picked when there's no elemental weather. Embrava is a buff while Tabula Rasa is up and you have the 20% of your max MP it costs, and past 75 (retail) Adloquium and Animus Augeo or Minuo (one at a time) are too.
 </details>
 
 <details>
@@ -175,7 +175,7 @@ Choose **Auto** at the top of your enspell's list and it casts the enspell your 
 
 White Mage, Paladin, Summoner, Dragoon and the rest are handled by the shared engine: Divine Seal and Martyr, Divine Caress before a -na spell (opt-in, under Debuff removal), Mana Wall, Convert, Majesty and Chivalry, Healing Ruby, Spirit Link and more, all read from the game.
 
-White Mage heals with Cura too (from 40), and past 75 (retail) keeps up the Boost spell you pick (one at a time, under **Stat boost**) and Sacrosanctity. Summoner takes MP from a spirit with Elemental Siphon, and with an avatar out uses its healing, removal and buff wards (Whispering Wind, Spring Water, Hastega, Earthen Ward, Noctoshield...) as it does Carbuncle's. Past 75 (retail): Dark Knight's Endark and Drain III, Monk's Mantra and Formless Strikes, Paladin's Palisade, Ranger's Decoy Shot and Hover Shot, and a Beastmaster's Killer Instinct with a pet out.
+White Mage heals with Cura too (from 40), and past 75 (retail) keeps up the Boost spell you pick (one at a time, under **Stat boost**) and Sacrosanctity. Summoner takes MP from a spirit with Elemental Siphon, and with an avatar out uses its healing, removal and buff wards (Whispering Wind, Spring Water, Hastega, Earthen Ward, Noctoshield...) as it does Carbuncle's. Monk's Mantra and Formless Strikes and a Beastmaster's Killer Instinct (with a pet out) are combat buffs, at 75 with merits. Past 75 (retail): Dark Knight's Endark and Drain III, Paladin's Palisade, Ranger's Decoy Shot and Hover Shot.
 </details>
 
 ## Configuration

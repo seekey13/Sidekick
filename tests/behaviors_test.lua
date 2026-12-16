@@ -511,6 +511,40 @@ test('removal: an avatar\'s area removal reaches your party around the avatar, n
     eq({ decide(g, nil, smn) }, { nil, 'nothing to do' })  -- Leviathan's alone
 end)
 
+test('buffs: an avatar\'s ward goes for your party around the avatar; Killer Instinct, needing a pet, around you',
+        function ()
+    local SMN, BST, HASTE = 15, 9, 33
+    local smn = fake.catalog(SMN, 75, nil, 0, { 'Hastega' })
+    local cfg = settings.defaults()
+    cfg.rows.Hastega = { on = true }
+    local function at(me, pet)  -- A at the origin, you and Garuda where given
+        local g = snap({ { name = 'A', dist = me[1] } },
+                       { main = SMN, main_lv = 75, sub_lv = 0, pet = { name = 'Garuda', hpp = 100, pos = pet } })
+        g.me.pos, g.me.buffs[HASTE] = me, true
+        return g
+    end
+    eq(decide(at({ 50, 0, 0 }, { 0, 0, 0 }), cfg, smn), '/pet "Hastega" <me>')  -- Garuda by A, far from you
+    eq({ decide(at({ 50, 0, 0 }, { 50, 0, 0 }), cfg, smn) }, { nil, 'nothing to do' })  -- Garuda by you, far from A
+    eq(decide(at({ 5, 0, 0 }, { 5, 0, 0 }), cfg, smn), '/pet "Hastega" <me>')
+    local bst = fake.catalog(BST, 75, nil, 0, { 'Killer Instinct' })
+    cfg.rows['Killer Instinct'] = { on = true }
+    local g = snap({ { name = 'A' } }, { main = BST, main_lv = 75, sub_lv = 0, combat = true,
+                                         pet = { name = 'Tiger', hpp = 100, pos = { 50, 0, 0 } } })
+    eq(decide(g, cfg, bst), '/ja "Killer Instinct" <me>')
+end)
+
+test('buffs: Embrava, under Tabula Rasa, waits for the 20% of your max MP the server charges', function ()
+    local SCH, TABULA_RASA = 20, 377
+    local sch = fake.catalog(SCH, 75, nil, 0)
+    local cfg = settings.defaults()
+    cfg.rows.Embrava = { on = true, targets = { [0] = true } }
+    local g = snap({}, { main = SCH, main_lv = 75, sub_lv = 0 })
+    g.me.buffs[TABULA_RASA], g.me.mpp = true, 19
+    eq({ decide(g, cfg, sch) }, { nil, 'nothing to do' })
+    g.me.mpp = 20
+    eq(decide(g, cfg, sch), '/ma "Embrava" 1')
+end)
+
 test('items: a status left on still makes the Ointment a gamble', function ()
     local blm, cfg = fake.catalog(BLM, 75, nil, 0), settings.defaults()
     for _, k in ipairs({ 'Remedy Ointment', 'Remedy' }) do cfg.rows[k] = { on = true } end

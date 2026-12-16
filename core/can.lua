@@ -64,6 +64,9 @@ function can.dist(a, b)
     return math.sqrt(dx * dx + dy * dy + dz * dz)
 end
 
+-- Whether `u` is within the area of your pet's move `a`, which goes off around the pet (a ward, Spring Water).
+function can.near_pet(a, g, u) return g.pet ~= nil and can.dist(g.pet, u) <= can.yalms(a.area) end
+
 -- Whether `u` is within `radius` yalms of you: you always are, one not drawn never.
 function can.near(u, radius) return u.kind == 'self' or (u.dist or math.huge) <= radius end
 
@@ -150,7 +153,7 @@ end
 function can.use(a, g)
     if a.kind == 'ma' and g.silenced then return false, 'silenced' end
     if (a.kind == 'ja' or a.kind == 'pet') and g.amnesia then return false, 'amnesia' end
-    if (a.mp or 0) > g.me.mp then return false, 'MP' end
+    if (a.mp or 0) > g.me.mp or a.mpp and (g.me.mpp or 0) < a.mpp then return false, 'MP' end
     if can.tp(a, g) > g.me.tp then return false, 'TP' end
     if a.ammo and not util.contains(a.ammo, g.ammo) then return false, 'no ammo' end
     if a.tool and can.tools(a, g) == 0 then return false, 'no tools' end

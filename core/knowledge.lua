@@ -41,6 +41,8 @@
     spends_tp  turns all your TP into MP (Chivalry): only from recover.min_tp up
     ammo       item ids, one of which must be in your ammo slot (pet food, oils, shuriken)
     tool       the ninja tool item a cast spends from your inventory (jobs/nin.lua)
+    mpp        your MP, as a % of your max, a cast needs: the server charges that share of max MP
+               where the DAT says 1, which the client checks (Embrava's 20%: LSB's battleutils)
     last_shadow the status that shows one shadow left (Utsusemi, jobs/nin.lua)
     falls_back a buff row on Auto (best) casts a lower tier while the best is on recast (Utsusemi:
                Ichi while Ni recasts; Tonko and Monomi, whose Invisible and Sneak have no potency
@@ -182,11 +184,11 @@ local K = {
     -- ~230 skill and two runes on ~60.
     ['Vivacious Pulse']   = { role = 'heal', potency = { 185 } },
     ['Healing Ruby']      = { role = 'heal', wakes = true, pet = { 'Carbuncle' }, potency = { 250, 250 }, learn = { [SMN] = { 1, 65 } } },
-    -- Whispering Wind, Spring Water: 16 + 2.5 x, and 47 + 3 x (by the ward's TP), the avatar's level (LSB): ~200 at 75.
-    -- Only Spring Water wakes, and it clears Slow half the time besides.
+    -- Whispering Wind, Spring Water: 16 + 2.5 x, and 47 + 3 x (more with the ward's TP), the avatar's level (LSB):
+    -- ~200 and ~270 at 75. Only Spring Water wakes, and it clears Slow half the time besides.
     ['Whispering Wind']   = { role = 'heal', pet = { 'Garuda' }, potency = { 200 }, learn = { [SMN] = 36 } },
     ['Spring Water']      = {
-        { role = 'heal', wakes = true, pet = { 'Leviathan' }, potency = { 200 }, learn = { [SMN] = 47 } },
+        { role = 'heal', wakes = true, pet = { 'Leviathan' }, potency = { 270 }, learn = { [SMN] = 47 } },
         { role = 'remove', pet = { 'Leviathan' }, learn = { [SMN] = 47 },
           removes = { 'Poison', 'Blindness', 'Paralysis', 'Silence', 'Petrification', 'Disease' } },
     },
@@ -316,12 +318,12 @@ local K = {
     -- Crusade (RUN 56): enmity up on you. Endark and Endark II (DRK 85, 100 job points): one status for both.
     ['Crusade']   = { role = 'buff', status = 'Enmity Boost', duration = 300 },
     ['Endark']    = { role = 'buff', status = 'Endark', duration = 180 },
-    -- Scholar's party buffs past 75: Adloquium (88) Regain; Animus Augeo and Minuo (85) enmity up or down, one at a
-    -- time; Embrava only under Tabula Rasa.
+    -- Scholar's party buffs: Adloquium (88) Regain; Animus Augeo and Minuo (85) enmity up or down, one at a time;
+    -- Embrava (5) only under Tabula Rasa, and only with the 20% of your max MP the server charges for it.
     ['Adloquium']    = { role = 'buff', status = 'Regain' },
     ['Animus Augeo'] = { role = 'buff', pick_one = 'animus', status = 'Enmity Boost' },
     ['Animus Minuo'] = { role = 'buff', pick_one = 'animus', status = 'Enmity Down' },
-    ['Embrava']      = { role = 'buff', requires = 'Tabula Rasa', duration = 90 },
+    ['Embrava']      = { role = 'buff', requires = 'Tabula Rasa', mpp = 20, duration = 90 },
     ['Stoneskin'] = { role = 'buff' },
     ['Blink']     = { role = 'buff' },
     ['Aquaveil']  = { role = 'buff' },
@@ -479,13 +481,18 @@ local K = {
 -- Pick-one groups whose members each show the status named like them: the key, then its members.
 -- Enspells and storms can follow the sky (`match`, core/sky.lua).
 local MATCH = { enspell = 'element', storm = 'weather' }
+-- A storm II (SCH, 100 job points) shows a status of its own, 589-596, named as the storm's (178-185), whose
+-- lower id a name gives: each storm row takes both, either one counting.
+local STORM_II = { Firestorm = 589, Hailstorm = 590, Windstorm = 591, Sandstorm = 592, Thunderstorm = 593,
+                   Rainstorm = 594, Aurorastorm = 595, Voidstorm = 596 }
 for key, names in pairs({
     enspell = { 'Enfire', 'Enblizzard', 'Enaero', 'Enstone', 'Enthunder', 'Enwater' },
     spikes = { 'Blaze Spikes', 'Ice Spikes', 'Shock Spikes' },
     storm = { 'Sandstorm', 'Rainstorm', 'Windstorm', 'Firestorm', 'Hailstorm', 'Thunderstorm', 'Voidstorm', 'Aurorastorm' },
 }) do
     for _, name in ipairs(names) do
-        K[name] = { role = 'buff', pick_one = key, duration = key == 'storm' and 180 or nil, match = MATCH[key] }
+        K[name] = { role = 'buff', pick_one = key, duration = key == 'storm' and 180 or nil, match = MATCH[key],
+                    status = STORM_II[name] and { name, STORM_II[name] } }
     end
 end
 
