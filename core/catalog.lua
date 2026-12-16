@@ -110,11 +110,20 @@ function catalog.durations(res, K)
     return out, songs
 end
 
+-- Whether a job at `level`, with `jp` job points spent on it, meets a spell's level `need`. Past 99 the DAT's
+-- level is job points spent, at 99 (Ashita.h's LevelRequired: Refresh III and Temper II at 1200).
+local MAX_LEVEL = 99
+local function meets(need, level, jp)
+    if not need then return false end
+    if need > MAX_LEVEL then return level >= MAX_LEVEL and (jp or 0) >= need end
+    return need <= level
+end
+
 -- Which job lets the player cast this spell now: 'main', 'sub', or nil.
 -- Also whether it hangs on SCH's Addendum (only castable through SCH).
 local function spell_source(s, p)
-    local main_ok = s.lv[p.main] and s.lv[p.main] <= p.main_lv
-    local sub_ok = p.sub and s.lv[p.sub] and s.lv[p.sub] <= p.sub_lv
+    local main_ok = meets(s.lv[p.main], p.main_lv, p.jp_spent)
+    local sub_ok = p.sub and meets(s.lv[p.sub], p.sub_lv)
     if not (main_ok or sub_ok) then return nil end
     local addendum = bit.band(s.req, 4) ~= 0
         and not ((main_ok and p.main ~= SCH) or (sub_ok and p.sub ~= SCH))
@@ -126,6 +135,7 @@ end
 --   res    { spells, abilities, statuses, items = { [id] = { en, jp } } or nil }
 --          from core/resources.lua or tests/data
 --   player { main, main_lv, sub, sub_lv, has_spell(id), has_ability(id),
+--            jp_spent = job points spent on the main job (nil: none), for spells past level 99,
 --            set_spells = { [id] = true } or nil: the blue magic set; nil takes every one learned }
 --   K      core/knowledge.lua
 -- Returns a list of actions, one per use, sorted by kind then id; items last.
@@ -146,8 +156,8 @@ function catalog.build(res, player, K)
                 out[#out + 1] = {
                     kind = kind, id = id, name = row.en, jp = row.jp, family = family, tier = tier,
                     role = use.role, label = use.label, note = use.note,
-                    status = ids(status, idx, row.en),
-                    removes = ids(use.removes, idx, row.en),
+                    status = ids(status, idx, row.en), others = ids(use.others, idx, row.en),
+                    removes = ids(use.removes, idx, row.en), one_of = use.one_of, shared = use.shared,
                     blocked_by = ids(use.blocked_by, idx, row.en),
                     requires = addendum and ADDENDUM[row.type] or ids(use.unbridled and UNBRIDLED or use.requires, idx, row.en),
                     unbridled = use.unbridled,
@@ -160,7 +170,7 @@ function catalog.build(res, player, K)
                     wakes = use.wakes, trance = use.trance, gives = use.gives, gate = use.gate, pick_one = use.pick_one,
                     match = use.match,
                     costs_hp = use.costs_hp, swaps = use.swaps, spends_tp = use.spends_tp,
-                    ammo = use.ammo, pet_range = use.pet_range, tool = use.tool, last_shadow = use.last_shadow, falls_back = use.falls_back,
+                    ammo = use.ammo, pet_range = use.pet_range, tool = use.tool, mpp = use.mpp, last_shadow = use.last_shadow, falls_back = use.falls_back,
                     applies = use.applies, spreads = use.spreads, cost = use.cost, heals = use.heals, heal = use.heal, addendum = addendum or nil,
                     lucky = use.lucky, unlucky = use.unlucky, luopan = use.luopan, decide = use.decide, rune = use.rune,
                     priority = use.priority or 0, pet = use.pet, travel = use.travel, mob_skill = use.mob_skill,

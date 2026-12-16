@@ -1,7 +1,8 @@
 --[[
     Ninja: the tools ninjutsu spend, and recasting Utsusemi at its last shadow.
-    Utsusemi, Tonko and Monomi each take one of their own tool (knowledge's `tool`)
-    from your inventory, never a wardrobe; on a NIN main job a Shikanofuda stands in
+    Utsusemi, Tonko and Monomi, and past 75 Gekka, Yain, Myoshu, Migawari and Kakka,
+    each take one of their own tool (knowledge's `tool`) from your inventory, never a
+    wardrobe; on a NIN main job a Shikanofuda stands in
     for any of them (LSB's battleutils::HasNinjaTool). With neither the server
     refuses the cast, so the row waits ('no tools': nin.tools, for can.tools). With
     buff.one_shadow Utsusemi is recast while its last shadow is up (nin.renew, for

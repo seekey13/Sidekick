@@ -43,7 +43,8 @@ ja.words = {
     ['None'] = 'なし', ['keep up'] = '維持', ['Duration'] = '効果時間', ['Effect'] = '効果',
     -- a pick-one group's name, when it's too many spells to list
     ['Barelement'] = 'バ系（属性）', ['Barstatus'] = 'バ系（状態異常）', ['Enspell'] = 'エン系', ['Storm'] = '陣',
-    ['Absorb'] = 'アブゾ系', ['Indi'] = 'インデ系', ['Geo debuff'] = '風水（弱体）',  -- 'Geo' is the behavior's, above
+    ['Absorb'] = 'アブゾ系', ['Gain'] = 'ゲイン系', ['Stat boost'] = 'ブースト系', ['Indi'] = 'インデ系',
+    ['Geo debuff'] = '風水（弱体）',  -- 'Geo' is the behavior's, above
     -- what a modifier does
     ['half the MP'] = '消費MP半減', ['half the casting time'] = '詠唱時間半減', ['longer duration'] = '効果時間延長',
     ['heals half as much again'] = '回復量1.5倍', ['less enmity'] = '敵対心軽減',
@@ -62,7 +63,7 @@ ja.words = {
     ['+Lightning Res.'] = '雷耐性+', ['+Water Res.'] = '水耐性+', ['+Light Res.'] = '光耐性+', ['+Dark Res.'] = '闇耐性+',
     ['+STR'] = 'STR+', ['+DEX'] = 'DEX+', ['+VIT'] = 'VIT+', ['+AGI'] = 'AGI+', ['+INT'] = 'INT+', ['+MND'] = 'MND+',
     ['+CHR'] = 'CHR+', ['++STR'] = 'STR++', ['++DEX'] = 'DEX++', ['++VIT'] = 'VIT++', ['++AGI'] = 'AGI++',
-    ['++INT'] = 'INT++', ['++MND'] = 'MND++', ['++CHR'] = 'CHR++',
+    ['++INT'] = 'INT++', ['++MND'] = 'MND++', ['++CHR'] = 'CHR++', ['-Severe Dmg.'] = '大ダメージ軽減',
     -- what a roll gives
     ['EXP+'] = '経験値+', ['EVA+'] = '回避+', ['ACC+'] = '命中+', ['ATK+'] = '攻撃力+', ['MDEF+'] = '魔法防御力+',
     ['Cure+'] = 'ケアル回復量+', ['PACC+'] = 'ペット命中+', ['SIR-'] = '詠唱中断率-', ['SB+'] = 'モクシャ+',
@@ -70,7 +71,8 @@ ja.words = {
     ['MACC+'] = '魔法命中+', ['DA+'] = 'ダブルアタック+', ['PMAG+'] = 'ペット魔法+', ['DMG Reflect'] = 'ダメージ反射',
     ['MATK+'] = '魔法攻撃力+', ['Regen+'] = 'リジェネ+', ['CMP+'] = 'コンサーブMP+', ['Enhancing+'] = '強化魔法時間+',
     ['MEVA+'] = '魔法回避+', ['Pet Regain & Regen'] = 'ペットのリゲイン・リジェネ', ['Move Speed+'] = '移動速度+',
-    ['Fast Cast+'] = 'ファストキャスト+',
+    ['Fast Cast+'] = 'ファストキャスト+', ['Snapshot+'] = 'スナップショット+', ['Delay-'] = '攻撃間隔-',
+    ['Regain+'] = 'リゲイン+', ['Skillchain+'] = '連携ダメージ+', ['Save TP+'] = 'セーブTP+', ['Counter+'] = 'カウンター+',
     -- elements (runes, maneuvers) and what a rune defends against
     ['Fire'] = '火', ['Ice'] = '氷', ['Wind'] = '風', ['Earth'] = '土', ['Lightning'] = '雷', ['Thunder'] = '雷',
     ['Water'] = '水', ['Light'] = '光', ['Dark'] = '闇', ['Idle'] = '通常時', ['Area'] = '範囲',

@@ -119,6 +119,22 @@ test('buffs: Match casts the tier the sky picks, the pick when none does; off, t
     eq(cast(snap({ weather = RAIN }, { 277 }), enspell_cfg(true)), '/ma "Enwater II" <me>')
 end)
 
+test('buffs: a storm II (100 job points) on you is the storm up, its status named as the storm I\'s', function ()
+    local catalog, K = require('core.catalog'), require('core.knowledge')
+    local sch99 = catalog.build(fake.res, { main = SCH, main_lv = 99, sub_lv = 0, jp_spent = 100,
+        has_spell = function () return true end, has_ability = function () return false end }, K)
+    local cfg = settings.defaults()
+    cfg.rows.storm = { on = true, match = true }
+    local function at99(buffs)
+        local g = snap({ weather = HOT_SPELL }, buffs, SCH)
+        g.main_lv, g.sub, g.sub_lv = 99, nil, 0
+        return g
+    end
+    eq((fake.decide(at99(), sch99, cfg)), '/ma "Firestorm II" 1')
+    eq({ fake.decide(at99({ 589 }), sch99, cfg) }, { nil, 'nothing to do' })  -- Firestorm II
+    eq({ fake.decide(at99({ FIRESTORM }), sch99, cfg) }, { nil, 'nothing to do' })  -- as a Protect IV holds V
+end)
+
 test('buffs: a pick-one row with Match on and nothing picked goes only while the sky matches', function ()
     local cfg = settings.defaults()
     cfg.rows.enspell = { on = true, match = true }

@@ -1,9 +1,11 @@
 --[[
     Debuff removal. For each member carrying something a removal clears, the most
-    specific remover first: a targeted -na spell, then Erase, then Esuna (an area
-    cast on you, clearing on those near you only what you have too), then an item
-    on you (opt-in: they cost gil). A remover only ever on you with no area
-    (Chakra, items) clears only your own; Esuna reaches your party only. A player
+    specific remover first: a targeted -na spell, then Erase, then an area cast on
+    you (Esuna, clearing on those near you only what you have too: knowledge's
+    `shared`; Winds of Promyvion; an avatar's, around the avatar: Spring Water,
+    Soothing Ruby), then an item on you (opt-in: they cost gil). A remover only ever
+    on you with no area (Chakra, Exuviation, items) clears only your own; an area one
+    reaches your party only. A player
     named in cfg.remove.off is left alone, Doom too (someone else may see to them).
     Debuffs are switched by name (cfg.remove.skip: those left on everyone, unless that
     player has cfg.remove.own[name]). Items go by what they'd clear on you now: Doom first, then Silence if you cast,
@@ -56,11 +58,18 @@ end
 -- Whether `a` clears something on `u` that's to be removed. Esuna clears on those
 -- near you only what you have too (server esuna.lua), so it's for those alone.
 local function clears(a, u, skip, me)
-    local shared = can.self_only(a) and a.area > 0
     for _, id in ipairs(a.removes) do
-        if wanted(a, id, u, skip) and not (shared and not me.buffs[id]) then return true end
+        if wanted(a, id, u, skip) and not (a.shared and not me.buffs[id]) then return true end
     end
     return false
+end
+
+-- Whether area removal `a`, cast on you, reaches `u` of your party: near you, or for a pet's
+-- (Spring Water, Soothing Ruby) within its area of the pet, as a pet's area heal (behaviors/heal.lua).
+local function around(a, u, g)
+    if not can.in_party(u) then return false end
+    if a.pet then return can.near_pet(a, g, u) end
+    return can.near(u, ESUNA_RADIUS)
 end
 
 -- What item `a` would do for you now: Doom weighs most, then Silence if you cast,
@@ -113,7 +122,7 @@ return function (g, cat, cfg, mem)
                         if u.kind == 'self' and a.area == 0 then
                             intent = { action = a, why = u.name }
                             if a.kind == 'item' then intent.sent = function (now) mem.item_at = now end end
-                        elseif a.area > 0 and can.in_party(u) and can.near(u, ESUNA_RADIUS) then
+                        elseif a.area > 0 and around(a, u, g) then
                             intent = { action = a, why = ('%s near you'):format(u.name) }
                         end
                     elseif can.reach(a, u) then

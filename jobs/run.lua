@@ -3,7 +3,7 @@
     as your RUN level allows (run.slots); a new one pushes the oldest out. Under
     Runes (cfg.rune) each set picks a rune per slot, by name ('' for none; the same
     rune twice keeps two up): Idle, kept up the rest of the time, and one per ward
-    (Vallation, Valiance, Pflug, in priority order). A ready ward (its row on, off
+    (Vallation, Valiance, Pflug, Battuta, Liement, in priority order). A ready ward (its row on, off
     recast, not blocked) takes the slots: its runes go up one at a time, then it
     fires in combat; out of combat its set waits up for the pull. Once it's on
     recast Idle takes the slots back, and a set with nothing picked takes nothing.
@@ -34,11 +34,14 @@ run.RUNES = {
     { 'Tenebrae', 'Dark', 'Light', 'Charm / Sleep' },
 }
 -- The sets, by settings key: Idle shows what a rune adds, the wards what it
--- resists (Vallation, Valiance) or the ailments (Pflug).
+-- resists (Vallation, Valiance, Liement: it absorbs that element), the ailments
+-- (Pflug) or adds (Battuta: the damage when you parry).
 run.SETS = { { key = 'idle', label = 'Idle', shows = 'element' },
              { key = 'vallation', ward = 'Vallation', shows = 'resist' },
              { key = 'valiance', ward = 'Valiance', shows = 'resist' },
-             { key = 'pflug', ward = 'Pflug', shows = 'ailments' } }
+             { key = 'pflug', ward = 'Pflug', shows = 'ailments' },
+             { key = 'battuta', ward = 'Battuta', shows = 'element' },
+             { key = 'liement', ward = 'Liement', shows = 'resist' } }
 
 -- How many runes stand at once at RUN level `lv`.
 function run.slots(lv)
@@ -57,7 +60,7 @@ function run.missing(want, me)
     end
 end
 
--- Your runes by name, and the wards in priority order (Vallation, Valiance, Pflug).
+-- Your runes by name, and the wards in priority order (Vallation, Valiance, Pflug, Battuta, Liement).
 function run.actions(cat)
     local wards = {}
     for _, a in ipairs(cat) do
@@ -100,6 +103,9 @@ local K = {
     ['Vallation'] = { role = 'ward', priority = 3, status = 'Vallation', blocked_by = { 'Valiance', 'Liement' } },
     ['Valiance']  = { role = 'ward', priority = 2, status = 'Valiance', blocked_by = { 'Vallation', 'Liement' } },
     ['Pflug']     = { role = 'ward', priority = 1, status = 'Pflug' },
+    -- Past 75, after v2's three: Battuta (75), Liement (85).
+    ['Battuta']   = { role = 'ward', priority = 0, status = 'Battuta' },
+    ['Liement']   = { role = 'ward', priority = -1, status = 'Liement' },
     -- Fired before white enhancing magic, as a stratagem (not the Spikes, which are black).
     ['Embolden']  = { role = 'modifier', applies = sch.enhancing, note = 'more potent' },
 }

@@ -9,7 +9,9 @@
     (core/sky.lua).
     A row's targets are party and alliance slots (0-17)
     and tracked players' names; a self-only buff goes on you, and an area self-cast
-    (Protectra) is recast when anyone in your party near you lacks it. A status that
+    (Protectra) is recast when anyone in your party near you lacks it; a pet's (an
+    avatar's ward) when anyone in your party near the pet does. On anyone but you, a
+    row's `others` count as it up too (a Boost- over a Red Mage's Gain). A status that
     can't be read (Boost) is recast whenever it's off recast.
 
     With buff.hold_aoe on, an area spell waits while a player in your party who
@@ -68,7 +70,17 @@ local function renew(a, g, cfg) return job_modules().first('renew', a, g, cfg) e
 
 local AREA_RADIUS = 10  -- yalms around you
 local OTHERS_FIRST = 15  -- seconds your own Invisible waits at most for other work pending
-local lacks = can.lacks
+
+-- Whether area self-cast `a` reaches `u`: `radius` yalms (AREA_RADIUS when nil) around you, or a pet's move
+-- (an avatar's ward) its area around the pet, as its area heals and removals (behaviors/heal.lua, remove.lua).
+-- Not your own ability that only needs a pet out (Killer Instinct): that goes off around you.
+local function reaches(a, g, u, radius)
+    if a.kind == 'pet' then return can.near_pet(a, g, u) end
+    return can.near(u, radius or AREA_RADIUS)
+end
+
+-- Whether `u` lacks buff `a`; on anyone but you, any of its `others` counts as up (core/knowledge.lua).
+local function lacks(a, u) return can.lacks(a, u, u.kind ~= 'self' and a.others or nil) end
 
 -- The buff rows that are on: { [key] = their actions, the best tier first }, and the keys in catalog order.
 local function rows_on(cat, cfg)
@@ -124,14 +136,14 @@ local function chosen(cat, cfg, g)
     return out
 end
 
--- For an area self-cast: who near you lacks it (the first, and how many), and,
+-- For an area self-cast: who in its reach lacks it (the first, and how many), and,
 -- holding for the group, the first player in your party who lacks it out of its
--- reach (`radius` yalms, AREA_RADIUS when nil). `wanted` (a row's targets)
--- narrows who counts. Corsair's rolls are held with it too (jobs/cor.lua).
+-- reach (`radius` yalms around you, AREA_RADIUS when nil; a pet's, around the pet).
+-- `wanted` (a row's targets) narrows who counts. Corsair's rolls are held with it too (jobs/cor.lua).
 function buff.area(a, g, hold, wanted, radius)
     local near, count, away = nil, 0, nil
     for _, u in ipairs(g.units) do
-        local here = can.near(u, radius or AREA_RADIUS)
+        local here = reaches(a, g, u, radius)
         if (u.kind == 'self' or can.in_party(u) and u.alive and u.in_zone) and lacks(a, u)
             and (not wanted or wanted[u.slot]) then
             if here then near, count = near or u, count + 1
@@ -304,7 +316,7 @@ local function pending(g, cat, cfg, mem)
                 local mine = u.kind == 'self'
                 local wanted
                 if self_only then
-                    wanted = mine or a.area > 0 and can.in_party(u) and u.alive and u.in_zone and can.near(u, AREA_RADIUS)
+                    wanted = mine or a.area > 0 and can.in_party(u) and u.alive and u.in_zone and reaches(a, g, u)
                 else
                     wanted = targets[u.slot or u.name] and can.reach(a, u)
                 end

@@ -63,6 +63,7 @@ local function boot(custom, spells, ui, login)
                            fs = { get_dir = function () return {} end } })
     local player = { GetMainJobLevel = function () return 75 end, GetMainJob = function () return 3 end,
         GetSubJob = function () return 0 end, GetSubJobLevel = function () return 0 end,
+        GetJobPointsSpent = function () return 0 end,
         HasSpell = function () return spells == true end, HasAbility = function () return false end }
     env.player = player
     rawset(_G, 'AshitaCore', {

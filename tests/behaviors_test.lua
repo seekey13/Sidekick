@@ -47,16 +47,19 @@ test('wake: two asleep together get one area heal; spread, the focus member firs
                       { name = 'B', buffs = { [SLEEP] = true }, pos = spread and { 30, 0, 0 } or nil } })
     end
     local cmd, intent = decide(two(false), nil, whm)
-    eq({ cmd, intent.why }, { '/ma "Curaga" 101', '2 asleep' })
+    eq({ cmd, intent.why }, { '/ma "Cura" <me>', '2 asleep' })  -- both beside you: Cura is cheaper than Curaga
+    local cfg = cfg_with({})
+    cfg.rows.Cura = { on = false }
+    eq(decide(two(false), cfg, whm), '/ma "Curaga" 101')
     eq(decide(two(true), nil, whm), '/ma "Cure" 101')
     eq(decide(two(true), cfg_with({ ['heal.focus'] = 'B' }), whm), '/ma "Cure" 102')
 end)
 
 test('wake: the cheapest that wakes, one healing never uses (heal.never) too', function ()
-    local never = cfg_with({ ['heal.never'] = { Cure = true, Curaga = true } })
+    local never = cfg_with({ ['heal.never'] = { Cure = true, Curaga = true, Cura = true } })
     eq(decide(snap({ { name = 'A', buffs = { [SLEEP] = true } } }), never, whm), '/ma "Cure" 101')
     eq(decide(snap({ { name = 'A', buffs = { [SLEEP] = true } }, { name = 'B', buffs = { [SLEEP] = true } } }), never, whm),
-        '/ma "Curaga" 101')
+        '/ma "Cura" <me>')
 end)
 
 test('wake: a heal gated to Idle or Combat (cfg.gates) still wakes, in combat or out', function ()
@@ -478,6 +481,97 @@ test('removal: a remover leaves be a status it just had no effect on while the c
     -- Another remover's no effect leaves Paralyna free to try it.
     g.units[2].futile = { [ERASE] = { [PARALYSIS] = true } }
     eq(decide(g, cfg, whm), '/ma "Paralyna" 101')
+end)
+
+test('removal: Esuna clears on others only what you have too; Winds of Promyvion, an area cast on you too, does not wait',
+        function ()
+    local cfg = settings.defaults()
+    for _, k in ipairs({ 'Paralyna', 'Erase' }) do cfg.rows[k] = { on = false } end
+    local g = snap({ { name = 'A', buffs = { [PARALYSIS] = true } } })
+    eq({ decide(g, cfg, whm) }, { nil, 'nothing to do' })
+    g.me.buffs[PARALYSIS] = true
+    eq(decide(g, cfg, whm), '/ma "Esuna" <me>')
+    local BLU, SLOW = 16, 13
+    local blu = fake.catalog(BLU, 99, nil, 0)
+    local cmd, intent = decide(snap({ { name = 'A', buffs = { [SLOW] = true } } }, { main = BLU, main_lv = 99, sub_lv = 0 }), nil, blu)
+    eq({ cmd, intent.why }, { '/ma "Winds of Promy." <me>', 'A near you' })
+end)
+
+test('removal: an avatar\'s area removal reaches your party around the avatar, not around you', function ()
+    local SMN = 15
+    local smn = fake.catalog(SMN, 99, nil, 0, { 'Spring Water' })
+    local g = snap({ { name = 'A', buffs = { [POISON] = true } } },
+                   { main = SMN, main_lv = 99, sub_lv = 0, pet = { name = 'Leviathan', hpp = 100, pos = { 0, 0, 0 } } })
+    g.me.pos = { 50, 0, 0 }
+    eq(decide(g, nil, smn), '/pet "Spring Water" <me>')
+    g.pet.pos = { 50, 0, 0 }  -- by you, far from A
+    eq({ decide(g, nil, smn) }, { nil, 'nothing to do' })
+    g.pet.name = 'Garuda'
+    g.pet.pos = { 0, 0, 0 }
+    eq({ decide(g, nil, smn) }, { nil, 'nothing to do' })  -- Leviathan's alone
+end)
+
+test('buffs: an avatar\'s ward goes for your party around the avatar; Killer Instinct, needing a pet, around you',
+        function ()
+    local SMN, BST, HASTE = 15, 9, 33
+    local smn = fake.catalog(SMN, 75, nil, 0, { 'Hastega' })
+    local cfg = settings.defaults()
+    cfg.rows.Hastega = { on = true }
+    local function at(me, pet)  -- A at the origin, you and Garuda where given
+        local g = snap({ { name = 'A', dist = me[1] } },
+                       { main = SMN, main_lv = 75, sub_lv = 0, pet = { name = 'Garuda', hpp = 100, pos = pet } })
+        g.me.pos, g.me.buffs[HASTE] = me, true
+        return g
+    end
+    eq(decide(at({ 50, 0, 0 }, { 0, 0, 0 }), cfg, smn), '/pet "Hastega" <me>')  -- Garuda by A, far from you
+    eq({ decide(at({ 50, 0, 0 }, { 50, 0, 0 }), cfg, smn) }, { nil, 'nothing to do' })  -- Garuda by you, far from A
+    eq(decide(at({ 5, 0, 0 }, { 5, 0, 0 }), cfg, smn), '/pet "Hastega" <me>')
+    local bst = fake.catalog(BST, 75, nil, 0, { 'Killer Instinct' })
+    cfg.rows['Killer Instinct'] = { on = true }
+    local g = snap({ { name = 'A' } }, { main = BST, main_lv = 75, sub_lv = 0, combat = true,
+                                         pet = { name = 'Tiger', hpp = 100, pos = { 50, 0, 0 } } })
+    eq(decide(g, cfg, bst), '/ja "Killer Instinct" <me>')
+end)
+
+test('buffs: Embrava, under Tabula Rasa, waits for the 20% of your max MP the server charges', function ()
+    local SCH, TABULA_RASA = 20, 377
+    local sch = fake.catalog(SCH, 75, nil, 0)
+    local cfg = settings.defaults()
+    cfg.rows.Embrava = { on = true, targets = { [0] = true } }
+    local g = snap({}, { main = SCH, main_lv = 75, sub_lv = 0 })
+    g.me.buffs[TABULA_RASA], g.me.mpp = true, 19
+    eq({ decide(g, cfg, sch) }, { nil, 'nothing to do' })
+    g.me.mpp = 20
+    eq(decide(g, cfg, sch), '/ma "Embrava" 1')
+end)
+
+test('buffs: a Boost- goes for you or a member with no stat boost, never over a member\'s other one (a Gain)',
+        function ()
+    local BOOST_STR, GAIN_DEX = 80, 81
+    local whm99 = fake.catalog(WHM, 99, nil, 0)
+    local cfg = settings.defaults()
+    cfg.rows.stat_boost = { on = true, pick = 'Boost-STR' }
+    local g = snap({ { name = 'A', buffs = { [GAIN_DEX] = true } } }, { main = WHM, main_lv = 99, sub_lv = 0 })
+    g.me.buffs[BOOST_STR] = true
+    eq({ decide(g, cfg, whm99) }, { nil, 'nothing to do' })  -- casting would strip A's DEX
+    g.units[2].buffs = {}
+    eq(decide(g, cfg, whm99), '/ma "Boost-STR" <me>')
+    g.units[2].buffs[GAIN_DEX], g.me.buffs[BOOST_STR] = true, nil
+    eq(decide(g, cfg, whm99), '/ma "Boost-STR" <me>')  -- yours lapsed: it goes, as it must
+end)
+
+test('buffs: Animus Augeo and Minuo, a row each, on their own targets', function ()
+    local SCH, ENMITY_BOOST, ENMITY_DOWN = 20, 289, 291
+    local sch = fake.catalog(SCH, 99, nil, 0)
+    local cfg = settings.defaults()
+    cfg.rows['Animus Augeo'] = { on = true, targets = { [1] = true } }
+    cfg.rows['Animus Minuo'] = { on = true, targets = { [2] = true } }
+    local g = snap({ { name = 'Tank' }, { name = 'DD' } }, { main = SCH, main_lv = 99, sub_lv = 0 })
+    eq(decide(g, cfg, sch), '/ma "Animus Augeo" 101')
+    g.units[2].buffs[ENMITY_BOOST] = true
+    eq(decide(g, cfg, sch), '/ma "Animus Minuo" 102')
+    g.units[3].buffs[ENMITY_DOWN] = true
+    eq({ decide(g, cfg, sch) }, { nil, 'nothing to do' })
 end)
 
 test('items: a status left on still makes the Ointment a gamble', function ()
