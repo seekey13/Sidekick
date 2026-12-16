@@ -183,6 +183,7 @@ test('past 75, white magic: Cura heals, the Boost- spells one pick, Sacrosanctit
     eq({ c1.role, c1.potency, c2.potency, c3.potency, c1.wakes, c1.from }, { 'heal', 30, 60, 130, true, 'main' })
     local str, chr = find(whm, 'Boost-STR'), find(whm, 'Boost-CHR')
     eq({ str.role, str.pick_one, str.status, str.duration, chr.status }, { 'buff', 'stat_boost', { 80, 119 }, 300, { 86, 125 } })
+    eq({ #str.others, str.others[1], str.others[14], find(maxed(RDM), 'Gain-STR').others }, { 14, 80, 125, nil })
     local s = find(whm, 'Sacrosanctity')
     eq({ s.role, s.gate, s.status }, { 'buff', 'combat', { 477 } })
     eq(find(whm, 'Full Cure').role, nil)  -- listed, not automated: its cost and effect unknown to LSB
@@ -193,7 +194,7 @@ test('past 75, Scholar, Rune Fencer, Dark Knight: their buffs, Drain III, Endark
     local sch = maxed(SCH)
     eq(find(sch, 'Adloquium').status, { 170 })
     local up, down = find(sch, 'Animus Augeo'), find(sch, 'Animus Minuo')
-    eq({ up.pick_one, up.status, down.pick_one, down.status }, { 'animus', { 289 }, 'animus', { 291 } })
+    eq({ up.pick_one, up.status, down.pick_one, down.status }, { nil, { 289 }, nil, { 291 } })  -- a row each
     local em = find(sch, 'Embrava')
     eq({ em.role, em.requires, em.status, em.mpp }, { 'buff', { 377 }, { 228 }, 20 })  -- only under Tabula Rasa
     -- A storm II (100 job points) shows a status of its own named as the storm I's, whose lower id a name gives.

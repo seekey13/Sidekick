@@ -21,6 +21,8 @@
     status     what a buff shows: status name (lowest id with that name wins), id,
                or a list (any one counts). Omitted = the status named like the
                action, else like its family. false = nothing readable.
+    others     statuses that count as it up on anyone but you, its own among them: ones a cast would
+               strip (Boost- on a member under another stat boost, a Red Mage's Gain; behaviors/buff.lua)
     removes    statuses a removal clears
     shared     an area removal cast on you that clears on others only what you have too (Esuna: the
                server's esuna.lua; behaviors/remove.lua)
@@ -318,11 +320,12 @@ local K = {
     -- Crusade (RUN 56): enmity up on you. Endark and Endark II (DRK 85, 100 job points): one status for both.
     ['Crusade']   = { role = 'buff', status = 'Enmity Boost', duration = 300 },
     ['Endark']    = { role = 'buff', status = 'Endark', duration = 180 },
-    -- Scholar's party buffs: Adloquium (88) Regain; Animus Augeo and Minuo (85) enmity up or down, one at a time;
+    -- Scholar's party buffs: Adloquium (88) Regain; Animus Augeo and Minuo (85) enmity up or down, a row each for
+    -- their own targets (the tank, the damage dealers), one overwriting the other on whom both land;
     -- Embrava (5) only under Tabula Rasa, and only with the 20% of your max MP the server charges for it.
     ['Adloquium']    = { role = 'buff', status = 'Regain' },
-    ['Animus Augeo'] = { role = 'buff', pick_one = 'animus', status = 'Enmity Boost' },
-    ['Animus Minuo'] = { role = 'buff', pick_one = 'animus', status = 'Enmity Down' },
+    ['Animus Augeo'] = { role = 'buff', status = 'Enmity Boost' },
+    ['Animus Minuo'] = { role = 'buff', status = 'Enmity Down' },
     ['Embrava']      = { role = 'buff', requires = 'Tabula Rasa', mpp = 20, duration = 90 },
     ['Stoneskin'] = { role = 'buff' },
     ['Blink']     = { role = 'buff' },
@@ -534,13 +537,15 @@ K['Absorb-TP']    = { role = 'buff', pick_one = 'absorb', status = false }
 
 -- Gain- spells (RDM 81-99): a stat boost on you, and Boost- spells (WHM 81-99) the same on your party around you;
 -- one at a time (a new one takes the last one's place, LSB's enhancing_spell.lua). Retail shows it as 119-125, LSB
--- as the lower "STR Boost"... (80-86): either counts. Boost-'s group isn't "Boost", Monk's ability.
+-- as the lower "STR Boost"... (80-86): either counts. Boost-'s group isn't "Boost", Monk's ability. Since a Boost-
+-- would strip a member's other stat boost (a Red Mage's Gain), any one on them counts as up (`others`).
+local STAT_BOOSTS = { 80, 81, 82, 83, 84, 85, 86, 119, 120, 121, 122, 123, 124, 125 }
 for name, status in pairs({
     STR = { 80, 119 }, DEX = { 81, 120 }, VIT = { 82, 121 }, AGI = { 83, 122 },
     INT = { 84, 123 }, MND = { 85, 124 }, CHR = { 86, 125 },
 }) do
     K['Gain-' .. name] = { role = 'buff', pick_one = 'gain', status = status, duration = 300 }
-    K['Boost-' .. name] = { role = 'buff', pick_one = 'stat_boost', status = status, duration = 300 }
+    K['Boost-' .. name] = { role = 'buff', pick_one = 'stat_boost', status = status, others = STAT_BOOSTS, duration = 300 }
 end
 
 -- The job modules' own rows (core/jobs.lua).

@@ -156,7 +156,7 @@ function catalog.build(res, player, K)
                 out[#out + 1] = {
                     kind = kind, id = id, name = row.en, jp = row.jp, family = family, tier = tier,
                     role = use.role, label = use.label, note = use.note,
-                    status = ids(status, idx, row.en),
+                    status = ids(status, idx, row.en), others = ids(use.others, idx, row.en),
                     removes = ids(use.removes, idx, row.en), one_of = use.one_of, shared = use.shared,
                     blocked_by = ids(use.blocked_by, idx, row.en),
                     requires = addendum and ADDENDUM[row.type] or ids(use.unbridled and UNBRIDLED or use.requires, idx, row.en),

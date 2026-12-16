@@ -545,6 +545,35 @@ test('buffs: Embrava, under Tabula Rasa, waits for the 20% of your max MP the se
     eq(decide(g, cfg, sch), '/ma "Embrava" 1')
 end)
 
+test('buffs: a Boost- goes for you or a member with no stat boost, never over a member\'s other one (a Gain)',
+        function ()
+    local BOOST_STR, GAIN_DEX = 80, 81
+    local whm99 = fake.catalog(WHM, 99, nil, 0)
+    local cfg = settings.defaults()
+    cfg.rows.stat_boost = { on = true, pick = 'Boost-STR' }
+    local g = snap({ { name = 'A', buffs = { [GAIN_DEX] = true } } }, { main = WHM, main_lv = 99, sub_lv = 0 })
+    g.me.buffs[BOOST_STR] = true
+    eq({ decide(g, cfg, whm99) }, { nil, 'nothing to do' })  -- casting would strip A's DEX
+    g.units[2].buffs = {}
+    eq(decide(g, cfg, whm99), '/ma "Boost-STR" <me>')
+    g.units[2].buffs[GAIN_DEX], g.me.buffs[BOOST_STR] = true, nil
+    eq(decide(g, cfg, whm99), '/ma "Boost-STR" <me>')  -- yours lapsed: it goes, as it must
+end)
+
+test('buffs: Animus Augeo and Minuo, a row each, on their own targets', function ()
+    local SCH, ENMITY_BOOST, ENMITY_DOWN = 20, 289, 291
+    local sch = fake.catalog(SCH, 99, nil, 0)
+    local cfg = settings.defaults()
+    cfg.rows['Animus Augeo'] = { on = true, targets = { [1] = true } }
+    cfg.rows['Animus Minuo'] = { on = true, targets = { [2] = true } }
+    local g = snap({ { name = 'Tank' }, { name = 'DD' } }, { main = SCH, main_lv = 99, sub_lv = 0 })
+    eq(decide(g, cfg, sch), '/ma "Animus Augeo" 101')
+    g.units[2].buffs[ENMITY_BOOST] = true
+    eq(decide(g, cfg, sch), '/ma "Animus Minuo" 102')
+    g.units[3].buffs[ENMITY_DOWN] = true
+    eq({ decide(g, cfg, sch) }, { nil, 'nothing to do' })
+end)
+
 test('items: a status left on still makes the Ointment a gamble', function ()
     local blm, cfg = fake.catalog(BLM, 75, nil, 0), settings.defaults()
     for _, k in ipairs({ 'Remedy Ointment', 'Remedy' }) do cfg.rows[k] = { on = true } end

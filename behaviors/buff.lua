@@ -10,7 +10,8 @@
     A row's targets are party and alliance slots (0-17)
     and tracked players' names; a self-only buff goes on you, and an area self-cast
     (Protectra) is recast when anyone in your party near you lacks it; a pet's (an
-    avatar's ward) when anyone in your party near the pet does. A status that
+    avatar's ward) when anyone in your party near the pet does. On anyone but you, a
+    row's `others` count as it up too (a Boost- over a Red Mage's Gain). A status that
     can't be read (Boost) is recast whenever it's off recast.
 
     With buff.hold_aoe on, an area spell waits while a player in your party who
@@ -78,7 +79,8 @@ local function reaches(a, g, u, radius)
     return can.near(u, radius or AREA_RADIUS)
 end
 
-local lacks = can.lacks
+-- Whether `u` lacks buff `a`; on anyone but you, any of its `others` counts as up (core/knowledge.lua).
+local function lacks(a, u) return can.lacks(a, u, u.kind ~= 'self' and a.others or nil) end
 
 -- The buff rows that are on: { [key] = their actions, the best tier first }, and the keys in catalog order.
 local function rows_on(cat, cfg)
