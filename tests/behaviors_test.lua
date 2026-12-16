@@ -578,6 +578,8 @@ test('Spectral Jig is used again only once both its Sneak and its Invisible are 
     eq({ decide(under(g, SNEAK), cfg, dnc) }, { nil, 'nothing to do' }, 'Invisible broken: Sneak is still up')
     g = under(snap(nil, { main = 19, sub = WHM }), INVISIBLE)
     eq(decide(g, cfg, dnc), '/ma "Sneak" 1', 'Sneak lost, Invisible up: the Jig would do nothing')
+    eq(decide(snap(nil, { main = 19, sub = WHM }, { ['Spectral Jig'] = 25 }), cfg, dnc), '/ma "Sneak" 1',
+        'the Jig on recast: Sneak does not wait for it')
 end)
 
 test('your own Invisible waits for a member\'s Sneak briefly on recast, not a long one', function ()
@@ -612,6 +614,16 @@ test('your own Invisible waits at most OTHERS_FIRST seconds for a buff briefly o
     eq(decide(g, cfg, whm, {}), '/ma "Protect IV" 1')
     g.recast = function (a) return a.name:find('Protect') and 60 or 0 end
     eq(decide(g, cfg, whm, {}), '/ma "Invisible" 1', 'a long recast is not waited for')
+end)
+
+test('your own Invisible waits for the tier Auto (best) waits for, not a lower one off recast sooner', function ()
+    local cfg = travel_cfg()
+    local g = snap({ { name = 'A', buffs = { [SNEAK] = true, [INVISIBLE] = true } } })
+    g.me.buffs[SNEAK] = true
+    g.recast = function (a) return a.name == 'Protect IV' and 60 or a.name:find('Protect') and 5 or 0 end
+    eq(decide(g, cfg, whm, {}), '/ma "Invisible" 1', 'Protect III, 5s off, is never cast meanwhile')
+    g.recast = function (a) return a.name == 'Protect IV' and 5 or 0 end
+    eq({ decide(g, cfg, whm, {}) }, { nil, 'nothing to do' }, 'Protect IV 5s off, A lacks it')
 end)
 
 test('resting starts and stops while you are Invisible', function ()

@@ -1,8 +1,12 @@
 --[[
     Keep the buffs you turned on up on the targets you picked. A row's action is its
-    picked tier, else the best tier you can cast now; a pick_one group (bar-elements,
-    enspells...) needs a pick. With Auto (Match) on, an enspell or storm row goes with
-    the tier matching the sky instead, its pick only when none does (core/sky.lua).
+    picked tier, else (Auto (best)) the best tier you can cast, its recast waited out
+    rather than a lower tier cast, since that one landing would keep the best off until
+    it wears (Protect IV over V); a row whose tiers stand in for each other (knowledge's
+    `falls_back`: Utsusemi's Ichi while Ni recasts) goes down a tier instead. A pick_one
+    group (bar-elements, enspells...) needs a pick. With Auto (Match) on, an enspell or
+    storm row goes with the tier matching the sky instead, its pick only when none does
+    (core/sky.lua).
     A row's targets are party and alliance slots (0-17)
     and tracked players' names; a self-only buff goes on you, and an area self-cast
     (Protectra) is recast when anyone in your party near you lacks it. A status that
@@ -66,7 +70,7 @@ local AREA_RADIUS = 10  -- yalms around you
 local OTHERS_FIRST = 15  -- seconds your own Invisible waits at most for other work pending
 local lacks = can.lacks
 
--- The buff rows that are on: { [key] = their actions }, and the keys in catalog order.
+-- The buff rows that are on: { [key] = their actions, the best tier first }, and the keys in catalog order.
 local function rows_on(cat, cfg)
     local by_key, keys = {}, {}
     for _, a in ipairs(settings.enabled(cat, cfg, 'buff')) do
@@ -74,6 +78,7 @@ local function rows_on(cat, cfg)
         if not by_key[key] then by_key[key] = {}; keys[#keys + 1] = key end
         table.insert(by_key[key], a)
     end
+    for _, key in ipairs(keys) do table.sort(by_key[key], util.by_level) end
     return by_key, keys
 end
 
@@ -81,7 +86,17 @@ end
 -- Match on (core/sky.lua), else its pick; nil for the best it can cast.
 local function picked(row, list, g) return sky.pick(row, list, g) or row.pick end
 
--- Each row's action, its best tier first, rows in the Buffs list's order (settings.buff_order).
+-- The tier Auto (best) goes with from `list` (a row's tiers, the best first): the first that
+-- can go now or that only its recast stops, unless its row falls back (knowledge's
+-- `falls_back`), which skips one on recast; nil when none can go.
+local function auto(list, g)
+    for _, a in ipairs(list) do
+        local ok, _, wait = can.use(a, g)
+        if ok or wait and not a.falls_back then return a end
+    end
+end
+
+-- Each row's action, rows in the Buffs list's order (settings.buff_order).
 local function chosen(cat, cfg, g)
     local by_key, keys = rows_on(cat, cfg)
     local out = {}
@@ -89,10 +104,13 @@ local function chosen(cat, cfg, g)
         local list = by_key[key]
         local row = settings.row(cfg, list[1])
         local name = picked(row, list, g)
-        table.sort(list, util.by_level)
         local pick
-        for _, a in ipairs(list) do
-            if name == a.name or (not name and not a.pick_one and can.use(a, g)) then pick = a; break end
+        if name then
+            for _, a in ipairs(list) do
+                if a.name == name then pick = a; break end
+            end
+        elseif not list[1].pick_one then
+            pick = auto(list, g)
         end
         -- None can go now: the best, when it needs ammo, so that can be equipped for it.
         if not (pick or name or list[1].pick_one) and list[1].ammo then pick = list[1] end
@@ -168,13 +186,14 @@ end
 -- Whether `a` makes whoever it lands on Invisible.
 local function veils(a) return util.contains(a.status or {}, status.INVISIBLE) end
 
--- Whether a buff that makes you Invisible and is due on you gives all of `a`'s
--- statuses too (Spectral Jig gives Sneak): `a` then needn't go on you first.
+-- Whether a buff that makes you Invisible, is due on you and can go now gives all of
+-- `a`'s statuses too (Spectral Jig gives Sneak): `a` then needn't go on you first.
+-- One on recast (in `list` all the same: Auto (best) waits it out) covers nothing.
 local function covered(a, list, g)
     if veils(a) or not a.status then return false end
     for _, c in ipairs(list) do
         local v = c.action
-        if veils(v) and can.self_only(v) and lacks(v, g.me) then
+        if veils(v) and can.self_only(v) and lacks(v, g.me) and can.use(v, g) then
             local all = true
             for _, id in ipairs(a.status) do all = all and util.contains(v.status, id) end
             if all then return true end
@@ -273,9 +292,13 @@ local function pending(g, cat, cfg, mem)
     local by_key = rows_on(cat, cfg)
     for _, a in ipairs(settings.enabled(cat, cfg, 'buff')) do
         local row = settings.row(cfg, a)
-        local name = picked(row, by_key[settings.key(a)], g)
+        local list = by_key[settings.key(a)]
+        local name = picked(row, list, g)
         local _, _, wait = can.use(a, g)
-        if wait and wait <= OTHERS_FIRST and (name or a.name) == a.name and not (a.pick_one and not name) then
+        -- On Auto (best), only the tier it waits for counts (a lower one is never cast meanwhile),
+        -- but each tier of a row that falls back.
+        if wait and wait <= OTHERS_FIRST and (name or a.name) == a.name and not (a.pick_one and not name)
+            and (name or a.falls_back or auto(list, g) == a) then
             local targets, self_only = row.targets or { [0] = true }, can.self_only(a)
             for _, u in ipairs(g.units) do
                 local mine = u.kind == 'self'
