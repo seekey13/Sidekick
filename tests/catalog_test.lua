@@ -153,6 +153,138 @@ test('past 99 a spell\'s level is the job points spent on the main job: Refresh 
     eq(find(jp(22, 99, 550), 'Temper').from, 'main')  -- RUN's Temper is a job point spell
 end)
 
+-- Every job at 99 with 2100 job points spent, every spell learned and every ability listed: each row is used, so
+-- a status name the client lacks (an assert in catalog.build) shows up here and not in game.
+local function maxed(main, jas)
+    local has = {}
+    for _, n in ipairs(jas or {}) do has[n] = true end
+    return catalog.build(res, { main = main, main_lv = 99, sub_lv = 0, jp_spent = 2100,
+        has_spell = function () return true end,
+        has_ability = function (id) return jas == nil or has[res.abilities[id].en] == true end }, K)
+end
+
+test('every job at 99 with job points, every spell and ability: each knowledge row\'s statuses are the client\'s', function ()
+    for job = 1, 22 do
+        local ok, err = pcall(maxed, job)
+        eq(ok, true, ('job %d: %s'):format(job, tostring(err)))
+    end
+end)
+
+-- The uses of `name` in `cat`, one per role: { [role] = action }.
+local function roles(cat, name)
+    local out = {}
+    for _, a in ipairs(cat) do if a.name == name then out[a.role] = a end end
+    return out
+end
+
+test('past 75, white magic: Cura heals, the Boost- spells one pick, Sacrosanctity; no Full Cure', function ()
+    local whm = maxed(WHM, { 'Sacrosanctity' })
+    local c1, c2, c3 = find(whm, 'Cura'), find(whm, 'Cura II'), find(whm, 'Cura III')
+    eq({ c1.role, c1.potency, c2.potency, c3.potency, c1.wakes, c1.from }, { 'heal', 30, 60, 130, true, 'main' })
+    local str, chr = find(whm, 'Boost-STR'), find(whm, 'Boost-CHR')
+    eq({ str.role, str.pick_one, str.status, str.duration, chr.status }, { 'buff', 'stat_boost', { 80, 119 }, 300, { 86, 125 } })
+    local s = find(whm, 'Sacrosanctity')
+    eq({ s.role, s.gate, s.status }, { 'buff', 'combat', { 477 } })
+    eq(find(whm, 'Full Cure').role, nil)  -- listed, not automated: its cost and effect unknown to LSB
+    eq(find(build(WHM, 39), 'Cura'), nil)
+end)
+
+test('past 75, Scholar, Rune Fencer, Dark Knight: their buffs, Drain III, Endark II at 100 job points', function ()
+    local sch = maxed(SCH)
+    eq(find(sch, 'Adloquium').status, { 170 })
+    local up, down = find(sch, 'Animus Augeo'), find(sch, 'Animus Minuo')
+    eq({ up.pick_one, up.status, down.pick_one, down.status }, { 'animus', { 289 }, 'animus', { 291 } })
+    local em = find(sch, 'Embrava')
+    eq({ em.role, em.requires, em.status }, { 'buff', { 377 }, { 228 } })  -- only under Tabula Rasa
+    local run = maxed(22, { 'One for All', 'Battuta', 'Liement' })
+    eq({ find(run, 'Crusade').status, find(run, 'Crusade').role }, { { 289 }, 'buff' })
+    eq({ find(run, 'One for All').gate, find(run, 'One for All').status }, { 'combat', { 538 } })
+    eq({ find(run, 'Battuta').role, find(run, 'Liement').role }, { 'ward', 'ward' })
+    local drk = maxed(8)
+    eq(find(drk, 'Drain III').potency, 240)
+    local e1, e2 = find(drk, 'Endark'), find(drk, 'Endark II')
+    eq({ e1.role, e1.status, e2.family, e2.tier, e2.status, e2.level }, { 'buff', { 288 }, 'Endark', 2, { 288 }, 100 })
+end)
+
+test('past 75, ninjutsu: Gekka and Yain one pick, Myoshu, Migawari and Kakka, each with its own tool', function ()
+    local nin = maxed(13)
+    local function t(name) local a = find(nin, name); return { a.role, a.pick_one, a.status, a.tool } end
+    eq(t('Gekka: Ichi'), { 'buff', 'nin_enmity', { 289 }, 8803 })
+    eq(t('Yain: Ichi'), { 'buff', 'nin_enmity', { 171 }, 8804 })
+    eq(t('Myoshu: Ichi'), { 'buff', nil, { 290 }, 2642 })
+    eq(t('Migawari: Ichi'), { 'buff', nil, { 471 }, 2970 })
+    eq(t('Kakka: Ichi'), { 'buff', nil, { 227 }, 2644 })
+end)
+
+test('past 75, blue magic: White Wind and Restoral heal, Exuviation heals you and erases, Winds of Promyvion erases',
+        function ()
+    local blu = maxed(BLU)
+    eq({ find(blu, 'White Wind').potency, find(blu, 'White Wind').area }, { 600, 8 })
+    eq({ find(blu, 'Restoral').role, find(blu, 'Restoral').potency }, { 'heal', nil })  -- learned from a cast
+    local ex = roles(blu, 'Exuviation')
+    eq({ ex.heal.potency, ex.heal.area, ex.remove.one_of, ex.remove.area }, { 90, 0, true, 0 })
+    local winds = find(blu, 'Winds of Promy.')
+    eq({ winds.role, winds.one_of, winds.shared, winds.area }, { 'remove', true, nil, 8 })  -- not Esuna's rule
+    eq(find(maxed(WHM), 'Esuna').shared, true)
+    local function b(name) local a = find(blu, name); return { a.role, a.status, a.area } end
+    eq(b('Regeneration'), { 'buff', { 42 }, 0 })
+    eq(b('Nat. Meditation'), { 'buff', { 91 }, 0 })
+    eq(b('Erratic Flutter'), { 'buff', { 33 }, 0 })
+    eq({ find(blu, 'Mighty Guard').status, find(blu, 'Mighty Guard').requires }, { { 604 }, { 485 } })  -- Unbridled
+end)
+
+test('past 75, job abilities: combat buffs for MNK, BST (with a pet), PLD, RNG and COR', function ()
+    local function ja(job, name)
+        local a = find(maxed(job, { name }), name)
+        return { a.role, a.gate, a.status, a.pet }
+    end
+    eq(ja(MNK, 'Mantra'), { 'buff', 'combat', { 88 }, nil })
+    eq(ja(MNK, 'Formless Strikes'), { 'buff', 'combat', { 341 }, nil })
+    eq(ja(BST, 'Killer Instinct'), { 'buff', 'combat', { 349 }, true })
+    eq(ja(7, 'Palisade'), { 'buff', 'combat', { 478 }, nil })
+    eq(ja(11, 'Decoy Shot'), { 'buff', 'combat', { 482 }, nil })
+    eq(ja(11, 'Hover Shot'), { 'buff', 'combat', { 628 }, nil })
+    eq(ja(17, 'Triple Shot'), { 'buff', 'combat', { 467 }, nil })
+end)
+
+test('Summoner: Elemental Siphon with a spirit out; the other avatars\' wards, listed by level as Carbuncle\'s are',
+        function ()
+    local SMN = 15
+    local function smn(lv) return build(SMN, lv, nil, 0, { 'Elemental Siphon' }) end
+    local siphon = find(smn(50), 'Elemental Siphon')
+    eq({ siphon.role, siphon.pet[1], #siphon.pet }, { 'recover', 'FireSpirit', 8 })
+    local cat = smn(99)
+    local ww = find(cat, 'Whispering Wind')
+    eq({ ww.role, ww.kind, ww.pet, ww.potency, ww.hidden, ww.wakes }, { 'heal', 'pet', { 'Garuda' }, 200, true, nil })
+    local spring = roles(cat, 'Spring Water')
+    eq({ spring.heal.wakes, spring.remove.pet, spring.remove.removes }, { true, { 'Leviathan' }, { 3, 4, 5, 6, 7, 8 } })
+    local ruby = find(cat, 'Soothing Ruby')
+    local erase = find(maxed(WHM), 'Erase')
+    eq({ ruby.role, ruby.pet, ruby.removes[1], #ruby.removes }, { 'remove', { 'Carbuncle' }, 3, 7 + #erase.removes })
+    local function ward(name) local a = find(cat, name); return { a.role, a.pet[1], a.status } end
+    eq(ward('Aerial Armor'), { 'buff', 'Garuda', { 36 } })
+    eq(ward('Frost Armor'), { 'buff', 'Shiva', { 35 } })
+    eq(ward('Rolling Thunder'), { 'buff', 'Ramuh', { 98 } })
+    eq(ward('Crimson Howl'), { 'buff', 'Ifrit', { 68 } })
+    eq(ward('Lightning Armor'), { 'buff', 'Ramuh', { 38 } })
+    eq(ward('Ecliptic Growl'), { 'buff', 'Fenrir', { 80, 119 } })
+    eq(ward('Earthen Ward'), { 'buff', 'Titan', { 37 } })
+    eq(ward('Noctoshield'), { 'buff', 'Diabolos', { 116 } })
+    eq(ward('Ecliptic Howl'), { 'buff', 'Fenrir', { 90, 92 } })
+    eq(ward('Dream Shroud'), { 'buff', 'Diabolos', { 190, 191 } })
+    eq(ward('Earthen Armor'), { 'buff', 'Titan', { 458 } })
+    eq(ward('Inferno Howl'), { 'buff', 'Ifrit', { 94 } })
+    eq(ward('Heavenward Howl'), { 'buff', 'Fenrir', { 487, 488 } })
+    eq(ward('Soothing Current'), { 'buff', 'Leviathan', { 586 } })
+    local h1, h2 = find(cat, 'Hastega'), find(cat, 'Hastega II')
+    eq({ h1.kind, h1.status, h2.family, h2.tier }, { 'pet', { 33 }, 'Hastega', 2 })
+    eq(find(smn(98), 'Hastega II'), nil)
+    eq(find(smn(47), 'Hastega'), nil)
+    eq(find(smn(48), 'Hastega').hidden, true)
+    -- The spell named Hastega is no player's: the pact's row isn't it.
+    eq(find(build(WHM, 75), 'Hastega'), nil)
+end)
+
 test('items: last, used on you, specific first, spelled as the client does', function ()
     local named = { spells = res.spells, abilities = res.abilities, statuses = res.statuses,
                     items = { [5356] = { en = 'Rmdy. Ointment', jp = '' } } }

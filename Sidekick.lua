@@ -173,7 +173,7 @@ local packet_ctx = {
     end,
     removes = function (key)  -- your removers, cleared on their landing
         local a = cat.removers[key]
-        if a then return a.removes, can.self_only(a) and a.area > 0 end
+        if a then return a.removes, a.shared == true end  -- Esuna's (core/knowledge.lua: `shared`)
     end,
     missing = game.missing,  -- HP missing as a heal lands: a top-up since the send caps it
 }

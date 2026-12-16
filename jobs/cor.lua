@@ -345,6 +345,10 @@ for name, r in pairs({
     ['Naturalist\'s Roll'] = { 'Enhancing+', 3, 7 }, ['Runeist\'s Roll'] = { 'MEVA+', 4, 8 },
     ['Companion\'s Roll'] = { 'Pet Regain & Regen', 2, 10 }, ['Bolter\'s Roll'] = { 'Move Speed+', 3, 9 },
     ['Caster\'s Roll'] = { 'Fast Cast+', 2, 7 },
+    -- past 75 (LSB's corsair.lua): Courser's 81, Blitzer's 83, Tactician's 86, Allies' 89, Miser's 92, Avenger's 97
+    ['Courser\'s Roll'] = { 'Snapshot+', 3, 9 },  ['Blitzer\'s Roll'] = { 'Delay-', 4, 9 },
+    ['Tactician\'s Roll'] = { 'Regain+', 5, 8 }, ['Allies\' Roll'] = { 'Skillchain+', 3, 10 },
+    ['Miser\'s Roll'] = { 'Save TP+', 5, 7 },    ['Avenger\'s Roll'] = { 'Counter+', 4, 8 },
 }) do
     K[name] = { role = 'roll', note = r[1], lucky = r[2], unlucky = r[3] }
 end

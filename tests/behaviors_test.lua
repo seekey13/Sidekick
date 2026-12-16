@@ -47,16 +47,19 @@ test('wake: two asleep together get one area heal; spread, the focus member firs
                       { name = 'B', buffs = { [SLEEP] = true }, pos = spread and { 30, 0, 0 } or nil } })
     end
     local cmd, intent = decide(two(false), nil, whm)
-    eq({ cmd, intent.why }, { '/ma "Curaga" 101', '2 asleep' })
+    eq({ cmd, intent.why }, { '/ma "Cura" <me>', '2 asleep' })  -- both beside you: Cura is cheaper than Curaga
+    local cfg = cfg_with({})
+    cfg.rows.Cura = { on = false }
+    eq(decide(two(false), cfg, whm), '/ma "Curaga" 101')
     eq(decide(two(true), nil, whm), '/ma "Cure" 101')
     eq(decide(two(true), cfg_with({ ['heal.focus'] = 'B' }), whm), '/ma "Cure" 102')
 end)
 
 test('wake: the cheapest that wakes, one healing never uses (heal.never) too', function ()
-    local never = cfg_with({ ['heal.never'] = { Cure = true, Curaga = true } })
+    local never = cfg_with({ ['heal.never'] = { Cure = true, Curaga = true, Cura = true } })
     eq(decide(snap({ { name = 'A', buffs = { [SLEEP] = true } } }), never, whm), '/ma "Cure" 101')
     eq(decide(snap({ { name = 'A', buffs = { [SLEEP] = true } }, { name = 'B', buffs = { [SLEEP] = true } } }), never, whm),
-        '/ma "Curaga" 101')
+        '/ma "Cura" <me>')
 end)
 
 test('wake: a heal gated to Idle or Combat (cfg.gates) still wakes, in combat or out', function ()
@@ -478,6 +481,34 @@ test('removal: a remover leaves be a status it just had no effect on while the c
     -- Another remover's no effect leaves Paralyna free to try it.
     g.units[2].futile = { [ERASE] = { [PARALYSIS] = true } }
     eq(decide(g, cfg, whm), '/ma "Paralyna" 101')
+end)
+
+test('removal: Esuna clears on others only what you have too; Winds of Promyvion, an area cast on you too, does not wait',
+        function ()
+    local cfg = settings.defaults()
+    for _, k in ipairs({ 'Paralyna', 'Erase' }) do cfg.rows[k] = { on = false } end
+    local g = snap({ { name = 'A', buffs = { [PARALYSIS] = true } } })
+    eq({ decide(g, cfg, whm) }, { nil, 'nothing to do' })
+    g.me.buffs[PARALYSIS] = true
+    eq(decide(g, cfg, whm), '/ma "Esuna" <me>')
+    local BLU, SLOW = 16, 13
+    local blu = fake.catalog(BLU, 99, nil, 0)
+    local cmd, intent = decide(snap({ { name = 'A', buffs = { [SLOW] = true } } }, { main = BLU, main_lv = 99, sub_lv = 0 }), nil, blu)
+    eq({ cmd, intent.why }, { '/ma "Winds of Promy." <me>', 'A near you' })
+end)
+
+test('removal: an avatar\'s area removal reaches your party around the avatar, not around you', function ()
+    local SMN = 15
+    local smn = fake.catalog(SMN, 99, nil, 0, { 'Spring Water' })
+    local g = snap({ { name = 'A', buffs = { [POISON] = true } } },
+                   { main = SMN, main_lv = 99, sub_lv = 0, pet = { name = 'Leviathan', hpp = 100, pos = { 0, 0, 0 } } })
+    g.me.pos = { 50, 0, 0 }
+    eq(decide(g, nil, smn), '/pet "Spring Water" <me>')
+    g.pet.pos = { 50, 0, 0 }  -- by you, far from A
+    eq({ decide(g, nil, smn) }, { nil, 'nothing to do' })
+    g.pet.name = 'Garuda'
+    g.pet.pos = { 0, 0, 0 }
+    eq({ decide(g, nil, smn) }, { nil, 'nothing to do' })  -- Leviathan's alone
 end)
 
 test('items: a status left on still makes the Ointment a gamble', function ()

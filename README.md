@@ -105,7 +105,7 @@ Every job gets healing, removal, buffs and recovery from what it knows. These jo
 <details>
 <summary><b>Bard</b></summary>
 
-Keeps the songs you pick up, as **Area** songs on everyone nearby or per-slot songs through Pianissimo. Tracks each song's age to re-sing the oldest first, re-sings before expiry with **Song Duration**, and handles Nightingale/Troubadour and optional Pianissimo fast casting.
+Keeps the songs you pick up, as **Area** songs on everyone nearby or per-slot songs through Pianissimo. Tracks each song's age to re-sing the oldest first, re-sings before expiry with **Song Duration**, and handles Nightingale/Troubadour and optional Pianissimo fast casting. Past 75 (retail), Sentinel's Scherzo is a song to pick too.
 </details>
 
 <details>
@@ -117,13 +117,13 @@ A rabbit's **Wild Carrot** joins your heals once two Ready charges are banked, u
 <details>
 <summary><b>Blue Mage</b></summary>
 
-Casts only the blue magic you have set. **Unbridled Learning** fires for the spells that need it, and a **Diffusion** chip spreads self-buffs to the party when they need it.
+Casts only the blue magic you have set. **Unbridled Learning** fires for the spells that need it, and a **Diffusion** chip spreads self-buffs to the party when they need it. From 75, Exuviation heals you and erases one ailment, and past it (retail) White Wind and Restoral heal, Winds of Promyvion erases an ailment from everyone near you, and Regeneration, Natural Meditation, Erratic Flutter and Mighty Guard are buffs.
 </details>
 
 <details>
 <summary><b>Corsair</b></summary>
 
-Keeps your chosen rolls up and **Double-Ups** by your chosen risk, using Snake Eye and Fold to land lucky numbers and undo Busts. `/sk "Bolter's Roll"` rolls one on demand.
+Keeps your chosen rolls up and **Double-Ups** by your chosen risk, using Snake Eye and Fold to land lucky numbers and undo Busts. `/sk "Bolter's Roll"` rolls one on demand. Past 75 (retail), Courser's, Blitzer's, Tactician's, Allies', Miser's and Avenger's Rolls are on the list, and Triple Shot is a combat buff.
 </details>
 
 <details>
@@ -137,13 +137,13 @@ Heals with waltzes, with free waltzes under **Trance**, and keeps sambas and Sab
 <details>
 <summary><b>Geomancer</b></summary>
 
-Places your **Geo** luopan on the right target, or a debuff luopan on your battle target in combat, and recalls it with **Full Circle** when it's out of place. Supports Blaze of Glory, **Entrust**, and **Radial Arcana** for MP.
+Places your **Geo** luopan on the right target, or a debuff luopan on your battle target in combat, and recalls it with **Full Circle** when it's out of place. Supports Blaze of Glory, **Entrust**, and **Radial Arcana** for MP. Past 75 (retail), Wilt, Malaise, Gravity and Fade join the debuffs, as luopans and Indi- spells.
 </details>
 
 <details>
 <summary><b>Ninja</b></summary>
 
-Keeps **Utsusemi** shadows up with the tools you carry, and shows how many casts you have left. Can recast at one shadow, and equips shuriken for Sange.
+Keeps **Utsusemi** shadows up with the tools you carry, and shows how many casts you have left. Can recast at one shadow, and equips shuriken for Sange. Past 75 (retail), Gekka or Yain (one at a time), Myoshu, Migawari and Kakka are buffs, each spending its own tool or a Shikanofuda.
 </details>
 
 <details>
@@ -155,13 +155,13 @@ Keeps your chosen **maneuvers** up while the automaton is out, skipping them und
 <details>
 <summary><b>Rune Fencer</b></summary>
 
-Keeps your chosen **runes** up with separate sets for idle, **Vallation**, **Valiance** and **Pflug**, firing wards in combat. An **Embolden** chip boosts enhancing spells.
+Keeps your chosen **runes** up with separate sets for idle, **Vallation**, **Valiance** and **Pflug** (and past 75, retail, **Battuta** and **Liement**), firing wards in combat. An **Embolden** chip boosts enhancing spells. Crusade and, past 75, One for All are buffs.
 </details>
 
 <details>
 <summary><b>Scholar</b></summary>
 
-Handles **Light/Dark Arts** and Addendum automatically, fires **stratagems** (Penury, Celerity, Perpetuance, Accession, Tranquility...) just before the spells you tag, buffs and heals alike. Each heal has its own: tag Cure IV with Penury to halve its MP and leave Cure II without it, or a Curaga or Regen with Tranquility to lower its enmity, Celerity to cast it faster or Rapture to heal more. It can save the last charge for emergency healing. Choose **Auto** at the top of your storm's list and it casts the storm matching the zone's weather, going back to the last storm you picked when there's no elemental weather.
+Handles **Light/Dark Arts** and Addendum automatically, fires **stratagems** (Penury, Celerity, Perpetuance, Accession, Tranquility...) just before the spells you tag, buffs and heals alike. Each heal has its own: tag Cure IV with Penury to halve its MP and leave Cure II without it, or a Curaga or Regen with Tranquility to lower its enmity, Celerity to cast it faster or Rapture to heal more. It can save the last charge for emergency healing. Choose **Auto** at the top of your storm's list and it casts the storm matching the zone's weather, going back to the last storm you picked when there's no elemental weather. Past 75 (retail), Adloquium, Animus Augeo or Minuo (one at a time) and Embrava (only while Tabula Rasa is up) are buffs.
 </details>
 
 <details>
@@ -174,6 +174,8 @@ Choose **Auto** at the top of your enspell's list and it casts the enspell your 
 <summary><b>Other jobs</b></summary>
 
 White Mage, Paladin, Summoner, Dragoon and the rest are handled by the shared engine: Divine Seal and Martyr, Divine Caress before a -na spell (opt-in, under Debuff removal), Mana Wall, Convert, Majesty and Chivalry, Healing Ruby, Spirit Link and more, all read from the game.
+
+White Mage heals with Cura too (from 40), and past 75 (retail) keeps up the Boost spell you pick (one at a time, under **Stat boost**) and Sacrosanctity. Summoner takes MP from a spirit with Elemental Siphon, and with an avatar out uses its healing, removal and buff wards (Whispering Wind, Spring Water, Hastega, Earthen Ward, Noctoshield...) as it does Carbuncle's. Past 75 (retail): Dark Knight's Endark and Drain III, Monk's Mantra and Formless Strikes, Paladin's Palisade, Ranger's Decoy Shot and Hover Shot, and a Beastmaster's Killer Instinct with a pet out.
 </details>
 
 ## Configuration

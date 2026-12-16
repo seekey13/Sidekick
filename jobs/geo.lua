@@ -28,7 +28,8 @@ geo.JOB = 21
 geo.AURAS = { Regen = 539, Refresh = 541, STR = 542, DEX = 543, VIT = 544, AGI = 545, INT = 546, MND = 547,
               CHR = 548, Fury = 549, Barrier = 550, Acumen = 551, Fend = 552, Precision = 553, Voidance = 554,
               Focus = 555, Attunement = 556, Haste = 580 }
-geo.DEBUFFS = { 'Poison', 'Frailty', 'Slow', 'Torpor', 'Slip', 'Languor', 'Paralysis', 'Vex' }
+geo.DEBUFFS = { 'Poison', 'Frailty', 'Slow', 'Torpor', 'Slip', 'Languor', 'Paralysis', 'Vex',
+                'Wilt', 'Malaise', 'Gravity', 'Fade' }  -- past 75: GEO 82-98
 geo.COLURE = 612  -- "Colure Active": what an offensive Indi- shows on you
 
 local LAND = 8             -- seconds a luopan sent may take to appear

@@ -69,7 +69,7 @@ test('WHM 75 / BLM 37: every section, in order, each under its header, then UI /
     cfg.ui.on = true  -- a custom UI's own key
     eq(section(build(whm, cfg), 'ui').on, nil)
     eq(keys(section(view, 'recover').rows), { 'Aspir' })  -- from BLM
-    eq(keys(section(view, 'heal').rows), { 'Cure', 'Curaga', 'Regen', 'Drain', 'Divine Seal', 'Martyr' })  -- heal, then emergency
+    eq(keys(section(view, 'heal').rows), { 'Cure', 'Curaga', 'Cura', 'Regen', 'Drain', 'Divine Seal', 'Martyr' })  -- heal, then emergency
     eq(keys(section(view, 'revive').rows), { 'Raise', 'Arise' })
 end)
 
@@ -251,6 +251,14 @@ test('RDM 99: the Gain- spells are one Buffs row to pick from, Temper a row of i
     eq({ gain.label, gain.choice }, { 'Gain', 'Pick one' })
     eq(keys(gain.choices, 'name'), { 'Gain-STR', 'Gain-DEX', 'Gain-VIT', 'Gain-AGI', 'Gain-INT', 'Gain-MND', 'Gain-CHR' })
     eq(row(view, 'buff', 'Temper').choices, nil)  -- one tier: Temper II waits on job points
+end)
+
+test('WHM 99 / MNK 49: the Boost- spells are one Stat boost row to pick from, apart from Monk\'s Boost', function ()
+    local MNK = 2
+    local view = build(fake.catalog(WHM, 99, MNK, 49, { 'Boost' }))
+    local stat = row(view, 'buff', 'stat_boost')
+    eq({ stat.label, stat.choice, #stat.choices }, { 'Stat boost', 'Pick one', 7 })
+    eq(row(view, 'buff', 'Boost').label, 'Boost')
 end)
 
 test('BRD 75 / WHM 37: Songs under Buff, Area then each party slot; no song is a buff row', function ()
@@ -1122,7 +1130,12 @@ test('in Japanese no word the view asks for is missing from core/ja.lua', functi
     for _, cat in ipairs({ whm, fake.catalog(BRD, 75, WHM, 37, { 'Pianissimo', 'Nightingale' }),
                            fake.catalog(SCH, 75, WHM, 37, { 'Light Arts', 'Dark Arts', 'Penury', 'Accession', 'Sublimation' }),
                            fake.catalog(COR, 75, NIN, 37, { 'Corsair\'s Roll', 'Phantom Roll', 'Double-Up', 'Fold' }),
-                           fake.catalog(RDM, 99, WHM, 49) }) do
+                           fake.catalog(RDM, 99, WHM, 49),
+                           -- past 75: the Boost- group's name, the new songs' and rolls' notes
+                           fake.catalog(WHM, 99, BLM, 49, { 'Sacrosanctity' }),
+                           fake.catalog(BRD, 99, WHM, 49, { 'Pianissimo' }),
+                           fake.catalog(COR, 99, NIN, 49, { 'Phantom Roll', 'Double-Up', 'Courser\'s Roll', 'Blitzer\'s Roll',
+                               'Tactician\'s Roll', 'Allies\' Roll', 'Miser\'s Roll', 'Avenger\'s Roll' }) }) do
         japanese_view(cat, nil, fake.snap({ { name = 'A' }, { name = 'B', kind = 'trust' } }, { combat = true, safe = true }),
             status({ running = true, why = 'nothing to do', sent = { { at = 999, action = 'Haste', target = 'A', behavior = 'buff',
                                                                          why = 'A lacks it' } } }))
