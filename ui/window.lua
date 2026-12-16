@@ -1441,24 +1441,29 @@ local function rune_pick(set, i, runes, x, cy, w, alpha)
     end
 end
 
--- A line per set: Idle, then each ward with its switch and whether it's ready. The rune picks are RUNE_W
--- (the longest ailment list) and wrap under that line.
+-- A line per set: Idle, then each ward as an ability's row: its name, whether it's ready, its switch at the right.
+-- The rune picks are RUNE_W (the longest ailment list) and wrap under that line.
 local function draw_runes(view, pg)
     local r = view.rune
     local gap, box = S(6), S(RUNE_W)
+    local sx = pg.right - S(kit.SW_W)
     for _, set in ipairs(r.sets) do
         local items = {}
         for i = 1, r.slots do items[i] = { w = box, i = i } end
         local lines = flow(items, pg.lx, pg.right, gap)
         local help = set.ward and f('Once %s is ready, its runes take the slots, then it fires in combat.', set.label)
             or t('The runes kept up the rest of the time.')
-        local cy = line(pg, set.ward and nil or set.label, help, S(ROW_H) + lines * S(CHIP_LINE))
+        local h = S(ROW_H) + lines * S(CHIP_LINE)
+        local cy
         if set.ward then
-            local on, flipped = kit.switch(set.label .. '##sk_rune_' .. set.key, pg.lx, cy, set.on, true, pg.alpha)
+            local ax = sx - S(12) - kit.measure(set.avail or '', kit.fonts.text, S(SMALL + 0.5))
+            cy = line(pg, set.label, help, h, set.on and P.text or P.dim, ax - S(12) - pg.lx)
+            readiness(pg, sx - S(12), cy, set.avail, set.ready)
+            local on, flipped = kit.switch(set.label .. '##sk_rune_' .. set.key, sx, cy, set.on, true, pg.alpha)
             kit.tip(help)
             if flipped then act.row(set.ward, on) end
-            kit.text_mid(pg.dl, pg.lx + S(kit.SW_W) + S(8), cy, set.label, set.on and P.text or P.dim, kit.fonts.text, S(BODY), pg.alpha)
-            readiness(pg, pg.right, cy, set.avail, set.ready)
+        else
+            cy = line(pg, set.label, help, h)
         end
         for _, it in ipairs(items) do rune_pick(set, it.i, r.runes, it.x, cy + it.line * S(CHIP_LINE), box, pg.alpha) end
     end

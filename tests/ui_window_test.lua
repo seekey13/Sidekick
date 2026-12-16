@@ -2712,6 +2712,16 @@ test('RUN: Runes under Buff: a line per set, a rune per slot by what it does, ea
     eq(tipped('Ignis: adds Fire, resists Ice, against Paralyze / Bind.'), true)
     render(cfg, st, on('Buff'), view())
     eq({ button('##sk_rune_idle_1'), button('##sk_rune_idle_3'), drew('Idle') }, { true, true, true })  -- three slots
+    -- A ward's line is an ability's: its name once at the left, then whether it's ready, then its switch at the right.
+    local name_x, ready_x = {}, {}
+    for _, d in ipairs(calls('AddText')) do
+        if d.args[5] == 'Vallation' then name_x[#name_x + 1] = d.args[3][1] end
+        if d.args[5] == 'ready' then ready_x[#ready_x + 1] = d.args[3][1] end
+    end
+    local sw, other = box('Vallation##sk_rune_vallation'), box('Hold area buffs for the group##sk_buff_hold_aoe')
+    local ready = ready_x[#ready_x]
+    eq({ #name_x, name_x[1] == at('Idle')[1], ready ~= nil }, { 1, true, true }, 'its name once, where Idle\'s is')
+    eq({ name_x[1] < ready, ready < sw[1], sw[1] }, { true, true, other[1] }, 'then ready, then its switch at the right')
     eq(render(cfg, st, on('Buff', { ['Pflug##sk_rune_pflug'] = true, ['Runes##sk_on_rune'] = true }), view()), 2)
     eq({ cfg.rows.Pflug.on, cfg.rune.on }, { false, false })
     cfg.rune.idle_2 = 'Lux'
