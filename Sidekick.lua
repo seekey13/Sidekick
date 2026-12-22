@@ -321,9 +321,11 @@ end
 -- stopped only a commanded roll (/sk "Bolter's Roll") is sent, and Follow, decided alone (engine.free). A decision
 -- that isn't sent changes nothing (revive marks a raise only through intent.sent).
 local function tick(g)
-    if hold.held() and (g.loading or not status.running) then
+    local queuing = cfg and cfg.ui.queue_commands == true
+    if hold.held() and (g.loading or not status.running or not queuing) then
         hold.clear()
-        printf('Queued command dropped: %s.', word(g.loading and 'you zoned' or 'automation stopped'))
+        printf('Queued command dropped: %s.', word(g.loading and 'you zoned'
+            or not status.running and 'automation stopped' or 'Queue my commands turned off'))
     end
     if g.loading then return end
     say_roll(g)
@@ -1081,11 +1083,11 @@ local PREFIXES = { ['/sk'] = true, ['/sidekick'] = true }
 -- v2's names for the commands v3 renamed, so v2's macros still work. Help lists only v3's.
 local V2_NAMES = { config = '', panel = 'hud', addtarget = 'track', removetarget = 'untrack', debug = 'log' }
 
--- Your own /ja, /ma, /ws, /ra, /item while automation runs (ui.hold_commands): through now when Sidekick is free, it
+-- Your own /ja, /ma, /ws, /ra, /item while automation runs (ui.queue_commands): through now when Sidekick is free, it
 -- waiting its gap after it; else queued, and sent ahead of Sidekick's next action (core/hold.lua). The one of yours
 -- that just went, pressed again with nothing sent since, goes through too: the game turns it down, as before.
 local function hold_command(e, kind)
-    if not (status.running and cfg and cfg.ui.hold_commands ~= false) then return end
+    if not (status.running and cfg and cfg.ui.queue_commands == true) then return end
     local g = refresh(os.clock())
     if g.loading then return end
     if not g.casting and engine.ready(g, mem) then

@@ -824,6 +824,9 @@ end)
 
 -- Queue my commands (core/hold.lua), through Sidekick.lua: the command event, the HUD's view and tick.
 local ok2, err2 = pcall(function ()
+    local boot_default = boot
+    -- Off by default: on here, unless a test gives its own `ui`.
+    local function boot(custom, spells, ui) return boot_default(custom, spells, ui or { queue_commands = true }) end
     local PROVOKE = '/ja "Provoke" <t>'
     local function queued(e, command)
         local n = 0
@@ -982,6 +985,23 @@ local ok2, err2 = pcall(function ()
         eq({ e.out, queued(e, PROVOKE) }, { { 'Queued command dropped, not sent within 10 s: ' .. PROVOKE }, 0 })
     end)
 
+    test('a queued command is dropped when Queue my commands is turned off, not sent once the cast lands', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.sk('/sk')
+        e.over = { casting = true }
+        e.frame()
+        e.command(PROVOKE)
+        eq(e.frame().held.text, 'Provoke')
+        e.act.set('ui.queue_commands', false)
+        e.out = {}
+        local v = e.frame()
+        eq({ v.held, e.out }, { nil, { 'Queued command dropped: Queue my commands turned off.' } })
+        e.over = {}
+        for _ = 1, 5 do e.frame() end  -- the cast has landed, past Sidekick's gap
+        eq(queued(e, PROVOKE), 0)
+    end)
+
     test('/up goes to its addon, not queued; the /ma that addon sends is queued like yours', function ()
         local e = boot(false)
         e.sk('/sk start')
@@ -1022,12 +1042,15 @@ local ok2, err2 = pcall(function ()
         eq(e.command(HASTE).blocked, true)  -- something went since: yours is queued again
     end)
 
-    test('Queue my commands off, your commands go straight to the game while it runs too', function ()
-        local e = boot(false, nil, { hold_commands = false })
-        e.sk('/sk start')
-        e.over = { casting = true }
-        e.frame()
-        eq({ e.command(PROVOKE).blocked, e.out }, { nil, {} })
+    test('Queue my commands off (the default, an older ui file\'s hold_commands on or not), your commands go straight '
+        .. 'to the game while it runs too', function ()
+        for _, ui in ipairs({ {}, { hold_commands = true }, { queue_commands = false } }) do
+            local e = boot(false, nil, ui)
+            e.sk('/sk start')
+            e.over = { casting = true }
+            e.frame()
+            eq({ e.command(PROVOKE).blocked, e.out }, { nil, {} })
+        end
     end)
 end)
 restore()

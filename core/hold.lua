@@ -1,5 +1,5 @@
 --[[
-    Hold my commands (ui.hold_commands): your own action commands while automation runs, fitted into Sidekick's turns
+    Hold my commands (ui.queue_commands): your own action commands while automation runs, fitted into Sidekick's turns
     instead of failing while it casts. A /ja, /ma, /ws, /ra or /item, typed, from a macro, or sent by Multisend from
     another client:
       - Sidekick free (not casting, out of the lockout after an action): it goes now, and Sidekick waits its usual
@@ -8,7 +8,7 @@
         server will take one, ahead of anything Sidekick would do. An ability still on recast stays held, Sidekick
         acting meanwhile, until it's ready.
       - Dropped, with a line to say why: unsent after hold.WAIT seconds; a weapon skill under 1000 TP or while not
-        engaged; automation stopped; a zone.
+        engaged; automation stopped; Queue my commands turned off; a zone.
     Sidekick's own commands come back through the same command event: it says what it queues (hold.mine) and those
     pass. Not held either, going straight to the game as before:
       - another addon's command that casts for you (upcast's /up fire): that addon acts on it at once, held or not

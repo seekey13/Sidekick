@@ -479,6 +479,7 @@ ja.words = {
     ['Queued in place of %s: %s'] = '%sの代わりに予約しました: %s',
     ['Queued command dropped: %s.'] = '予約したコマンドを破棄しました: %s。',
     ['you zoned'] = 'エリアを移動しました', ['automation stopped'] = '自動操作が停止しました',
+    ['Queue my commands turned off'] = '「自分のコマンドを予約」がオフになりました',
     ['Queued command dropped, not sent within %d s: %s'] = '%d秒以内に送れなかったため予約を破棄しました: %s',
     ['Queued weapon skill dropped, %d TP: %s'] = 'TPが%dのためWSの予約を破棄しました: %s',
     ['Queued weapon skill dropped, not engaged: %s'] = '戦闘中でないためWSの予約を破棄しました: %s',
