@@ -86,7 +86,7 @@ With it on, while automation runs, an action command of your own (`/ja`, `/jobab
 - **Sidekick free** (not casting, past its wait after an action): your command goes now, and Sidekick waits its usual gap after it.
 - **Sidekick busy** (casting, or in that wait): your command is queued, chat says `Queued until Sidekick is free: ...`, and it goes as soon as the server will take it once the cast lands (Sidekick's usual gap: 3 s after a spell, 1 s after an ability), ahead of any heal, buff or removal. The HUD shows it on your card as a teal **Queued:Provoke 8s** pill, counting down (Classic: a yellow **Queued:** line in Party State).
 - **One at a time**: a newer command replaces the queued one (`Queued in place of ...`).
-- **Dropped**, with a chat line: not sent within 10 s; an ability whose recast won't be ready in time (one ready sooner waits, Sidekick acting meanwhile); a weapon skill under 1000 TP or while not engaged; automation stopped; a zone.
+- **Dropped**, with a chat line: not sent within 10 s; an ability whose recast won't be ready in time (one ready sooner waits, Sidekick acting meanwhile); a weapon skill under 1000 TP or while not engaged; automation stopped; **Queue my commands** turned off; a zone.
 
 These go straight to the game, never queued:
 

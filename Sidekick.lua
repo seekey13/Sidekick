@@ -321,9 +321,11 @@ end
 -- stopped only a commanded roll (/sk "Bolter's Roll") is sent, and Follow, decided alone (engine.free). A decision
 -- that isn't sent changes nothing (revive marks a raise only through intent.sent).
 local function tick(g)
-    if hold.held() and (g.loading or not status.running) then
+    local queuing = cfg and cfg.ui.queue_commands == true
+    if hold.held() and (g.loading or not status.running or not queuing) then
         hold.clear()
-        printf('Queued command dropped: %s.', word(g.loading and 'you zoned' or 'automation stopped'))
+        printf('Queued command dropped: %s.', word(g.loading and 'you zoned'
+            or not status.running and 'automation stopped' or 'Queue my commands turned off'))
     end
     if g.loading then return end
     say_roll(g)

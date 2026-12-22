@@ -985,6 +985,23 @@ local ok2, err2 = pcall(function ()
         eq({ e.out, queued(e, PROVOKE) }, { { 'Queued command dropped, not sent within 10 s: ' .. PROVOKE }, 0 })
     end)
 
+    test('a queued command is dropped when Queue my commands is turned off, not sent once the cast lands', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.sk('/sk')
+        e.over = { casting = true }
+        e.frame()
+        e.command(PROVOKE)
+        eq(e.frame().held.text, 'Provoke')
+        e.act.set('ui.queue_commands', false)
+        e.out = {}
+        local v = e.frame()
+        eq({ v.held, e.out }, { nil, { 'Queued command dropped: Queue my commands turned off.' } })
+        e.over = {}
+        for _ = 1, 5 do e.frame() end  -- the cast has landed, past Sidekick's gap
+        eq(queued(e, PROVOKE), 0)
+    end)
+
     test('/up goes to its addon, not queued; the /ma that addon sends is queued like yours', function ()
         local e = boot(false)
         e.sk('/sk start')
