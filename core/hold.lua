@@ -1,5 +1,5 @@
 --[[
-    Hold my commands (ui.hold_commands): your own action commands while automation runs, fitted into Sidekick's turns
+    Hold my commands (ui.queue_commands): your own action commands while automation runs, fitted into Sidekick's turns
     instead of failing while it casts. A /ja, /ma, /ws, /ra or /item, typed, from a macro, or sent by Multisend from
     another client:
       - Sidekick free (not casting, out of the lockout after an action): it goes now, and Sidekick waits its usual

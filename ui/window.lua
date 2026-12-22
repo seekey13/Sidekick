@@ -1723,7 +1723,7 @@ local function draw_ui(view, pg)
     switch(pg, 'After zone stop', 'ui.zone_stop', view.ui.zone_stop == true,
         'Stop automation each time you zone, logging in and out too: it stays stopped in the new zone until you start '
         .. 'it.')
-    switch(pg, 'Queue my commands', 'ui.hold_commands', view.ui.hold_commands ~= false,
+    switch(pg, 'Queue my commands', 'ui.queue_commands', view.ui.queue_commands == true,
         'While automation runs, your own /ja, /ma, /ws, /ra and /item (typed, a macro, or Multisend) wait for '
         .. 'Sidekick\'s cast to land and go first, instead of failing. One at a time: a newer one replaces it. Shown on '
         .. 'your HUD card till it goes; dropped after 10 s. Off: they go straight to the game.')

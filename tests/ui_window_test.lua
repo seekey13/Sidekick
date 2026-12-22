@@ -990,12 +990,12 @@ test('your queued command (Queue my commands) shows at your card in teal and in 
     eq(tipped('Queued: Provoke (8s)'), true)
 end)
 
-test('UI / Log: Queue my commands is on by default and switches off', function ()
+test('UI / Log: Queue my commands is off by default and switches on', function ()
     open_settings()
     local cfg, st = settings.defaults(), status()
-    eq(cfg.ui.hold_commands, true)
-    eq(render(cfg, st, on('UI / Log', { ['Queue my commands##sk_ui_hold_commands'] = true })), 1)
-    eq(cfg.ui.hold_commands, false)
+    eq(cfg.ui.queue_commands, false)
+    eq(render(cfg, st, on('UI / Log', { ['Queue my commands##sk_ui_queue_commands'] = true })), 1)
+    eq(cfg.ui.queue_commands, true)
 end)
 
 -- The pills drawn in `color` on the background list (or `list`): each one's AddRectFilled arguments.

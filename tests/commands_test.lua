@@ -824,6 +824,9 @@ end)
 
 -- Queue my commands (core/hold.lua), through Sidekick.lua: the command event, the HUD's view and tick.
 local ok2, err2 = pcall(function ()
+    local boot_default = boot
+    -- Off by default: on here, unless a test gives its own `ui`.
+    local function boot(custom, spells, ui) return boot_default(custom, spells, ui or { queue_commands = true }) end
     local PROVOKE = '/ja "Provoke" <t>'
     local function queued(e, command)
         local n = 0
@@ -1022,12 +1025,15 @@ local ok2, err2 = pcall(function ()
         eq(e.command(HASTE).blocked, true)  -- something went since: yours is queued again
     end)
 
-    test('Queue my commands off, your commands go straight to the game while it runs too', function ()
-        local e = boot(false, nil, { hold_commands = false })
-        e.sk('/sk start')
-        e.over = { casting = true }
-        e.frame()
-        eq({ e.command(PROVOKE).blocked, e.out }, { nil, {} })
+    test('Queue my commands off (the default, an older ui file\'s hold_commands on or not), your commands go straight '
+        .. 'to the game while it runs too', function ()
+        for _, ui in ipairs({ {}, { hold_commands = true }, { queue_commands = false } }) do
+            local e = boot(false, nil, ui)
+            e.sk('/sk start')
+            e.over = { casting = true }
+            e.frame()
+            eq({ e.command(PROVOKE).blocked, e.out }, { nil, {} })
+        end
     end)
 end)
 restore()

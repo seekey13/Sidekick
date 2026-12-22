@@ -1081,11 +1081,11 @@ local PREFIXES = { ['/sk'] = true, ['/sidekick'] = true }
 -- v2's names for the commands v3 renamed, so v2's macros still work. Help lists only v3's.
 local V2_NAMES = { config = '', panel = 'hud', addtarget = 'track', removetarget = 'untrack', debug = 'log' }
 
--- Your own /ja, /ma, /ws, /ra, /item while automation runs (ui.hold_commands): through now when Sidekick is free, it
+-- Your own /ja, /ma, /ws, /ra, /item while automation runs (ui.queue_commands): through now when Sidekick is free, it
 -- waiting its gap after it; else queued, and sent ahead of Sidekick's next action (core/hold.lua). The one of yours
 -- that just went, pressed again with nothing sent since, goes through too: the game turns it down, as before.
 local function hold_command(e, kind)
-    if not (status.running and cfg and cfg.ui.hold_commands ~= false) then return end
+    if not (status.running and cfg and cfg.ui.queue_commands == true) then return end
     local g = refresh(os.clock())
     if g.loading then return end
     if not g.casting and engine.ready(g, mem) then

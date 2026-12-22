@@ -94,7 +94,10 @@ local DEFAULTS = {
            widget_size = 16,  -- its text and icons' height, in pixels
            list_rows = 8,  -- the most choices a drop-down's list shows before it scrolls (kit.LIST_ROWS.default)
            zone_stop = false,  -- After zone stop: automation stops as you zone (v2's Stop after zone)
-           hold_commands = true,  -- Queue my commands: your /ja, /ma, /ws... while Sidekick casts go once it's free (core/hold.lua)
+           -- Queue my commands: your /ja, /ma, /ws... while Sidekick casts go once it's free (core/hold.lua). Off unless
+           -- you turn it on. It was `hold_commands`, on by default and so saved on in every ui file: that key is no
+           -- longer read, so those start off too.
+           queue_commands = false,
            load_stopped = true,  -- Always load stopped: off, a load starts automation as it was left (v2's Load stopped)
            running = false,  -- ...as it was left: kept by Sidekick.lua while load_stopped is off
            japanese = false },  -- send spell, ability and item names in Japanese
