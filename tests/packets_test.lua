@@ -98,80 +98,61 @@ local function message_packet(target, param, message)
     return { id = 0x029, data = string.char(unpack(b)) }
 end
 
--- Ashita's struct.unpack, little endian, for the 'i4' and 'H' core/packets.lua reads.
-local function with_struct(fn)
-    local was = struct
-    rawset(_G, 'struct', { unpack = function (fmt, d, pos)
-        local n = fmt == 'H' and 2 or 4
-        local v = 0
-        for i = n - 1, 0, -1 do v = v * 0x100 + d:byte(pos + i) end
-        if fmt == 'i4' and v >= 0x80000000 then v = v - 0x100000000 end
-        return v, pos + n
-    end })
-    local ok, err = pcall(fn)
-    rawset(_G, 'struct', was)
-    if not ok then error(err, 0) end
-end
-
 test('Doom on a trust: on while its counter runs, Cursnas that miss and all; off as it\'s taken off', function ()
     local CURSE, DOOM, PARALYSIS = 9, 15, 4
     local COUNT, ESCAPE = 112, 359
     local c = ctx()
     c.removes = function (key) if key == 'ma20' then return { CURSE, DOOM } end end
-    with_struct(function ()
-        buffs.clear()
-        packets.action(action(MOB, MOB_SKILL, 1234, { { TRUST, 242, DOOM } }), c, 0)
-        -- The count every 3 s from 5 s, and a Cursna with no effect after each: the Doom stays, read right after
-        -- the Cursna, before the next count could put it back.
-        for k = 0, 9 do
-            local s = 5 + 3 * k
-            packets.handle(message_packet(TRUST, 20 - k, COUNT), c, s)
-            packets.action(action(ME, SPELL, 20, { { TRUST, 75, 0 } }), c, s + 1)
-            eq(buffs.of(TRUST, s + 1), { [DOOM] = true })
-        end
-        -- One that took a curse (83): the curse goes, the Doom stays.
-        packets.handle(message_packet(TRUST, 10, COUNT), c, 35)
-        buffs.gain(TRUST, CURSE, 35)
-        packets.action(action(ME, SPELL, 20, { { TRUST, 83, CURSE } }), c, 36)
-        eq(buffs.of(TRUST, 36), { [DOOM] = true })
-        -- The count is a number, not a status: 4 is not Paralysis.
-        packets.handle(message_packet(TRUST, PARALYSIS, COUNT), c, 38)
-        eq(buffs.of(TRUST, 38), { [DOOM] = true })
-        -- "Narrowly escapes impending doom" as a 0x029 (an NM's death, Mix: Holy Water on a trust): off. A
-        -- player's own Holy Water tells only them.
-        packets.handle(message_packet(TRUST, 0, ESCAPE), c, 43)
-        eq(buffs.of(TRUST, 43), {})
-        -- As Cursna's own result (0x028): off too.
-        packets.handle(message_packet(TRUST, 19, COUNT), c, 50)
-        packets.action(action(ME, SPELL, 20, { { TRUST, ESCAPE, DOOM } }), c, 51)
-        eq(buffs.of(TRUST, 51), {})
-        -- The count of a unit not tracked: nothing.
-        packets.handle(message_packet(STRANGER, 19, COUNT), c, 52)
-        eq(buffs.of(STRANGER, 52), {})
-    end)
+    buffs.clear()
+    packets.action(action(MOB, MOB_SKILL, 1234, { { TRUST, 242, DOOM } }), c, 0)
+    -- The count every 3 s from 5 s, and a Cursna with no effect after each: the Doom stays, read right after
+    -- the Cursna, before the next count could put it back.
+    for k = 0, 9 do
+        local s = 5 + 3 * k
+        packets.handle(message_packet(TRUST, 20 - k, COUNT), c, s)
+        packets.action(action(ME, SPELL, 20, { { TRUST, 75, 0 } }), c, s + 1)
+        eq(buffs.of(TRUST, s + 1), { [DOOM] = true })
+    end
+    -- One that took a curse (83): the curse goes, the Doom stays.
+    packets.handle(message_packet(TRUST, 10, COUNT), c, 35)
+    buffs.gain(TRUST, CURSE, 35)
+    packets.action(action(ME, SPELL, 20, { { TRUST, 83, CURSE } }), c, 36)
+    eq(buffs.of(TRUST, 36), { [DOOM] = true })
+    -- The count is a number, not a status: 4 is not Paralysis.
+    packets.handle(message_packet(TRUST, PARALYSIS, COUNT), c, 38)
+    eq(buffs.of(TRUST, 38), { [DOOM] = true })
+    -- "Narrowly escapes impending doom" as a 0x029 (an NM's death, Mix: Holy Water on a trust): off. A
+    -- player's own Holy Water tells only them.
+    packets.handle(message_packet(TRUST, 0, ESCAPE), c, 43)
+    eq(buffs.of(TRUST, 43), {})
+    -- As Cursna's own result (0x028): off too.
+    packets.handle(message_packet(TRUST, 19, COUNT), c, 50)
+    packets.action(action(ME, SPELL, 20, { { TRUST, ESCAPE, DOOM } }), c, 51)
+    eq(buffs.of(TRUST, 51), {})
+    -- The count of a unit not tracked: nothing.
+    packets.handle(message_packet(STRANGER, 19, COUNT), c, 52)
+    eq(buffs.of(STRANGER, 52), {})
 end)
 
 test('a Doom read from packets lasts DOOM_HOLD past its gain or its last count: one that ended unseen draws Cursna no longer',
     function ()
     local DOOM, COUNT = 15, 112
-    with_struct(function ()
-        buffs.clear()
-        packets.action(action(MOB, MOB_SKILL, 1234, { { TRUST, 242, DOOM } }), ctx(), 0)
-        eq(buffs.of(TRUST, buffs.DOOM_HOLD - 0.1), { [DOOM] = true })  -- the first count comes within 6 s
-        eq(buffs.of(TRUST, buffs.DOOM_HOLD), {})
-        -- The counts stop (out of range, taken off where no one saw): gone DOOM_HOLD after the last.
-        packets.action(action(MOB, MOB_SKILL, 1234, { { TRUST, 242, DOOM } }), ctx(), 10)
-        packets.handle(message_packet(TRUST, 19, COUNT), ctx(), 15)
-        packets.handle(message_packet(TRUST, 18, COUNT), ctx(), 18)
-        eq(buffs.of(TRUST, 18 + buffs.DOOM_HOLD - 0.1), { [DOOM] = true })
-        eq(buffs.of(TRUST, 18 + buffs.DOOM_HOLD), {})
-        -- A count with no gain seen (they came into range doomed): Doom.
-        packets.handle(message_packet(PET, 7, COUNT), ctx(), 40)
-        eq(buffs.of(PET, 40), { [DOOM] = true })
-        -- A catalog duration doesn't stretch it.
-        buffs.gain(TRUST, DOOM, 50, 600)
-        eq(buffs.of(TRUST, 50 + buffs.DOOM_HOLD), {})
-    end)
+    buffs.clear()
+    packets.action(action(MOB, MOB_SKILL, 1234, { { TRUST, 242, DOOM } }), ctx(), 0)
+    eq(buffs.of(TRUST, buffs.DOOM_HOLD - 0.1), { [DOOM] = true })  -- the first count comes within 6 s
+    eq(buffs.of(TRUST, buffs.DOOM_HOLD), {})
+    -- The counts stop (out of range, taken off where no one saw): gone DOOM_HOLD after the last.
+    packets.action(action(MOB, MOB_SKILL, 1234, { { TRUST, 242, DOOM } }), ctx(), 10)
+    packets.handle(message_packet(TRUST, 19, COUNT), ctx(), 15)
+    packets.handle(message_packet(TRUST, 18, COUNT), ctx(), 18)
+    eq(buffs.of(TRUST, 18 + buffs.DOOM_HOLD - 0.1), { [DOOM] = true })
+    eq(buffs.of(TRUST, 18 + buffs.DOOM_HOLD), {})
+    -- A count with no gain seen (they came into range doomed): Doom.
+    packets.handle(message_packet(PET, 7, COUNT), ctx(), 40)
+    eq(buffs.of(PET, 40), { [DOOM] = true })
+    -- A catalog duration doesn't stretch it.
+    buffs.gain(TRUST, DOOM, 50, 600)
+    eq(buffs.of(TRUST, 50 + buffs.DOOM_HOLD), {})
 end)
 
 test('your remover with no effect on you or your party: what it clears is futile there for it while shown, but Doom', function ()
@@ -243,32 +224,30 @@ test('a player\'s Charm from packets: off by their update (their wear-off is the
     local PLAYER, CHARM, CHARM_II = 0x0001234, 14, 17
     local c = ctx()
     c.tracks[PLAYER] = true
-    with_struct(function ()
-        buffs.clear()
-        packets.action(action(MOB, MOB_SKILL, 1234, { { PLAYER, 242, CHARM } }), c, 0)
-        eq(buffs.of(PLAYER, 30), { [CHARM] = true })
-        packets.handle(player_update(PLAYER, false, false), c, 31)  -- position only: says nothing
-        eq(buffs.of(PLAYER, 31), { [CHARM] = true })
-        packets.handle(player_update(PLAYER, true, true), c, 32)    -- still charmed
-        eq(buffs.of(PLAYER, 32), { [CHARM] = true })
-        packets.handle(player_update(PLAYER, true, false), c, 40)   -- worn off
-        eq(buffs.of(PLAYER, 40), {})
-        -- Charm II goes the same way.
-        buffs.gain(PLAYER, CHARM_II, 50)
-        packets.handle(player_update(PLAYER, true, false), c, 51)
-        eq(buffs.of(PLAYER, 51), {})
-        -- Into view charmed, with no gain seen: charmed.
-        packets.handle(player_update(PLAYER, true, true), c, 60)
-        eq(buffs.of(PLAYER, 60), { [CHARM] = true })
-        -- One not tracked: nothing.
-        packets.handle(player_update(STRANGER, true, true), c, 61)
-        eq(buffs.of(STRANGER, 61), {})
-        -- Ended out of sight: gone CHARM_HOLD after it was last seen, a catalog duration or not.
-        eq(buffs.of(PLAYER, 60 + buffs.CHARM_HOLD - 0.1), { [CHARM] = true })
-        eq(buffs.of(PLAYER, 60 + buffs.CHARM_HOLD), {})
-        buffs.gain(PLAYER, CHARM_II, 300, 600)
-        eq(buffs.of(PLAYER, 300 + buffs.CHARM_HOLD), {})
-    end)
+    buffs.clear()
+    packets.action(action(MOB, MOB_SKILL, 1234, { { PLAYER, 242, CHARM } }), c, 0)
+    eq(buffs.of(PLAYER, 30), { [CHARM] = true })
+    packets.handle(player_update(PLAYER, false, false), c, 31)  -- position only: says nothing
+    eq(buffs.of(PLAYER, 31), { [CHARM] = true })
+    packets.handle(player_update(PLAYER, true, true), c, 32)    -- still charmed
+    eq(buffs.of(PLAYER, 32), { [CHARM] = true })
+    packets.handle(player_update(PLAYER, true, false), c, 40)   -- worn off
+    eq(buffs.of(PLAYER, 40), {})
+    -- Charm II goes the same way.
+    buffs.gain(PLAYER, CHARM_II, 50)
+    packets.handle(player_update(PLAYER, true, false), c, 51)
+    eq(buffs.of(PLAYER, 51), {})
+    -- Into view charmed, with no gain seen: charmed.
+    packets.handle(player_update(PLAYER, true, true), c, 60)
+    eq(buffs.of(PLAYER, 60), { [CHARM] = true })
+    -- One not tracked: nothing.
+    packets.handle(player_update(STRANGER, true, true), c, 61)
+    eq(buffs.of(STRANGER, 61), {})
+    -- Ended out of sight: gone CHARM_HOLD after it was last seen, a catalog duration or not.
+    eq(buffs.of(PLAYER, 60 + buffs.CHARM_HOLD - 0.1), { [CHARM] = true })
+    eq(buffs.of(PLAYER, 60 + buffs.CHARM_HOLD), {})
+    buffs.gain(PLAYER, CHARM_II, 300, 600)
+    eq(buffs.of(PLAYER, 300 + buffs.CHARM_HOLD), {})
 end)
 
 test('only a spell\'s id names a duration', function ()
@@ -389,83 +368,118 @@ test('the spell and ability lists are counted, and no other packet', function ()
     eq(packets.lists() - before, 3)
 end)
 
--- A raw 0x028 with the server's field widths, read through a stand-in for ashita.bits (bits
--- kept one per entry, a field's high bit first). targets = { { sid, { { message, param,
--- spikes }, ... } } }; every result has an additional effect, a result with `spikes` spikes too.
+-- A raw 0x028 with the server's field widths, each field packed from a byte's low bit up, as the server packs it.
+-- targets = { { sid, { { message, param, spikes, info, plain }, ... } } }; every result has an additional effect but a
+-- `plain` one, a result with `spikes` spikes too. The fields not read are all ones: one read astray shows.
 local function raw_action(actor, category, param, targets)
     local d = {}
-    local function put(n, v) for i = n - 1, 0, -1 do d[#d + 1] = math.floor(v / 2 ^ i) % 2 end end
-    put(40, 0); put(32, actor); put(6, #targets); put(4, 0); put(4, category); put(16, param); put(16, 0); put(32, 0)
+    local function put(n, v) for i = 0, n - 1 do d[#d + 1] = math.floor(v / 2 ^ i) % 2 end end
+    local function ones(n) put(n, 2 ^ n - 1) end
+    put(40, 0); put(32, actor); put(6, #targets); ones(4); put(4, category); put(16, param); ones(48)
     for _, t in ipairs(targets) do
         put(32, t[1]); put(4, #t[2])
         for _, r in ipairs(t[2]) do
-            put(17, 0); put(5, 0); put(5, 0); put(17, r[2]); put(10, r[1]); put(31, 0)
-            put(1, 1); put(37, 12345)  -- an additional effect: skipped
-            if r[3] then put(1, 1); put(34, 6789) else put(1, 0) end
+            ones(17); put(5, r[4] or 0); ones(5); put(17, r[2]); put(10, r[1]); ones(31)
+            if r[5] then put(1, 0) else put(1, 1); ones(37) end  -- an additional effect: skipped
+            if r[3] then put(1, 1); ones(34) else put(1, 0) end
         end
     end
-    return { id = 0x028, data_raw = d, size = math.ceil(#d / 8) }
-end
-
-local function with_bits(fn)
-    local was, reads = ashita, 0
-    rawset(_G, 'ashita', { bits = { unpack_be = function (d, _, at, n)
-        reads = reads + 1
+    local b = {}
+    for i = 1, #d, 8 do
         local v = 0
-        for i = 1, n do v = v * 2 + (d[at + i] or 0) end
-        return v
-    end } })
-    local ok, err = pcall(fn, function () local r = reads; reads = 0; return r end)
-    rawset(_G, 'ashita', was)
-    if not ok then error(err, 0) end
+        for k = 0, 7 do v = v + (d[i + k] or 0) * 2 ^ k end
+        b[#b + 1] = string.char(v)
+    end
+    return { id = 0x028, data = table.concat(b) }
 end
 
-test('a raw 0x028: tracked targets read past untracked ones, an auto-attack not read past its header', function ()
-    with_bits(function (reads)
-        buffs.clear()
-        packets.handle(raw_action(MOB, MOB_SKILL, 1234, { { STRANGER, { { 242, POISON, true } } }, { TRUST, { { 242, POISON } } },
-                                                          { PET, { { 242, SLEEP }, { 242, POISON } } } }), ctx(), 0)
-        eq({ buffs.of(TRUST, 1), buffs.of(PET, 1), buffs.of(STRANGER, 1) },
-           { { [POISON] = true }, { [SLEEP] = true, [POISON] = true }, {} })
-        -- Nothing tracked: another's action stops at its actor and category.
-        reads()
-        local none = ctx(); none.tracks = {}
-        packets.handle(raw_action(MOB, MOB_SKILL, 1234, { { STRANGER, { { 242, POISON } } } }), none, 0)
-        eq(reads(), 3)
-        packets.handle(raw_action(MOB, 1, 0, { { TRUST, { { 1, 50 } } } }), ctx(), 0)
-        eq(reads(), 3)
-        -- Your own: the cast lock, with nothing tracked too.
-        packets.handle(raw_action(ME, 8, 0, { { MOB, { { 0, 0 } } } }), none, 10)
-        eq(packets.casting(11), true)
-        packets.handle(raw_action(ME, SPELL, 0, { { MOB, { { 0, 0 } } } }), none, 12)
-        eq({ packets.casting(13), packets.last_finish() }, { false, 12, true })
-    end)
+test('a raw 0x028: tracked targets read past untracked ones, an auto-attack left alone', function ()
+    buffs.clear()
+    packets.handle(raw_action(MOB, MOB_SKILL, 1234, { { STRANGER, { { 242, POISON, true } } }, { TRUST, { { 242, POISON } } },
+                                                      { PET, { { 242, SLEEP }, { 242, POISON } } } }), ctx(), 0)
+    eq({ buffs.of(TRUST, 1), buffs.of(PET, 1), buffs.of(STRANGER, 1) },
+       { { [POISON] = true }, { [SLEEP] = true, [POISON] = true }, {} })
+    -- An auto-attack is never read, whatever its result says; nor another's action with nothing tracked.
+    buffs.clear()
+    local none = ctx(); none.tracks = {}
+    packets.handle(raw_action(MOB, MOB_SKILL, 1234, { { STRANGER, { { 242, POISON } } } }), none, 0)
+    packets.handle(raw_action(MOB, 1, 0, { { TRUST, { { 242, POISON } } } }), ctx(), 0)
+    eq({ buffs.of(TRUST, 1), buffs.of(STRANGER, 1) }, { {}, {} })
+    -- Your own: the cast lock, with nothing tracked too.
+    packets.handle(raw_action(ME, 8, 0, { { MOB, { { 0, 0 } } } }), none, 10)
+    eq(packets.casting(11), true)
+    packets.handle(raw_action(ME, SPELL, 0, { { MOB, { { 0, 0 } } } }), none, 12)
+    eq({ packets.casting(13), packets.last_finish() }, { false, 12, true })
 end)
 
 test('a raw 0x028: another\'s spell on a party player is read with nothing tracked, for the HUD\'s timers', function ()
     local PARTY = 0x2000
-    with_bits(function ()
-        buffs.clear()
-        local c = ctx()
-        c.tracks, c.timed = {}, { [PARTY] = true }
-        c.known = function (spell) return ({ [57] = 180 })[spell] end  -- Haste
-        packets.handle(raw_action(STRANGER, SPELL, 57, { { MOB, { { 230, 33 } } }, { PARTY, { { 230, 33 } } } }), c, 10)
-        eq({ buffs.left(PARTY, 33, 20), buffs.left(MOB, 33, 20), buffs.of(PARTY, 20) }, { 170, nil, {} })
-    end)
+    buffs.clear()
+    local c = ctx()
+    c.tracks, c.timed = {}, { [PARTY] = true }
+    c.known = function (spell) return ({ [57] = 180 })[spell] end  -- Haste
+    packets.handle(raw_action(STRANGER, SPELL, 57, { { MOB, { { 230, 33 } } }, { PARTY, { { 230, 33 } } } }), c, 10)
+    eq({ buffs.left(PARTY, 33, 20), buffs.left(MOB, 33, 20), buffs.of(PARTY, 20) }, { 170, nil, {} })
 end)
 
 test('a raw 0x028: your own and your pet\'s heals are read on untracked targets too', function ()
-    with_bits(function ()
-        local none = ctx(); none.tracks = {}
-        observed.clear()
-        local cure, ruby = 'ma1', 'pet' .. (595 + 512)  -- Cure; a pet's move, its id + 512 (observed.key)
-        observed.sent(cure, { need = { [STRANGER] = 500 }, mult = 1, at = 0 })
-        observed.sent(ruby, { need = { [STRANGER] = 500 }, mult = 1, at = 0 })
-        packets.handle(raw_action(ME, SPELL, 1, { { STRANGER, { { 7, 100, true } } } }), none, 1)
-        packets.handle(raw_action(PET, 13, 595, { { STRANGER, { { 7, 80 } } } }), none, 1)
-        eq({ observed.learned[cure], observed.learned[ruby] }, { 100, 80 })
-        observed.learned[cure], observed.learned[ruby] = nil, nil
+    local none = ctx(); none.tracks = {}
+    observed.clear()
+    local cure, ruby = 'ma1', 'pet' .. (595 + 512)  -- Cure; a pet's move, its id + 512 (observed.key)
+    observed.sent(cure, { need = { [STRANGER] = 500 }, mult = 1, at = 0 })
+    observed.sent(ruby, { need = { [STRANGER] = 500 }, mult = 1, at = 0 })
+    packets.handle(raw_action(ME, SPELL, 1, { { STRANGER, { { 7, 100, true } } } }), none, 1)
+    packets.handle(raw_action(PET, 13, 595, { { STRANGER, { { 7, 80 } } } }), none, 1)
+    eq({ observed.learned[cure], observed.learned[ruby] }, { 100, 80 })
+    observed.learned[cure], observed.learned[ruby] = nil, nil
+end)
+
+test('a raw 0x028: every field at every bit it can start on, whatever parts the results before it have', function ()
+    local MOST = 0x1FFFF  -- the widest param
+    local rolls = {}
+    local jobs = require('core.jobs')
+    local each = jobs.each
+    jobs.each = function (field, job)
+        if field == 'ability' then
+            return ipairs({ function (id, total, message, _, info) rolls[#rolls + 1] = { id, total, message, info } end })
+        end
+        return each(field, job)
+    end
+    local ok, err = pcall(function ()
+        -- Up to 8 results ahead, each with an additional effect (+37 bits), spikes (+34), both or neither.
+        for ahead = 0, 8 do
+            for parts = 0, 3 do
+                local results = {}
+                for k = 1, ahead do results[k] = { 0, 0, parts >= 2, 0, parts % 2 == 0 } end
+                results[ahead + 1] = { 420, MOST, false, 31, true }
+                rolls = {}
+                packets.handle(raw_action(ME, 6, 98, { { MOB, results }, { ME, { { 421, 11, false, 6, true } } } }), ctx(), 0)
+                eq(rolls, { { 98 + 512, 11, 421, 6 } }, ('%d ahead, parts %d'):format(ahead, parts))
+                rolls = {}
+                packets.handle(raw_action(ME, 6, 98, { { ME, results } }), ctx(), 0)
+                eq({ #rolls, rolls[#rolls] }, { ahead + 1, { 98 + 512, MOST, 420, 31 } })
+            end
+        end
     end)
+    jobs.each = each
+    if not ok then error(err, 0) end
+end)
+
+test('a raw 0x028 cut short anywhere in its results is dropped whole, with no error', function ()
+    local whole = raw_action(MOB, MOB_SKILL, 1234, { { TRUST, { { 242, POISON } } }, { PET, { { 242, SLEEP, true } } } }).data
+    for n = 0, #whole - 1 do
+        buffs.clear()
+        packets.handle({ id = 0x028, data = whole:sub(1, n) }, ctx(), 0)
+        eq({ buffs.of(TRUST, 1), buffs.of(PET, 1) }, { {}, {} }, n .. ' bytes')
+    end
+    packets.handle({ id = 0x028, data = whole }, ctx(), 0)
+    eq({ buffs.of(TRUST, 1), buffs.of(PET, 1) }, { { [POISON] = true }, { [SLEEP] = true } })
+end)
+
+test('a packet Sidekick doesn\'t read is let go on its id alone', function ()
+    local asked = {}
+    packets.handle(setmetatable({}, { __index = function (_, k) asked[#asked + 1] = k; return k == 'id' and 0x00E or nil end }), ctx())
+    eq(asked, { 'id' })
 end)
 
 test('a heal is read against the HP each target is missing as it lands', function ()

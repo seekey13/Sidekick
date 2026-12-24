@@ -56,7 +56,8 @@ end
 function buffs.timed(sid, status, now, seconds, stacks)
     known[sid] = known[sid] or {}
     local ends, was = math.floor(now + seconds), known[sid][status]
-    known[sid][status] = { ends = stacks and was and math.max(was.ends, ends) or ends, at = now }
+    if was then was.ends, was.at = stacks and math.max(was.ends, ends) or ends, now
+    else known[sid][status] = { ends = ends, at = now } end
 end
 
 -- Seconds `status` has left on `sid` by its known duration, or nil: none known, or it has run out (still on them, it

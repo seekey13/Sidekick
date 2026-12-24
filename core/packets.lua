@@ -24,6 +24,9 @@ local status = require('core.status')
 
 local packets = {}
 
+local band, rshift, byte = bit.band, bit.rshift, string.byte
+local NONE = {}  -- never written to
+
 -- Param carried by a cancelled action instead of a finish (no spell id is 28787).
 local INTERRUPT = 28787
 -- 0x028 categories: 2 ranged, 3 ws, 4 spell, 5 item, 6/14/15 job ability.
@@ -70,70 +73,126 @@ local cast = { active = false, since = 0, finished = -math.huge, spell = false }
 -- Counts the server's spell (0x0AA) and ability (0x0AC) lists. A job change sends the new job's abilities after
 -- the job itself, so a catalog built on the job alone keeps the old job's: it is rebuilt on each list too.
 local lists = 0
+local items_at = -math.huge  -- when the server last sent an inventory packet
 local zone = { out = nil, settle = -math.huge }  -- when you zoned out (nil once back); when that settles
 
--- The 0x028 being read: its bytes, the next bit, and where it ends (0 once a read ran
--- past it: the packet is malformed).
-local raw, at, limit = nil, 0, 0
-local function bits(n)
-    if at + n > limit then limit = 0; return 0 end
-    local v = ashita.bits.unpack_be(raw, 0, at, n)
-    at = at + n
-    return v
-end
-local function skip(n)
-    if at + n > limit then limit = 0 else at = at + n end
+-- Packets are read from e.data, the packet as a string, a few bytes at a time: LuaJIT compiles string.byte, but neither
+-- ashita.bits.unpack_be, a call out of Lua for each field, nor a cast of e.data_raw. Fields are packed from a byte's low
+-- bit up, and need not start on a byte.
+
+-- The field at bit `at` of `d` (17 bits at most), `mask` its bits set.
+local function field(d, at, mask)
+    local i = rshift(at, 3) + 1
+    local b1, b2, b3 = byte(d, i, i + 2)  -- the last two nil past the end
+    return band(rshift(b1 + (b2 or 0) * 0x100 + (b3 or 0) * 0x10000, band(at, 7)), mask)
 end
 
--- A result's fields up to its two optional parts: resolution, kind, animation, info,
--- scale, knockback, param, message, flags.
-local RESULT_BITS = 3 + 2 + 12 + 5 + 2 + 3 + 17 + 10 + 31
+-- A 0x028 before its first target: the header (40), actor (32), target count (6), unused (4), category (4), param (16),
+-- recast (48).
+local CATEGORY_AT = 40 + 32 + 6 + 4
+local PARAM_AT = CATEGORY_AT + 4
+local HEAD_BITS = PARAM_AT + 16 + 48
+-- A target: its server id (32) and how many results it has (4).
+local TARGET_BITS = 32 + 4
+-- A result up to its two optional parts: resolution (3), kind (2), animation (12), info (5), scale (2), knockback (3),
+-- param (17), message (10), flags (31). Then an additional effect and spikes, each a bit saying whether it's there and,
+-- when it is, its own fields.
+local R_INFO = 3 + 2 + 12
+local R_PARAM = R_INFO + 5 + 2 + 3
+local R_MESSAGE = R_PARAM + 17
+local RESULT_BITS = R_MESSAGE + 10 + 31
+local EFFECT_BITS, SPIKES_BITS = 10 + 17 + 10, 10 + 14 + 10
 -- Auto-attack. The server builds it only in its attack round (entities/battleentity.cpp), with
 -- main messages 0, 1, 15, 30-32, 67, 70, 352, 353 and 373: none packets.action reads. Enspells,
 -- spikes and status procs come in the additional effect and spikes parts, never read.
 local MELEE = 1
 local NPC = 0x1000000  -- server ids from here up are NPCs (a trust, your pet); below, players
 
--- 0x028 action packet: header plus each target's results (bit-packed, big endian), or nil
--- when it's malformed or can't matter to packets.action: an auto-attack, or another's
--- action on no unit in ctx.tracks or ctx.timed. Of another's action, only those targets are read:
--- the rest are skipped, not parsed, since packets.action does nothing with them.
+-- The target at bit `at` of `d`: its server id and how many results it has.
+local function target_at(d, at)
+    local i, shift = rshift(at, 3) + 1, band(at, 7)
+    local b1, b2, b3, b4, b5, b6 = byte(d, i, i + 5)  -- the last nil past the end
+    local low = band(rshift(b1 + b2 * 0x100 + b3 * 0x10000, shift), 0xFFFF)
+    local high = band(rshift(b3 + b4 * 0x100 + b5 * 0x10000, shift), 0xFFFF)
+    return low + high * 0x10000, band(rshift(b5 + (b6 or 0) * 0x100, shift), 0x0F)
+end
+
+-- 0x028 action packet: header plus each target's results (bit-packed), or nil when it's
+-- malformed or can't matter to packets.action: an auto-attack, or another's action with no
+-- status gained or lost on a unit in ctx.tracks or ctx.timed. Of another's action, only those
+-- results are kept: packets.action does nothing with the rest.
 local function parse_action(e, ctx)
-    raw, at, limit = e.data_raw, 40, e.size * 8
-    local actor = bits(32)
-    local count = bits(6)
-    skip(4)
-    local category = bits(4)
+    local d = e.data
+    local limit = #d * 8
+    if limit < HEAD_BITS then return nil end
+    local category = field(d, CATEGORY_AT, 0x0F)
     if category == MELEE then return nil end
-    local tracks, timed = ctx.tracks, ctx.timed or {}
+    local a1, a2, a3, a4, count = byte(d, 0x05 + 1, 0x09 + 1)
+    local actor = a1 + a2 * 0x100 + a3 * 0x10000 + a4 * 0x1000000
+    local tracks, timed = ctx.tracks, ctx.timed or NONE
     local all = actor == ctx.me or actor == ctx.pet  -- your own and your pet's: every target
     if not all and next(tracks) == nil and next(timed) == nil then return nil end
-    local p = { actor = actor, category = category, param = bits(16), targets = {} }
-    skip(16 + 32)  -- recast
-    for _ = 1, count do
-        local id = bits(32)
-        local n = bits(4)
+    local param = field(d, PARAM_AT, 0xFFFF)
+    local esuna = category == SPELL_FINISH and param == ESUNA
+    local targets
+    local at = HEAD_BITS  -- the next bit
+    for _ = 1, band(count, 0x3F) do
+        if at + TARGET_BITS > limit then return nil end
+        local id, n = target_at(d, at)
+        at = at + TARGET_BITS
         if n == 0 then break end
-        local t = (all or tracks[id] or timed[id]) and { id = id, results = {} }
+        local wanted = all or tracks[id] or timed[id]
+        local results
         for _ = 1, n do
-            if t then
-                skip(3 + 2 + 12)                     -- resolution, kind, animation
-                local r = { info = bits(5) }         -- COR: the die
-                skip(2 + 3)                          -- scale, knockback
-                r.param = bits(17)
-                r.message = bits(10)
-                skip(31)                             -- flags
-                t.results[#t.results + 1] = r
-            else
-                skip(RESULT_BITS)
+            local ends = at + RESULT_BITS
+            if ends + 2 > limit then return nil end
+            if wanted then
+                local message = field(d, at + R_MESSAGE, 0x3FF)
+                if all or GAINS_028[message] or LOSES_028[message] or esuna then
+                    if not results then
+                        results = {}
+                        targets = targets or {}
+                        targets[#targets + 1] = { id = id, results = results }
+                    end
+                    results[#results + 1] = { info = field(d, at + R_INFO, 0x1F),  -- COR: the die
+                                              param = field(d, at + R_PARAM, 0x1FFFF), message = message }
+                end
             end
-            if bits(1) == 1 then skip(10 + 17 + 10) end  -- additional effect
-            if bits(1) == 1 then skip(10 + 14 + 10) end  -- spikes
+            -- The two optional parts: both bits at once, as most often neither is there.
+            local parts = field(d, ends, 3)
+            at = ends + 2
+            if parts ~= 0 then
+                if parts % 2 == 1 then  -- an additional effect: the spikes' bit comes after it
+                    at = at + EFFECT_BITS
+                    if at > limit then return nil end
+                    parts = field(d, at - 1, 1) * 2
+                end
+                if parts >= 2 then
+                    at = at + SPIKES_BITS
+                    if at > limit then return nil end
+                end
+            end
         end
-        if t then p.targets[#p.targets + 1] = t end
     end
-    if not (all or p.targets[1]) then return nil end  -- another's, on no one tracked
-    return limit ~= 0 and p or nil
+    if not (all or targets) then return nil end  -- another's, with nothing for anyone tracked
+    return { actor = actor, category = category, param = param, targets = targets or {} }
+end
+
+-- How long the statuses action `p` lands last, and whether they're a song's: `lasts`, `base`, `song`. `mine` is your
+-- spell's catalog record, nil for anything else.
+-- Only a spell's id names a catalog duration; an ability's or TP move's doesn't. `lasts` is yours as a job module knows
+-- it (core/jobs.lua: `lasts`: a song twice as long under Troubadour, jobs/brd.lua), else as your catalog has it; `base`,
+-- with no `lasts`, its base duration whoever cast it (a trust's Protectra: core/catalog.lua's durations). Neither is
+-- known otherwise (buffs.DEFAULT_SECONDS for automation, and no time on the HUD). By that base duration, automation
+-- holds it on a player no longer than buffs.DEFAULT_SECONDS: their wear-off goes to them alone, so one ended out of
+-- sight (dead out of range, dispelled) is held no longer than an unknown one.
+-- A song stacks whoever sings it: two of a kind from two bards both stand, so another's never cuts yours short (a
+-- Minuet of 120s over yours of 240 under Troubadour).
+local function gain_time(p, mine, ctx)
+    if p.category ~= SPELL_FINISH then return nil, nil, false end
+    local lasts = mine and jobs.first('lasts', mine, ctx) or ctx.duration(p.param) or nil
+    local base = not lasts and ctx.known and ctx.known(p.param) or nil
+    return lasts, base, mine and mine.role == 'song' or ctx.song and ctx.song(p.param) or false
 end
 
 -- A parsed 0x028 (tests hand one in directly).
@@ -165,6 +224,7 @@ function packets.action(p, ctx, now)
     local clears, shared
     if key and kind ~= 'pet' and ctx.removes then clears, shared = ctx.removes(key) end  -- your remover's
     local landed = {}  -- who your spell landed on
+    local timing, lasts, base, song  -- gain_time's, asked for at the first status gained: the same for every target
     local esuna = p.category == SPELL_FINISH and p.param == ESUNA
     for _, t in ipairs(p.targets) do
         local tracked = ctx.tracks[t.id]
@@ -178,24 +238,12 @@ function packets.action(p, ctx, now)
                     if tracked then for _, s in ipairs(status.SLEEP) do buffs.lose(t.id, s) end end
                 end
             elseif GAINS_028[r.message] then
-                -- Only a spell's id names a catalog duration; an ability's or TP move's doesn't.
-                local spell = p.category == SPELL_FINISH
-                -- How long it lasts as it lands: yours as a job module knows it (core/jobs.lua: `lasts`: a song
-                -- twice as long under Troubadour, jobs/brd.lua), else as your catalog has it, else by its base
-                -- duration whoever cast it (a trust's Protectra: core/catalog.lua's durations), else not known
-                -- (buffs.DEFAULT_SECONDS for automation, and no time on the HUD). By that base duration, automation
-                -- holds it on a player no longer than buffs.DEFAULT_SECONDS: their wear-off goes to them alone, so
-                -- one ended out of sight (dead out of range, dispelled) is held no longer than an unknown one.
-                local lasts = mine and jobs.first('lasts', mine, ctx) or spell and ctx.duration(p.param) or nil
-                local base = not lasts and spell and ctx.known and ctx.known(p.param) or nil
+                if not timing then timing, lasts, base, song = true, gain_time(p, mine, ctx) end
                 local held = lasts or base and (t.id >= NPC and base or math.min(base, buffs.DEFAULT_SECONDS))
-                -- A song stacks whoever sings it: two of a kind from two bards both stand, so another's never cuts
-                -- yours short (a Minuet of 120s over yours of 240 under Troubadour).
-                local song = mine and mine.role == 'song' or spell and ctx.song and ctx.song(p.param) or false
                 if tracked then buffs.gain(t.id, r.param, now, held, song) end
                 local timer = lasts or base
-                if timer and (tracked or (ctx.timed or {})[t.id]) then buffs.timed(t.id, r.param, now, timer, song) end
-                if key and spell then observed.landed(key, t.id, now) end
+                if timer and (tracked or (ctx.timed or NONE)[t.id]) then buffs.timed(t.id, r.param, now, timer, song) end
+                if key and kind == 'ma' then observed.landed(key, t.id, now) end
                 if mine then landed[#landed + 1] = t.id end
             elseif LOSES_028[r.message] and tracked then
                 buffs.lose(t.id, r.param)
@@ -227,12 +275,21 @@ function packets.action(p, ctx, now)
     end
 end
 
+-- The signed 32-bit number at `offset` in `d`.
+local function int32(d, offset)
+    local b1, b2, b3, b4 = byte(d, offset + 1, offset + 4)
+    local v = b1 + b2 * 0x100 + b3 * 0x10000 + b4 * 0x1000000
+    return v < 0x80000000 and v or v - 0x100000000
+end
+
 local function on_message(e, ctx, now)
-    if #e.data < 0x1A then return end
-    local target = struct.unpack('i4', e.data, 0x08 + 1)
-    local id = struct.unpack('i4', e.data, 0x0C + 1)
-    local message = struct.unpack('H', e.data, 0x18 + 1) % 0x8000
+    local d = e.data
+    if #d < 0x1A then return end
+    local target = int32(d, 0x08)
     if not ctx.tracks[target] then return end
+    local id = int32(d, 0x0C)
+    local m1, m2 = byte(d, 0x18 + 1, 0x19 + 1)
+    local message = (m1 + m2 * 0x100) % 0x8000
     if message == DOOM_COUNT then buffs.gain(target, status.DOOM, now)  -- still on them: held DOOM_HOLD more
     elseif message == DOOM_ESCAPE then buffs.lose(target, status.DOOM)
     elseif id <= 0 or id == 255 then return
@@ -266,39 +323,51 @@ local GENERAL, CHARMED = 0x04, 0x08
 local function on_player(e, ctx, now)
     local d = e.data
     if #d < 0x27 + 1 then return end
-    local sid = struct.unpack('i4', d, 0x04 + 1)
-    if not ctx.tracks[sid] or bit.band(d:byte(0x0A + 1), GENERAL) == 0 then return end
-    if bit.band(d:byte(0x27 + 1), CHARMED) ~= 0 then
+    local sid = int32(d, 0x04)
+    if not ctx.tracks[sid] or band(byte(d, 0x0A + 1), GENERAL) == 0 then return end
+    if band(byte(d, 0x27 + 1), CHARMED) ~= 0 then
         buffs.gain(sid, status.CHARM[1], now)
     else
         for _, id in ipairs(status.CHARM) do buffs.lose(sid, id) end
     end
 end
 
-function packets.handle(e, ctx, now)
-    if e.id == 0x028 then
+local function on_list() lists = lists + 1 end  -- your spells or abilities: the client's copy changes after this
+
+local function on_items(_, _, now) items_at = now end
+
+-- What each packet Sidekick reads does: (e, ctx, now).
+local READ = {
+    [0x028] = function (e, ctx, now)
         local p = parse_action(e, ctx)
         if p then packets.action(p, ctx, now) end
-    elseif e.id == 0x029 then
-        on_message(e, ctx, now)
-    elseif e.id == 0x00D then
-        on_player(e, ctx, now)
-    elseif e.id == 0x0C9 then
-        on_check(e)
-    elseif e.id == 0x044 then
-        on_extended_job(e)
-    elseif e.id == 0x0AA or e.id == 0x0AC then  -- your spells or abilities: the client's copy changes after this
-        lists = lists + 1
-    elseif e.id == 0x00B then  -- zoning out: the client tears the zone down
-        zone.out = now
-    elseif e.id == 0x00A then  -- zoning: a cast in flight is cancelled with no packet
+    end,
+    [0x029] = on_message,
+    [0x00D] = on_player,
+    [0x0C9] = on_check,
+    [0x044] = on_extended_job,
+    [0x0AA] = on_list,
+    [0x0AC] = on_list,
+    [0x01C] = on_items,  -- your bags' sizes
+    [0x01D] = on_items,  -- a bag sent whole
+    [0x01E] = on_items,  -- an item's count
+    [0x01F] = on_items,  -- an item
+    [0x020] = on_items,  -- an item with its details
+    [0x00B] = function (_, _, now) zone.out = now end,  -- zoning out: the client tears the zone down
+    [0x00A] = function (_, _, now)  -- zoning: a cast in flight is cancelled with no packet
         zone.out, zone.settle = nil, now + ZONE_SETTLE
         cast.active = false
         buffs.zoned()
         observed.clear()
         removal.clear()
         for _, f in jobs.each('zone') do f() end
-    end
+    end,
+}
+
+-- An incoming packet, `now` the clock's (asked for only when the packet is one Sidekick reads: most aren't).
+function packets.handle(e, ctx, now)
+    local read = READ[e.id]
+    if read then read(e, ctx, now or os.clock()) end
 end
 
 -- True while your own spell is casting or your item is in use, and when it began.
@@ -317,6 +386,11 @@ end
 -- How many spell and ability lists the server has sent: a new one changes what HasSpell and HasAbility say.
 function packets.lists()
     return lists
+end
+
+-- When the server last sent an inventory packet: what your bag holds may change after it.
+function packets.items_at()
+    return items_at
 end
 
 -- When your last action resolved, and whether it was a spell (longer lockout).
