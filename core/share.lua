@@ -423,6 +423,7 @@ end
 
 share.sessions = {}   -- the other live sessions, by owner name
 share.views = {}      -- [owner name] = the view their session last published, for each one you watch
+share.syncs = 0       -- how many times tick has read and written the files, for /sk timing (core/timing.lua)
 -- This load's epoch: calls sent before a reload are never applied after it.
 share.epoch = os.time() * 1000 + math.floor(os.clock() * 1000) % 1000
 local sessions = {}   -- [owner name] = the last session read whole from their file
@@ -543,6 +544,7 @@ function share.tick(g, clock, status, hooks)
     local packed = act and share.pack(act) or ''
     if clock < next_at and packed == acted then return share.sessions end
     next_at = clock + share.EVERY
+    share.syncs = share.syncs + 1
     if not g.loading then
         roster, roster_at = share.roster(g), clock
     elseif roster and clock - roster_at > share.LOADING then

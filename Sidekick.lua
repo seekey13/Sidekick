@@ -36,6 +36,7 @@ local resources = require('core.resources')
 local settings = require('core.settings')
 local share = require('core.share')
 local themes = require('core.themes')
+local timing = require('core.timing')
 local tracked = require('core.tracked')
 local util = require('core.util')
 local imgui = require('imgui')
@@ -195,6 +196,7 @@ end
 
 local function refresh(now)
     if now - snap.now < 0.1 and not snap.loading then return snap, false end
+    local timed = timing.on and timing.clock()
     local was_loading = snap.loading
     snap = game.read(now, not status.running or mem.afk and mem.afk.asleep)
     zoned_in = zoned_in or snap.loading
@@ -247,6 +249,7 @@ local function refresh(now)
             mem.afk = nil
         end
     end
+    if timed then timing.add('read', timed) end
     return snap, true
 end
 
@@ -360,6 +363,29 @@ local function tick(g)
     table.insert(status.sent, 1, e)
     status.sent[SENT_KEPT + 1] = nil
     if status.log then printf('%s  (%s: %s)', e.command, word(intent.behavior), sentence(intent.why)) end
+end
+
+-- /sk timing's report: each part of Sidekick's work on the game's thread.
+local function show_timing()
+    local ran, rows = timing.stop()
+    printf('Timing over %d seconds:', math.floor(ran + 0.5))
+    for _, r in ipairs(rows) do
+        printf('  %s: %d times, average %.3f ms, worst %.3f ms, %.2f ms each second', word(r.label), r.n, r.average,
+            r.worst, r.each_second)
+    end
+end
+
+-- /sk timing [seconds]: times Sidekick's work for that long, then reports; again with nothing, reports now.
+local function timing_command(args)
+    local w = args[3]
+    local n = tonumber(w)
+    if w and not (n and n >= timing.MIN and n <= timing.MAX) then
+        return printf('/sk timing [seconds (%d to %d)]', timing.MIN, timing.MAX)
+    end
+    if timing.on and not n then return show_timing() end
+    n = math.floor(n or timing.SECONDS)
+    timing.start(n)
+    printf('Timing Sidekick for %d seconds. /sk timing again reports sooner.', n)
 end
 
 -- Names in chat-sized lines.
@@ -868,21 +894,32 @@ local shared = {
 local settings_were = false  -- Sidekick Settings were shown last frame: opening them looks at ui/ again
 
 ashita.events.register('d3d_present', 'sidekick_present', function ()
+    local frame = timing.on and timing.clock()
     local g, fresh = refresh(os.clock())
     if fresh then
         stale()
+        local t = timing.on and timing.clock()
         tick(g)
+        if t then timing.add('decide', t) end
+        t = timing.on and timing.clock()
+        local syncs, read_at = share.syncs, theme_at
         status.sessions = share.tick(g, g.now, status, shared)
         status.views = share.views
         for name in pairs(status.watching) do
             if not status.sessions[name] then status.watching[name] = nil end  -- gone: its window closes
         end
         follow_theme(os.clock())
+        -- Most re-reads touch no file: counted, they'd hide what one that does takes.
+        if t and (share.syncs ~= syncs or theme_at ~= read_at) then timing.add('files', t) end
     end
     if status.settings and not settings_were then rescan() end
     settings_were = status.settings
     -- Each window apart from the others; while zoning, all but the HUD, from the last view of the party.
-    if any_window() and (good or not g.loading) then draw(g) end
+    if any_window() and (good or not g.loading) then
+        local t = timing.on and timing.clock()
+        draw(g)
+        if t then timing.add('draw', t) end
+    end
     -- Always load stopped off: automation's state kept as it changes (a command, a click, another session, a zone), for
     -- the next load to start as it was left.
     if cfg and cfg.ui.load_stopped == false and cfg.ui.running ~= status.running then
@@ -890,8 +927,14 @@ ashita.events.register('d3d_present', 'sidekick_present', function ()
         unsaved = true
     end
     if unsaved and not imgui.IsAnyItemActive() then
+        local t = timing.on and timing.clock()
         settings.save()
         unsaved = false
+        if t then timing.add('files', t) end
+    end
+    if frame then
+        timing.add('frame', frame)
+        if timing.due() then show_timing() end
     end
 end)
 
@@ -906,14 +949,16 @@ end)
 ashita.events.register('unload', 'sidekick_unload', share.close)
 
 ashita.events.register('packet_in', 'sidekick_packet_in', function (e)
+    local t = timing.on and timing.clock()
     packets.handle(e, packet_ctx, os.clock())
+    if t then timing.add('packets', t) end
 end)
 
 local HELP = '/sk (or /sidekick) opens or closes Sidekick Settings. Commands: hud, alt [name|all], alt start|stop [name|all], widget, '
     .. 'start [name|all], stop [name|all], toggle, plan, state, '
     .. 'buff [name] [me p1..p5 b0..c5 <tracked>|off], focus <name|off>, devotion <name|off>, tpreserve [0-3000|off], '
     .. 'follow [name|on|off], rest [on|off], track [name], untrack <name|all>, profile [name|default], afk [on|off|minutes], theme [name], catalog [unknown], '
-    .. 'log, help. A Phantom Roll\'s name (Bolter\'s Roll) rolls it now, then Double-Ups at Lowest'
+    .. 'log, timing [seconds], help. A Phantom Roll\'s name (Bolter\'s Roll) rolls it now, then Double-Ups at Lowest'
 
 -- A command's name argument, or '' for none or `off`.
 local function name_or_off(args) return args[3] and args[3]:lower() ~= 'off' and args[3] or '' end
@@ -953,6 +998,7 @@ local ANYTIME = {
         printf('Action log %s.', word(status.log and 'on' or 'off'))
     end,
     theme = theme_command,
+    timing = timing_command,
     help = function () printf('%s', word(HELP)) end,
 }
 

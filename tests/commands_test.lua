@@ -323,6 +323,47 @@ local ok, err = pcall(function ()
         e.sk('/sk'); e.sk('/sk hud')
     end)
 
+    test('/sk timing times each part of the work, then reports once; again with nothing, reports sooner', function ()
+        local timing, share = require('core.timing'), require('core.share')
+        local now = 0
+        timing.clock = function () now = now + 0.001; return now end  -- each reading a millisecond on
+        local tick = share.tick
+        share.tick = function (...) share.syncs = share.syncs + 1; return tick(...) end
+        eq(e.sk('/sk timing 5'), 'Timing Sidekick for 5 seconds. /sk timing again reports sooner.')
+        e.sk('/sk')  -- a window to draw
+        e.out = {}
+        e.frame()
+        e.packet(0x00A)
+        e.packet(0x00A)
+        eq(e.out, {})
+        now = 10
+        e.frame()
+        eq({ #e.out, e.out[1], timing.on }, { 7, 'Timing over 10 seconds:', false })
+        eq(e.out[2], '  Packets: 2 times, average 1.000 ms, worst 1.000 ms, 0.20 ms each second')
+        for i, area in ipairs({ 'Game re-read', 'Deciding', 'Files', 'Windows', 'Whole frame' }) do
+            eq(e.out[i + 2]:match('^  (.-): 2 times, average '), area)
+        end
+        e.out = {}
+        e.frame()
+        e.packet(0x00A)
+        eq(e.out, {})  -- off: nothing more
+        share.tick = tick
+
+        e.sk('/sk timing')
+        local clock = os.clock
+        local later = clock() + 0.2  -- a re-read, sooner than the files are due
+        rawset(os, 'clock', function () return later end)
+        e.frame()
+        rawset(os, 'clock', clock)
+        local report = e.sk('/sk timing')
+        eq({ report:find('Files: 0 times, average 0.000 ms', 1, true) ~= nil, timing.on }, { true, false })  -- none touched
+        for _, bad in ipairs({ 'x', '4', '601', 'nan' }) do
+            eq({ e.sk('/sk timing ' .. bad), timing.on }, { '/sk timing [seconds (5 to 600)]', false })
+        end
+        e.sk('/sk')
+        e.frame()
+    end)
+
     test('v2\'s names still work: config, panel, addtarget, removetarget and debug', function ()
         e.sk('/sk config')
         local v = e.frame()
