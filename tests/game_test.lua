@@ -737,27 +737,82 @@ test('HP missing now: by max HP once seen at full, else estimated; nil for who i
     eq(game.missing(611), 500)                     -- never seen at full: 1000 from 500 at 50%
 end)
 
-test('your bag is read once a second, and every time for a second after an inventory packet', function ()
+test('your bag is read after an inventory packet, until a second past it, and not again until the next', function ()
     reset()
     local packets = require('core.packets')
     local ECHO, walks, count = 4151, 0, 3
     local was = { inventory.GetContainerCountMax, inventory.GetContainerItem }
     inventory.GetContainerCountMax = function () walks = walks + 1; return 1 end
     inventory.GetContainerItem = function () return { Id = ECHO, Count = count } end
-    read(5)
-    walks, count = 0, 2
-    eq({ read(0.5).items[ECHO], walks }, { 3, 0 })  -- as last read
-    eq({ read(0.6).items[ECHO], walks }, { 2, 1 })
-    packets.handle({ id = 0x01E, data = '' }, {}, now)
-    count = 1
-    eq(read(0.1).items[ECHO], 1)
-    count = 0  -- the client took the packet in after that read
-    eq(read(0.1).items[ECHO], nil)
-    for _ = 1, 10 do read(0.1) end
-    walks = 0
-    read(0.1); read(0.1)
-    eq(walks, 0)  -- settled
+    for _, id in ipairs({ 0x01C, 0x01D, 0x01E, 0x01F, 0x020 }) do
+        count = 3
+        packets.handle({ id = id, data = '' }, {}, now)
+        eq(read(0.1).items[ECHO], 3)
+        count = 2  -- the client took the packet in after that read
+        eq(read(0.1).items[ECHO], 2)
+        count = 1  -- late, in a long hitch: the first read past the second still sees it
+        eq(read(5).items[ECHO], 1)
+        walks = 0
+        for _ = 1, 20 do eq(read(0.1).items[ECHO], 1) end
+        read(600)
+        eq(walks, 0, 'no packet, no read')
+    end
+    packets.handle({ id = 0x028 + 0x100, data = '' }, {}, now)  -- another packet changes nothing
+    read(0.1)
+    eq(walks, 0)
     inventory.GetContainerCountMax, inventory.GetContainerItem = was[1], was[2]
+end)
+
+test('the look for an alliance-claimed mob goes through the entities a share a read, and sees a new claim no later', function ()
+    reset()
+    local MOBS = 0x3FF
+    local function mob(i, name, dist, claimer)
+        world.ents[i] = { sid = 0x1000000 + i, name = name, hpp = 80, dist = dist, flags = 0x10, claim = claimer }
+    end
+    world.party[7] = { sid = 600, tidx = 0x500, name = 'Bea', hpp = 100, hp = 1000, mpp = 0, mp = 0 }
+    local seen, was = {}, em.GetSpawnFlags
+    local count = 0
+    em.GetSpawnFlags = function (_, i)
+        if i <= MOBS then seen[i], count = (seen[i] or 0) + 1, count + 1 end
+        return ent(i).flags or 0
+    end
+    local function asked(dt)
+        count = 0
+        local g = read(dt)
+        return count, g
+    end
+    mob(1, 'First', 12)
+    mob(MOBS, 'Last', 10)
+    eq(asked(5), MOBS)  -- the first look: all at once
+    for look = 1, 3 do
+        seen = {}
+        local most = 0
+        for _ = 1, 4 do most = math.max(most, (asked(0.11))) end
+        -- Claimed just before the look, one mob gone through long since: found by it.
+        world.ents[1].claim = look == 1 and 600 or nil
+        world.ents[MOBS].claim = look == 2 and 600 or nil
+        local n, g = asked(0.11)
+        eq(g.bt and g.bt.name, ({ 'First', 'Last' })[look])
+        eq(math.max(most, n) < MOBS / 4, true, 'a share a read')
+        for i = 1, MOBS do eq((seen[i] or 0) >= 1, true, 'every entity gone through') end
+    end
+    -- One come into view behind the pass waits for the look after.
+    asked(0.11); asked(0.11)
+    mob(2, 'Pop', 5, 600)
+    asked(0.11); asked(0.11)
+    eq(select(2, asked(0.11)).bt, nil)
+    for _ = 1, 4 do asked(0.11) end
+    eq(select(2, asked(0.11)).bt.name, 'Pop')
+    -- A pass left off (your own party's <bt> meanwhile) is old: a new one, all at once.
+    world.ents[2].claim = nil
+    asked(0.11); asked(0.11)
+    world.bt = 1
+    for _ = 1, 10 do asked(0.11) end
+    world.bt = nil
+    mob(3, 'New', 5, 600)
+    local n, g = asked(0.11)
+    eq({ n >= MOBS, g.bt.name }, { true, 'New' })
+    em.GetSpawnFlags = was
 end)
 
 rawset(_G, 'AshitaCore', nil)
