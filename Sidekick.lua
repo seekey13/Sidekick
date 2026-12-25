@@ -758,8 +758,9 @@ end
 
 -- Another session's pick, taken up within a second. Unread (no file yet, or caught mid-write), the theme stays. One
 -- not in ui/ as last looked at, or that failed to load then, is looked for again: that session found it, or it's fixed.
+-- With no other session up, no one else picks: the file isn't read.
 local function follow_theme(now)
-    if now - theme_at < 1 then return end
+    if now - theme_at < 1 or not next(status.sessions or {}) then return end
     theme_at = now
     local key = themes.read()
     if key and key ~= theme_read then

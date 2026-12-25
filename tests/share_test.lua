@@ -402,8 +402,9 @@ test('a session is watched while one has its Sidekick Settings open, and busy wh
 end)
 
 -- Two sessions over an in-memory filesystem, share.tick's files end to end: fn(a, b, files, DIR),
--- `a` and `b` each a core/share.lua of its own.
-local function two_sessions(fn)
+-- `a` and `b` each a core/share.lua of its own. The folder is listed at each read, so each finds the other at once,
+-- unless `scan` (share.SCAN, as in game) is given.
+local function two_sessions(fn, scan)
     local files = {}
     local real = { open = io.open, remove = os.remove, rename = os.rename, AshitaCore = rawget(_G, 'AshitaCore'),
                    ashita = rawget(_G, 'ashita') }
@@ -433,6 +434,7 @@ local function two_sessions(fn)
         package.loaded['core.share'] = nil
         local b = require('core.share')
         b.epoch = a.epoch + 1
+        a.SCAN, b.SCAN = scan or a.EVERY, scan or b.EVERY
         fn(a, b, files, DIR)
     end)
     rawset(io, 'open', real.open)
@@ -574,21 +576,133 @@ test('two sessions in a party: one\'s pet is in its file, written and read four 
 end)
 
 test('a write that fails while it acts is tried again at the next tick, not at every read until it goes', function ()
-    two_sessions(function (a, _, files, DIR)
+    two_sessions(function (a, b, files, DIR)
         local ga, sa = in_game(1, 'Alpha'), { running = true, open = false, watching = {} }
         local acting
         local ha = { apply = function () end, view = function () end, act = function () return acting end }
-        a.tick(ga, 1, sa, ha)
-        local open, get_dir, failing, listed = io.open, ashita.fs.get_dir, true, 0
-        rawset(io, 'open', function (p, mode) if failing and mode == 'w' then return nil end return open(p, mode) end)
-        rawset(ashita.fs, 'get_dir', function (...) listed = listed + 1; return get_dir(...) end)
+        b.tick(in_game(2, 'Beta'), 1, { running = false, watching = {} }, { apply = idle, view = idle, act = idle })
+        a.tick(ga, 1, sa, ha)  -- Beta is up: what Alpha does is written for it
+        local open, failing, tried = io.open, true, 0
+        rawset(io, 'open', function (p, mode)
+            if mode == 'w' then
+                tried = tried + 1
+                if failing then return nil end
+            end
+            return open(p, mode)
+        end)
         acting = { behavior = 'heal', action = 'Cure IV', target = 'Alpha' }
         a.tick(ga, 1.1, sa, ha)  -- it acted: tried at once, and the write fails
         a.tick(ga, 1.2, sa, ha); a.tick(ga, 1.3, sa, ha)  -- not due again until 2.1
-        eq(listed, 1)
+        eq(tried, 1)
         failing = false
         a.tick(ga, 2.2, sa, ha)
-        eq({ listed, share.decode(files[DIR .. 'session_Alpha.txt']).act }, { 2, acting })
+        eq({ tried, share.decode(files[DIR .. 'session_Alpha.txt']).act }, { 2, acting })
+        a.close()
+        b.close()
+    end)
+end)
+
+-- What the sessions ask of the disk: fn(a, b, files, DIR, io, at) with two_sessions' at share.SCAN as in game, `io` the
+-- listings, reads and writes since it was last cleared (io.clear()), and at(t) setting the PC's clock (os.time) to t.
+local function counted(fn)
+    local time = os.time
+    local now = 1000000
+    rawset(os, 'time', function () return now end)
+    local ok, err = pcall(two_sessions, function (a, b, files, DIR)
+        local n = {}
+        function n.clear() n.lists, n.reads, n.writes = 0, 0, 0 end
+        n.clear()
+        local open, get_dir = io.open, ashita.fs.get_dir
+        rawset(io, 'open', function (p, mode)
+            local k = mode == 'r' and 'reads' or 'writes'
+            n[k] = n[k] + 1
+            return open(p, mode)
+        end)
+        ashita.fs.get_dir = function (...) n.lists = n.lists + 1; return get_dir(...) end
+        fn(a, b, files, DIR, n, function (t) now = 1000000 + math.floor(t) end)
+    end, share.SCAN)
+    rawset(os, 'time', time)
+    assert(ok, err)
+end
+local quiet = { apply = idle, view = idle, act = idle }
+
+test('alone, a session lists the folder and writes its file every SCAN seconds, whatever changes, and reads nothing', function ()
+    counted(function (a, _, files, DIR, n, at)
+        local g, s = in_game(1, 'Alpha'), { running = true, open = true, watching = {} }
+        local step = 0
+        local h = { apply = idle, view = idle, act = function () return { behavior = 'heal', action = 'Cure ' .. step } end }
+        a.tick(g, 0, s, h)
+        eq({ n.lists, n.writes }, { 1, 1 })
+        n.clear()
+        for t = 1, 5 * share.SCAN do
+            step, g.units[1].hp = t, 1000 - t
+            at(t)
+            a.tick(g, t, s, h)
+        end
+        eq({ n.lists, n.reads, n.writes }, { 5, 0, 5 })
+        a.close()
+    end)
+end)
+
+test('two idle sessions: each reads the other every second, and writes only for its heartbeat, never going stale', function ()
+    counted(function (a, b, _, _, n, at)
+        local ga, gb, s = in_game(1, 'Alpha'), in_game(2, 'Beta'), { running = false, watching = {} }
+        for t = 0, share.SCAN do at(t); a.tick(ga, t, s, quiet); b.tick(gb, t, s, quiet) end
+        eq({ a.sessions.Beta ~= nil, b.sessions.Alpha ~= nil }, { true, true })
+        n.clear()
+        for t = share.SCAN + 1, share.SCAN + 20 do
+            at(t)
+            a.tick(ga, t, s, quiet); b.tick(gb, t, s, quiet)
+            eq({ a.sessions.Beta ~= nil, b.sessions.Alpha ~= nil }, { true, true }, 'at ' .. t)
+        end
+        eq({ n.lists, n.reads, n.writes }, { 2 * 20 / share.SCAN, 40, 2 * 20 / share.BEAT })
+        ga.units[1].hp = 1  -- a change goes at the next tick, heartbeat due or not
+        n.clear()
+        a.tick(ga, share.SCAN + 21, s, quiet)
+        eq(n.writes, 1)
+        a.close(); b.close()
+    end)
+end)
+
+test('a session found within SCAN seconds is controlled as before: a call goes, once, and its view comes', function ()
+    counted(function (a, b, _, _, _, at)
+        local ga, gb = in_game(1, 'Alpha'), in_game(2, 'Beta')
+        local sa, sb = { running = false, open = true, watching = {} }, { running = false, watching = {} }
+        local got = {}
+        local hb = { apply = function (_, c) got[#got + 1] = c[1] end, view = function () return { job = 'WHM 75' } end, act = idle }
+        local t = 0
+        local function run(seconds)
+            for _ = 1, seconds / 0.25 do t = t + 0.25; at(t); a.tick(ga, t, sa, quiet); b.tick(gb, t, sb, hb) end
+        end
+        for _ = 1, 10 do t = t + 1; at(t); a.tick(ga, t, sa, quiet) end  -- Alpha alone a while
+        run(share.SCAN + 1)
+        eq({ a.sessions.Beta ~= nil, b.sessions.Alpha ~= nil }, { true, true })
+        eq(a.send('Beta', { 'run', n = 1, true }), true)
+        run(0.5)
+        eq(got, { 'run' })
+        sa.watching.Beta = true
+        run(2)
+        eq({ got, a.views.Beta }, { { 'run' }, { job = 'WHM 75' } })
+        b.close()  -- gone: off once its last heartbeat is STALE
+        for _ = 1, share.STALE + 2 do t = t + 1; at(t); a.tick(ga, t, sa, quiet) end
+        eq(a.sessions, {})
+        a.close()
+    end)
+end)
+
+test('another character logged in: the folder is listed at once, and its own file is never taken for another session\'s', function ()
+    counted(function (a, b, _, _, n, at)
+        local s = { running = false, watching = {} }
+        b.tick(in_game(2, 'Beta'), 0, s, quiet)
+        a.tick(in_game(1, 'Alpha'), 0, s, quiet)
+        b.close()
+        n.clear()
+        for t = 1, 20 do
+            at(t)
+            a.tick(in_game(2, 'Beta'), t, s, quiet)
+            if t == 1 then eq(n.lists, 1) end
+        end
+        eq({ a.me(), a.sessions }, { 'Beta', {} })
         a.close()
     end)
 end)

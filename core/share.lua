@@ -14,7 +14,10 @@
     max_hp is 0 when unknown: a member not yet seen at full HP. `here`: in the
     owner's zone, so their HP is current (a member elsewhere has stale HP).
     The file ends with an `end` line: one without it was cut short.
-    A file is rewritten only when its text changes: its heartbeat does every second.
+    A file is rewritten when what it says changes, else every BEAT seconds for its
+    heartbeat; with no other live session to read it, only every SCAN seconds. The
+    folder is listed for new sessions every SCAN seconds: a session already known is
+    read by name.
 
     Actions: `act` is what the session's automation just sent, while it lands (the
     HUD's pointer once it's gone, ui/model.lua): its target's name, nil for itself,
@@ -56,7 +59,9 @@ local tracked = require('core.tracked')
 local util = require('core.util')
 
 local share = {
-    STALE = 5,      -- seconds without a write before a session counts as gone
+    STALE = 6,      -- seconds without a write before a session counts as gone
+    BEAT = 2,       -- seconds between the writes of a file that says nothing new, for its heartbeat
+    SCAN = 4,       -- seconds between listings of the folder, and between writes while alone: with a tick's delay, below STALE
     EVERY = 1,      -- seconds between publishing and reading...
     FAST = 0.25,    -- ...while one session watches or controls another
     GRACE = 15,     -- seconds an auto entry no file lists is kept before it's dropped
@@ -426,10 +431,13 @@ share.views = {}      -- [owner name] = the view their session last published, f
 -- This load's epoch: calls sent before a reload are never applied after it.
 share.epoch = os.time() * 1000 + math.floor(os.clock() * 1000) % 1000
 local sessions = {}   -- [owner name] = the last session read whole from their file
+local texts = {}      -- [owner name] = { text, session }: their file as last read, decoded again only when it changes
+local scan_at = 0     -- the clock when the folder is next listed
 local roster          -- what you last published: kept up while loading (zoning), LOADING seconds at most
 local roster_at = 0   -- the clock when it was read
 local mine            -- your name while your file is written
-local written         -- the text it holds
+local written         -- what it says, its heartbeat left out
+local beat_at = 0     -- the os.time() of its heartbeat
 local acted = ''      -- the `act` last written or tried, packed ('' for none)
 local next_at = 0
 local pending, sent_n = {}, 0  -- calls sent to other sessions not acknowledged yet, and the last call's number
@@ -467,16 +475,34 @@ end
 -- The same, for the other file Sidekick keeps beside the sessions': the PC's theme (core/themes.lua).
 share.dir, share.write_file, share.read_file = dir, write, read
 
-local function read_others(me)
+-- `owner`'s session from their file, nil for none read whole.
+local function read_session(owner)
+    local text = read(path(owner))
+    local last = texts[owner]
+    if last and text == last.text then return last.session end
+    local s = share.decode(text)
+    if s then texts[owner] = { text = text, session = s } end
+    return s
+end
+
+-- Read the other sessions' files: with `scan`, every one in the folder, else those of the sessions already known.
+local function read_others(me, scan)
+    if not scan then
+        for owner in pairs(sessions) do
+            if owner ~= me then sessions[owner] = read_session(owner) or sessions[owner] end
+        end
+        return
+    end
     local ok, files = pcall(ashita.fs.get_dir, dir(), '.*', true)
     if not ok or not files then return end
     for _, file in ipairs(files) do
         local owner = tostring(file):match('^session_(.+)%.txt$')
         if owner and owner ~= me then
-            local s = share.decode(read(path(owner)))
+            local s = read_session(owner)
             if s and os.time() - s.heartbeat > share.PRUNE then
                 os.remove(path(owner))  -- left by a session that crashed
                 os.remove(view_path(owner))
+                texts[owner] = nil
             elseif s then
                 sessions[owner] = s
             end
@@ -526,7 +552,7 @@ function share.send(to, call)
     return true
 end
 
--- Publish, read and sync, at most every EVERY seconds (FAST while watching or
+-- Publish, read and sync (what of it needs a file: the top), at most every EVERY seconds (FAST while watching or
 -- watched, while calls wait either way, while your HUD is open and another session's
 -- automation runs or its pet is out in your party, or while your pet is out and another session is in your party),
 -- and at once when what your automation does changes. `g` is the snapshot
@@ -552,7 +578,9 @@ function share.tick(g, clock, status, hooks)
     if not roster then return share.sessions end
     local me = roster[1].name
     if mine and mine ~= me then share.close() end  -- another character now
-    read_others(me)
+    local scan = clock >= scan_at
+    if scan then scan_at = clock + share.SCAN end
+    read_others(me, scan)
     local live = share.live(sessions, os.time())
     sessions, share.sessions = live, live
     if not g.loading then
@@ -567,12 +595,19 @@ function share.tick(g, clock, status, hooks)
         if live[name] then watch[name] = true end
     end
     local pet = not g.loading and share.pet(g) or nil
-    local text = share.encode(roster, status.running, os.time(),
+    local now = os.time()
+    local text = share.encode(roster, status.running, now,
         { epoch = share.epoch, act = act, pet = pet,
           profiles = hooks.profiles and hooks.profiles() or nil,
           halted = hooks.halted and hooks.halted() or nil, watch = watch, calls = pending, acks = acks })
     acted = packed  -- one that fails to write goes at the next tick, not at every read until it's written
-    if text == written or write(path(me), text) then mine, written = me, text end
+    local says = text:gsub('\n%d+', '\n', 1)  -- but its heartbeat
+    local age = now - beat_at
+    local due = says ~= written or age >= share.BEAT or age < 0  -- (the PC's clock set back)
+    -- Alone, no one reads it: written with the folder's listing, for a session that starts to find it live.
+    if due and (scan or not written or next(live)) and write(path(me), text) then
+        mine, written, beat_at = me, says, now
+    end
     local watched, called = share.watched(live, me)
     if not g.loading then  -- a zone leaves the last view up
         local ok, view = true, nil
@@ -611,6 +646,7 @@ function share.close()
         os.remove(path(mine))
         os.remove(view_path(mine))
         mine, written, acted, published, view_text = nil, nil, '', false, nil
+        scan_at = 0  -- back, or another character: the folder listed at once
     end
 end
 
