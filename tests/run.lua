@@ -1,6 +1,9 @@
 -- Test runner, from the repo root:
 --   luajit tests/run.lua              every tests/*_test.lua
 --   luajit tests/run.lua catalog      one file
+--
+-- The test runner and assertion framework (dump, same, eq, test) were originally written by LeebsNick for
+-- Sidekick2, in PR #278: https://github.com/seekey13/Sidekick2/pull/278
 package.path = './?.lua;' .. package.path
 local print = print  -- a test may stub the global (commands_test does): its FAIL lines still show
 
