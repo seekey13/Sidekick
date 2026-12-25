@@ -218,4 +218,6 @@ Sidekick is released under the [GNU GPL v3 or later](LICENSE). Copyright © 2026
 
 **Queue my commands** (`core/hold.lua`) is based on Hold my commands in Benthere's [SidekickCP](https://github.com/Benthere407/SidekickCP) (Copyright © 2026 Benthere, GPL-3.0).
 
+The test runner and assertion framework (`tests/run.lua`) were originally written by [LeebsNick](https://github.com/LeebsNick) for Sidekick v2, in [Sidekick2 PR #278](https://github.com/seekey13/Sidekick2/pull/278) (Copyright © 2026 LeebsNick, MIT).
+
 The UI kit (`ui/kit.lua`) and settings layout (`ui/window.lua`) are based on VanaCore's `/vana` window (Copyright © 2026 Vekien, GPL-3.0-or-later). Sidekick is not affiliated with or endorsed by VanaCore or Vekien. `tests/data/` is dumped from the game client and isn't covered by this license.
