@@ -480,3 +480,34 @@ test('a heal is read against the HP each target is missing as it lands', functio
     eq(observed.learned.ma7, 300)
     observed.learned.ma7 = nil
 end)
+
+test('news: statuses on those tracked, yours and your party\'s lists changing, a real HP drop; nothing else', function ()
+    local c, last = ctx(), packets.news()
+    local function news() local n = packets.news() - last; last = packets.news(); return n end
+    local function handle(id, data) packets.handle({ id = id, data = data }, c, 0); return news() end
+    buffs.clear()
+    packets.action(action(MOB, MOB_SKILL, 1234, { { TRUST, 242, POISON } }), c, 0)
+    eq(news(), 1)
+    packets.action(action(ME, SPELL, 14, { { TRUST, 83, POISON } }), c, 1)
+    eq(news(), 1)
+    packets.action(action(MOB, MOB_SKILL, 1234, { { STRANGER, 242, POISON } }), c, 1)
+    packets.action(action(ME, 8, 1, {}), c, 2)  -- your own cast begins, and ends
+    packets.action(action(ME, SPELL, 1, {}), c, 3)
+    eq(news(), 0)
+    local function zeros(n) return ('\0'):rep(n) end
+    local function own(hpp) return zeros(4) .. '\1\0\0\0' .. zeros(14) .. string.char(hpp) .. zeros(17) end     -- 0x0DF
+    local function member(hpp) return zeros(4) .. '\2\0\0\0' .. zeros(21) .. string.char(hpp) .. zeros(26) end  -- 0x0DD
+    for id, of in pairs({ [0x0DF] = own, [0x0DD] = member }) do
+        eq({ handle(id, of(90)), handle(id, of(90)), handle(id, of(86)), handle(id, of(81)), handle(id, of(100)),
+             handle(id, of(3)), handle(id, of(0)), handle(id, 'short') }, { 0, 0, 0, 1, 0, 1, 1, 0 })
+    end
+    eq({ handle(0x076, 'a'), handle(0x076, 'a'), handle(0x076, 'b') }, { 1, 0, 1 })
+    local function mine(kind, status, timer)
+        return zeros(4) .. string.char(kind) .. zeros(3) .. string.char(status) .. zeros(63) .. string.char(timer) .. zeros(127)
+    end
+    eq({ handle(0x063, mine(9, 6, 1)), handle(0x063, mine(9, 6, 2)), handle(0x063, mine(9, 0, 2)), handle(0x063, mine(5, 1, 1)),
+         handle(0x063, '') }, { 1, 0, 1, 0, 0 })  -- a timer alone, another type or none: not news
+    eq({ handle(0x00A, ''), handle(0x0DF, own(10)) }, { 0, 0 })  -- a zone: the HP% before it isn't compared with
+    packets.handle({ id = 0x00A, data = '' }, c, -100)  -- settled
+    buffs.clear()
+end)

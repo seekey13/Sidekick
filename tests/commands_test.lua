@@ -39,8 +39,8 @@ end
 -- ({ files, picked, writes, unwritable }: ui/ and theme.txt, live), sessions, sent, loading(on), ui (Standard's stub:
 -- its render can be replaced), act (the last frame's), party and over
 -- (who the game reads besides you, and its snapshot's flags), queued (the commands sent to the game), files (the settings
--- files, by alias), out (chat since the last command), player (the game's, its functions replaceable), packet(id) (one
--- arrives) }. With `spells`, you know every spell your job has (else none).
+-- files, by alias), out (chat since the last command), player (the game's, its functions replaceable), packet(id, data)
+-- (one arrives), reads (how many times the game was read) }. frame(seconds) comes that long after the last, 1 if not given. With `spells`, you know every spell your job has (else none).
 -- `ui`: what the ui file was left holding, over its defaults. `login`: loaded before you're in, as at the title screen,
 -- so the game reads loading till env.loading(false).
 local function boot(custom, spells, ui, login)
@@ -103,6 +103,7 @@ local function boot(custom, spells, ui, login)
     function env.loading(on) loading = on end
     package.loaded['core.game'] = {
         read = function (now)
+            env.reads = (env.reads or 0) + 1
             if loading then return { loading = true, now = now, tracks = {} } end
             local g = fake.snap(copy(env.party), copy(env.over))
             g.now, g.loading = now, false
@@ -148,13 +149,13 @@ local function boot(custom, spells, ui, login)
     rawset(os, 'clock', function () return clock end)
     dofile('Sidekick.lua')
     handlers.load()  -- Ashita's load event, once the file has run
-    function env.frame()
-        clock = clock + 1
+    function env.frame(seconds)
+        clock = clock + (seconds or 1)
         env.renders = {}
         handlers.d3d_present()
         return env.renders[1]
     end
-    function env.packet(id) handlers.packet_in({ id = id, data = '' }) end
+    function env.packet(id, data) handlers.packet_in({ id = id, data = data or '' }) end
     function env.sk(command)
         env.out = {}
         handlers.command({ command = command })
@@ -1040,6 +1041,57 @@ local ok2, err2 = pcall(function ()
         e.frame()
         eq(#e.queued, n + 1)  -- Sidekick's heal, after its gap
         eq(e.command(HASTE).blocked, true)  -- something went since: yours is queued again
+    end)
+
+    -- 0x0DF for B: their HP% (at 0x16).
+    local function vitals(hpp) return ('\0'):rep(4) .. '\101\0\0\0' .. ('\0'):rep(14) .. string.char(hpp) .. ('\0'):rep(17) end
+
+    test('a real HP drop has the game read on the next frame, and answered; one a quarter second at most', function ()
+        local e = boot(false, true)
+        e.packet(0x0DF, vitals(100))
+        e.frame()
+        local n = e.reads
+        e.packet(0x0DF, vitals(40))
+        e.frame(0.02)
+        eq(e.reads, n)  -- automation stopped: the usual read will do
+        e.sk('/sk start')
+        e.frame()
+        e.packet(0x0DF, vitals(100))
+        e.frame()
+        n = e.reads
+        e.frame(0.02)
+        eq({ e.reads, #e.queued }, { n, 0 })  -- no news
+        e.packet(0x0DF, vitals(98))
+        e.frame(0.02)
+        eq(e.reads, n)  -- a scratch
+        e.party = { { name = 'B', hpp = 40 } }
+        e.packet(0x0DF, vitals(40))
+        e.frame(0.02)
+        eq({ e.reads, #e.queued }, { n + 1, 1 })  -- healed at once
+        e.packet(0x0DF, vitals(20))
+        e.frame(0.02)
+        eq(e.reads, n + 1)  -- the server takes nothing yet: no early read
+    end)
+
+    test('heavy traffic adds at most 4 reads a second, and a command\'s own read leaves the news for the frame', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.frame()
+        local n = e.reads
+        for i = 1, 200 do  -- 2 seconds at 100 frames a second, news in every one
+            e.packet(0x0DF, vitals(i % 2 == 0 and 100 or 40))
+            e.packet(0x076, tostring(i))
+            e.frame(0.01)
+        end
+        eq(e.reads - n <= 28, true, ('%d reads'):format(e.reads - n))
+        eq(e.reads - n >= 20, true, ('%d reads'):format(e.reads - n))
+        e.frame()
+        e.frame(0.05)
+        n = e.reads
+        e.packet(0x076, 'new')
+        e.sk('/sk plan')  -- under 0.1s since the last: not read
+        e.frame(0.01)
+        eq(e.reads, n + 1)
     end)
 
     test('Queue my commands off (the default, an older ui file\'s hold_commands on or not), your commands go straight '
