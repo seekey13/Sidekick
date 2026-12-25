@@ -36,15 +36,17 @@ function test(name, fn)
     else fail = fail + 1; print(('FAIL %s :: %s\n  %s'):format(current, name, tostring(err))) end
 end
 
-local files = {}
+local files, found = {}, {}
+local windows = package.config:sub(1, 1) == '\\'
+for f in io.popen(windows and 'dir /b tests' or 'ls tests'):lines() do
+    if f:match('_test%.lua$') then files[#files + 1] = f; found[f] = true end
+end
+table.sort(files)
 if arg[1] then
-    files[1] = arg[1]:gsub('^tests[/\\]', ''):gsub('%.lua$', ''):gsub('_test$', '') .. '_test.lua'
-else
-    local windows = package.config:sub(1, 1) == '\\'
-    for f in io.popen(windows and 'dir /b tests' or 'ls tests'):lines() do
-        if f:match('_test%.lua$') then files[#files + 1] = f end
-    end
-    table.sort(files)
+    -- Only ever a discovered name, so the argument can't reach a file outside tests/.
+    local f = arg[1]:gsub('^tests[/\\]', ''):gsub('%.lua$', ''):gsub('_test$', '') .. '_test.lua'
+    if not found[f] then print(('no such test file: tests/%s'):format(f)); os.exit(1) end
+    files = { f }
 end
 
 for _, f in ipairs(files) do
@@ -53,4 +55,5 @@ for _, f in ipairs(files) do
     if not ok then fail = fail + 1; print(('FAIL %s :: could not load\n  %s'):format(f, tostring(err))) end
 end
 print(('total: %d passed, %d failed'):format(pass, fail))
-os.exit(fail == 0 and 0 or 1)
+if pass + fail == 0 then print('no tests ran') end  -- an empty suite is a failure, not a pass
+os.exit(pass > 0 and fail == 0 and 0 or 1)
