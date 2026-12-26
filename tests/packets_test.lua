@@ -437,7 +437,7 @@ test('a raw 0x028: tracked targets read past untracked ones, an auto-attack not 
         -- Your own: the cast lock, with nothing tracked too.
         packets.handle(raw_action(ME, 8, 0, { { MOB, { { 0, 0 } } } }), none, 10)
         eq(packets.casting(11), true)
-        packets.handle(raw_action(ME, SPELL, 0, { { MOB, { { 0, 0 } } } }), none, 12)
+        packets.handle(raw_action(ME, SPELL, 1, { { MOB, { { 0, 0 } } } }), none, 12)
         eq({ packets.casting(13), packets.last_finish() }, { false, 12, 2.6 })
     end)
 end)
@@ -482,23 +482,36 @@ test('a heal is read against the HP each target is missing as it lands', functio
 end)
 
 test('how long the server takes nothing after your action: by its kind, 0.1s added', function ()
-    local function after(category, param)
-        packets.action(action(ME, category, param, {}), ctx(), 50)
+    local function after(category, param, spell)
+        packets.action(action(ME, category, param, { { ME, 0, spell or 0 } }), ctx(), 50)
         local _, wait = packets.last_finish()
         return math.floor(wait * 10 + 0.5) / 10
     end
-    local CUT = 28787
-    eq({ cure = after(SPELL, 1), distract2 = after(SPELL, 842), cast_cut = after(8, CUT), ws = after(3, 32),
+    local CUT, WS_USE = 28787, 24931
+    eq({ cure = after(SPELL, 1), distract2 = after(SPELL, 842), storm2 = after(SPELL, 857), cast_cut = after(8, CUT, 1),
+         slow_cut = after(8, CUT, 842), ws_start = after(7, WS_USE), ws = after(3, 32), jump = after(3, 66),
          ability = after(6, 35), waltz = after(14, 190), rune = after(15, 358), item = after(5, ECHO),
          item_cut = after(9, CUT), shot = after(2, 0), shot_cut = after(12, CUT) },
-       { cure = 2.6, distract2 = 4.5, cast_cut = 2.5, ws = 2.5, ability = 0.5, waltz = 0.5, rune = 0.5, item = 0.5,
-         item_cut = 0.5, shot = 1.5, shot_cut = 1.5 })
+       { cure = 2.6, distract2 = 4.1, storm2 = 4.1, cast_cut = 2.1, slow_cut = 4.1, ws_start = 2.9, ws = 2.5, jump = 0.5, ability = 0.5, waltz = 0.5, rune = 0.5, item = 0.5,
+         item_cut = 0.5, shot = 1.3, shot_cut = 1.3 })
     -- A paralyzed cast: a spell's finish, then the cast cut short.
     packets.action(action(ME, SPELL, 1, {}), ctx(), 60)
-    eq(after(8, CUT), 2.5)
+    eq(after(8, CUT, 1), 2.1)
     -- Another's action, and your own cast beginning, change nothing.
     packets.action(action(STRANGER, SPELL, 842, {}), ctx(), 61)
     packets.action(action(ME, 8, 1, {}), ctx(), 62)
-    eq({ packets.last_finish() }, { 50, 2.5 })
+    eq({ packets.last_finish() }, { 50, 2.1 })
     packets.action(action(ME, 6, 35, {}), ctx(), 63)
+end)
+
+test('a paralyzed swing or ability, and a weapon skill out of range: no spell, so the wait before it stands', function ()
+    local PARALYZED, TOO_FAR = 84, 78
+    packets.action(action(ME, SPELL, 1, {}), ctx(), 70)
+    packets.action(action(ME, SPELL, 0, { { MOB, PARALYZED, 0 } }), ctx(), 72)
+    eq({ packets.last_finish() }, { 70, 2.6 })
+    packets.action(action(ME, 7, 24931, {}), ctx(), 80)
+    packets.action(action(ME, SPELL, 0, { { MOB, TOO_FAR, 0 } }), ctx(), 80.4)
+    local at, wait = packets.last_finish()
+    eq({ at, math.floor(wait * 10 + 0.5) }, { 80, 29 })
+    packets.action(action(ME, 6, 35, {}), ctx(), 90)
 end)

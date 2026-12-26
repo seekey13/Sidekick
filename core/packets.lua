@@ -27,9 +27,11 @@ local packets = {}
 
 -- Param carried by a cancelled action instead of a finish (no spell id is 28787).
 local INTERRUPT = 28787
+-- ...and by your weapon skill's start (category 7). No ability of yours has one.
+local WS_BEGIN, WS_USE = 7, 24931
 -- 0x028 categories: 2 ranged, 3 ws, 4 spell, 5 item, 6/14/15 job ability.
 local FINISH = { [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [14] = true, [15] = true }
-local CAST_BEGIN, ITEM_BEGIN, SPELL_FINISH = 8, 9, 4
+local CAST_BEGIN, ITEM_BEGIN, SPELL_FINISH, WS_FINISH = 8, 9, 4, 3
 -- A cast whose finish packet never arrived (zoning, lost packet) unlocks after this.
 local CAST_TIMEOUT = 16
 -- Zoning: from the zone-out 0x00B until ZONE_SETTLE seconds after the zone-in 0x00A
@@ -67,18 +69,23 @@ local LOSES_029 = { [204] = true, [206] = true, [343] = true }  -- wears off / d
 -- narrowly escapes impending doom" as it's taken off. Cursna's 359 comes in its 0x028 (LOSES_028).
 local DOOM_COUNT, DOOM_ESCAPE = 112, 359
 
-local cast = { active = false, since = 0, finished = -math.huge, wait = can.WAITS.other }
+local cast = { active = false, since = 0, finished = -math.huge, wait = can.WAITS.other, ws = false }
 -- Counts the server's spell (0x0AA) and ability (0x0AC) lists. A job change sends the new job's abilities after
 -- the job itself, so a catalog built on the job alone keeps the old job's: it is rebuilt on each list too.
 local lists = 0
 -- How long the server takes nothing after your action of 0x028 `category` (core/can.lua): 8 and 12, a cast's
 -- and a shot's start, come here only cut short.
-local WAIT_OF = { [2] = can.WAITS.ranged, [3] = can.WAITS.ws, [8] = can.WAITS.cut, [12] = can.WAITS.ranged }
-local function wait_after(category, param)
-    if category == SPELL_FINISH then
-        return can.SLOW_SPELLS[param] and can.WAITS.slow or can.SPELL_THROTTLE
+local WAIT_OF = { [2] = can.WAITS.ranged, [12] = can.WAITS.ranged }
+local function wait_after(p)
+    if p.category == SPELL_FINISH then
+        return can.SLOW_SPELLS[p.param] and can.WAITS.slow or can.SPELL_THROTTLE
+    elseif p.category == CAST_BEGIN then  -- cut short: its result still names the spell
+        local r = p.targets[1] and p.targets[1].results[1]
+        return r and can.SLOW_SPELLS[r.param] and can.WAITS.slow or can.WAITS.cut
+    elseif p.category == WS_FINISH then  -- a Jump or a Bash too, which holds nothing and had no start
+        return cast.ws and can.WAITS.ws or can.WAITS.other
     end
-    return WAIT_OF[category] or can.WAITS.other
+    return WAIT_OF[p.category] or can.WAITS.other
 end
 local zone = { out = nil, settle = -math.huge }  -- when you zoned out (nil once back); when that settles
 
@@ -163,8 +170,13 @@ function packets.action(p, ctx, now)
         else
             cast.active = false
         end
-        if FINISH[p.category] or p.param == INTERRUPT then
-            cast.finished, cast.wait = now, wait_after(p.category, p.param)
+        if p.category == WS_BEGIN and p.param == WS_USE then
+            cast.finished, cast.wait, cast.ws = now, can.WAITS.ws_start, true
+        elseif p.category == SPELL_FINISH and p.param == 0 then
+            -- No spell: only the line for what stopped you, a swing, an ability, a shot or an item paralyzed or
+            -- intimidated, or a weapon skill out of range. It holds nothing itself, so the wait stays as it was.
+        elseif FINISH[p.category] or p.param == INTERRUPT then
+            cast.finished, cast.wait, cast.ws = now, wait_after(p), false
         end
     end
     if p.param == INTERRUPT then return end
