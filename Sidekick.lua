@@ -194,13 +194,15 @@ local function stop_for_zone()
 end
 
 -- News in the packets (core/packets.lua: a status, a real drop in HP) has the game read on the next frame rather than
--- up to 0.1s later: only while automation runs and the server would take a command, as nothing can answer it before,
--- and at most every EARLY_EVERY seconds, so heavy traffic adds 4 reads a second at most. News within that of the last
--- early read waits for the usual one.
+-- up to 0.1s later: only while automation runs and the server would take a command, as nothing can answer it before
+-- (nor in a town, an event or AFK sleep), and at most every EARLY_EVERY seconds, so heavy traffic adds 4 reads a second
+-- at most. News within that of the last early read waits for the usual one, which comes 0.1s after any read: the longest
+-- wait is what it was.
 local EARLY_EVERY = 0.25
 local early_at, news_read = -math.huge, 0
 local function early(now)
     if packets.news() == news_read or not status.running or now - early_at < EARLY_EVERY then return false end
+    if snap.safe or snap.afk then return false end
     if packets.casting(now) then return false end
     local finished, spell_finish = packets.last_finish()
     return engine.ready({ now = now, finished = finished, spell_finish = spell_finish }, mem)

@@ -149,6 +149,7 @@ local function boot(custom, spells, ui, login)
     rawset(os, 'clock', function () return clock end)
     dofile('Sidekick.lua')
     handlers.load()  -- Ashita's load event, once the file has run
+    function env.wait(seconds) clock = clock + seconds end  -- time passes with no frame
     function env.frame(seconds)
         clock = clock + (seconds or 1)
         env.renders = {}
@@ -1068,30 +1069,82 @@ local ok2, err2 = pcall(function ()
         e.packet(0x0DF, vitals(40))
         e.frame(0.02)
         eq({ e.reads, #e.queued }, { n + 1, 1 })  -- healed at once
-        e.packet(0x0DF, vitals(20))
-        e.frame(0.02)
-        eq(e.reads, n + 1)  -- the server takes nothing yet: no early read
     end)
 
-    test('heavy traffic adds at most 4 reads a second, and a command\'s own read leaves the news for the frame', function ()
+    -- A party status list (0x076) nothing sent before.
+    local lists = 0
+    local function news(e)
+        lists = lists + 1
+        e.packet(0x076, '\118\0\0\0' .. lists)
+    end
+    -- How many reads news brings on the next frame, long after the last early one and under 0.1s after the last read.
+    local function early(e)
+        e.frame(0.3)
+        local n = e.reads
+        news(e)
+        e.frame(0.02)
+        return e.reads - n
+    end
+
+    test('news brings no early read while nothing could be sent: stopped, casting, the gap after an action, a town', function ()
+        local e = boot(false, true)
+        eq(early(e), 0)
+        e.sk('/sk start')
+        e.frame()
+        eq(early(e), 1)
+        e.over = { safe = true }
+        eq(early(e), 0)
+        e.over = {}
+        eq(early(e), 1)
+        e.party = { { name = 'B', hpp = 40 } }
+        e.frame()
+        eq({ #e.queued, early(e) }, { 1, 0 })  -- healed: Sidekick's own gap
+        e.party = { { name = 'B' } }
+        e.frame()
+        e.frame()
+        eq(early(e), 1)
+        local packets = require('core.packets')
+        local casting, last_finish = packets.casting, packets.last_finish
+        packets.casting = function () return true end
+        eq(early(e), 0)
+        packets.casting = casting
+        packets.last_finish = function () return os.clock(), true end  -- a spell just done
+        eq(early(e), 0)
+        packets.last_finish = last_finish
+        eq(early(e), 1)
+    end)
+
+    test('heavy traffic adds at most 4 reads a second', function ()
         local e = boot(false)
         e.sk('/sk start')
         e.frame()
         local n = e.reads
-        for i = 1, 200 do  -- 2 seconds at 100 frames a second, news in every one
-            e.packet(0x0DF, vitals(i % 2 == 0 and 100 or 40))
-            e.packet(0x076, tostring(i))
+        for _ = 1, 200 do  -- 2 seconds at 100 frames a second, news in every one
+            news(e)
             e.frame(0.01)
         end
-        eq(e.reads - n <= 28, true, ('%d reads'):format(e.reads - n))
-        eq(e.reads - n >= 20, true, ('%d reads'):format(e.reads - n))
+        eq({ e.reads - n >= 22, e.reads - n <= 24 }, { true, true }, ('%d reads'):format(e.reads - n))
+    end)
+
+    test('a command\'s own read isn\'t early, and leaves the news for the frame, which acts on it', function ()
+        local e = boot(false)
+        e.sk('/sk start')
         e.frame()
         e.frame(0.05)
-        n = e.reads
-        e.packet(0x076, 'new')
-        e.sk('/sk plan')  -- under 0.1s since the last: not read
+        local n = e.reads
+        news(e)
+        e.sk('/sk plan')
+        eq(e.reads, n)
         e.frame(0.01)
         eq(e.reads, n + 1)
+        e.frame()
+        n = e.reads
+        news(e)
+        e.wait(0.2)
+        e.sk('/sk plan')  -- the usual read, due by now
+        eq(e.reads, n + 1)
+        e.frame(0.01)
+        eq(e.reads, n + 2)
     end)
 
     test('Queue my commands off (the default, an older ui file\'s hold_commands on or not), your commands go straight '

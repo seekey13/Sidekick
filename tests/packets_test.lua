@@ -501,7 +501,11 @@ test('news: statuses on those tracked, yours and your party\'s lists changing, a
         eq({ handle(id, of(90)), handle(id, of(90)), handle(id, of(86)), handle(id, of(81)), handle(id, of(100)),
              handle(id, of(3)), handle(id, of(0)), handle(id, 'short') }, { 0, 0, 0, 1, 0, 1, 1, 0 })
     end
-    eq({ handle(0x076, 'a'), handle(0x076, 'a'), handle(0x076, 'b') }, { 1, 0, 1 })
+    -- Another member's HP% isn't this one's; one in another zone (0x0DD's ZoneNo) has none, which isn't a drop.
+    eq({ handle(0x0DF, own(100)), handle(0x0DD, member(50)), handle(0x0DF, own(98)) }, { 0, 0, 0 })
+    eq(handle(0x0DD, zeros(4) .. '\2\0\0\0' .. zeros(24) .. '\100\0' .. zeros(22)), 0)
+    -- The header's sequence number (its last two bytes) differs in every packet.
+    eq({ handle(0x076, '\118\0\1\0a'), handle(0x076, '\118\0\2\0a'), handle(0x076, '\118\0\3\0b') }, { 1, 0, 1 })
     local function mine(kind, status, timer)
         return zeros(4) .. string.char(kind) .. zeros(3) .. string.char(status) .. zeros(63) .. string.char(timer) .. zeros(127)
     end
@@ -510,4 +514,21 @@ test('news: statuses on those tracked, yours and your party\'s lists changing, a
     eq({ handle(0x00A, ''), handle(0x0DF, own(10)) }, { 0, 0 })  -- a zone: the HP% before it isn't compared with
     packets.handle({ id = 0x00A, data = '' }, c, -100)  -- settled
     buffs.clear()
+end)
+
+test('news in a 0x029: a status gained or lost on those tracked, and Doom\'s counter when its landing was missed', function ()
+    with_struct(function ()
+        local c, last = ctx(), packets.news()
+        local function handle(...)
+            packets.handle(message_packet(...), c, 0)
+            local n = packets.news() - last
+            last = packets.news()
+            return n
+        end
+        buffs.clear()
+        eq({ handle(TRUST, POISON, 203), handle(TRUST, POISON, 206), handle(STRANGER, POISON, 203), handle(TRUST, 40, 1) },
+           { 1, 1, 0, 0 })
+        eq({ handle(TRUST, 9, 112), handle(TRUST, 8, 112) }, { 1, 0 })
+        buffs.clear()
+    end)
 end)

@@ -72,9 +72,10 @@ local cast = { active = false, since = 0, finished = -math.huge, spell = false }
 -- Counts the server's spell (0x0AA) and ability (0x0AC) lists. A job change sends the new job's abilities after
 -- the job itself, so a catalog built on the job alone keeps the old job's: it is rebuilt on each list too.
 local lists = 0
--- Counts what automation should answer at once: a status gained or lost by you, your party or anyone in ctx.tracks,
--- and an HP drop of HP_DROP points of HP% or more in one packet (or to 0). Not your own casts: the server takes
--- nothing for over a second after one. Not the small changes a fight is full of: the usual read has those soon enough.
+-- Counts what automation should answer at once: a status the server says was gained or lost, by you, your party or
+-- anyone in ctx.tracks (not one only worked out: your remover's no effect, Esuna's, a charm by 0x00D), and
+-- an HP drop of HP_DROP points of HP% or more in one packet (or to 0). Not your own casts: the server takes nothing
+-- for over a second after one. Not the small changes a fight is full of: the usual read has those soon enough.
 local HP_DROP = 5
 local news = 0
 local hpp_of = {}   -- [server id] = the HP% last sent for them
@@ -246,7 +247,9 @@ local function on_message(e, ctx, now)
     local id = struct.unpack('i4', e.data, 0x0C + 1)
     local message = struct.unpack('H', e.data, 0x18 + 1) % 0x8000
     if not ctx.tracks[target] then return end
-    if message == DOOM_COUNT then buffs.gain(target, status.DOOM, now)  -- still on them: held DOOM_HOLD more
+    if message == DOOM_COUNT then
+        if not buffs.of(target, now)[status.DOOM] then news = news + 1 end  -- its landing was missed
+        buffs.gain(target, status.DOOM, now)  -- still on them: held DOOM_HOLD more
     elseif message == DOOM_ESCAPE then buffs.lose(target, status.DOOM)
     elseif id <= 0 or id == 255 then return
     elseif GAINS_029[message] then
@@ -258,8 +261,8 @@ local function on_message(e, ctx, now)
     end
 end
 
--- A member's HP, MP and TP: 0x0DF (you and trusts) and 0x0DD (your party and alliance), the server id at 0x04 and
--- their HP% at `at` (0x0df_group_attr.h, 0x0dd_group_list.h). Sent for every TP gain too: only a real drop is news.
+-- A member's HP, MP and TP: 0x0DF as they change (TP too, so only a real drop is news), 0x0DD as the party list is
+-- sent; the server id at 0x04 and their HP% at `at` (0x0df_group_attr.h, 0x0dd_group_list.h).
 local function on_vitals(e, at)
     local d = e.data
     if #d < at + 1 then return end
@@ -323,9 +326,10 @@ function packets.handle(e, ctx, now)
     elseif e.id == 0x0DF then
         on_vitals(e, 0x16)
     elseif e.id == 0x0DD then
-        on_vitals(e, 0x1D)
+        -- ZoneNo (0x20) is 0 in your zone; one elsewhere comes with no HP, which isn't a drop.
+        if e.data:sub(0x20 + 1, 0x20 + 2) == '\0\0' then on_vitals(e, 0x1D) end
     elseif e.id == 0x076 then  -- your party's players' statuses (0x076_group_effects.h)
-        on_icons(e.id, e.data)
+        on_icons(e.id, e.data:sub(0x04 + 1))  -- past the header: its sequence number is new each time
     elseif e.id == 0x063 then  -- type 9: your statuses, 32 ids at 0x08, then their timers (0x063_miscdata_status_icons.h)
         if e.data:byte(0x04 + 1) == 9 then on_icons(e.id, e.data:sub(0x08 + 1, 0x48)) end
     elseif e.id == 0x0C9 then
