@@ -737,6 +737,29 @@ test('HP missing now: by max HP once seen at full, else estimated; nil for who i
     eq(game.missing(611), 500)                     -- never seen at full: 1000 from 500 at 50%
 end)
 
+test('your bag is read once a second, and every time for a second after an inventory packet', function ()
+    reset()
+    local packets = require('core.packets')
+    local ECHO, walks, count = 4151, 0, 3
+    local was = { inventory.GetContainerCountMax, inventory.GetContainerItem }
+    inventory.GetContainerCountMax = function () walks = walks + 1; return 1 end
+    inventory.GetContainerItem = function () return { Id = ECHO, Count = count } end
+    read(5)
+    walks, count = 0, 2
+    eq({ read(0.5).items[ECHO], walks }, { 3, 0 })  -- as last read
+    eq({ read(0.6).items[ECHO], walks }, { 2, 1 })
+    packets.handle({ id = 0x01E, data = '' }, {}, now)
+    count = 1
+    eq(read(0.1).items[ECHO], 1)
+    count = 0  -- the client took the packet in after that read
+    eq(read(0.1).items[ECHO], nil)
+    for _ = 1, 10 do read(0.1) end
+    walks = 0
+    read(0.1); read(0.1)
+    eq(walks, 0)  -- settled
+    inventory.GetContainerCountMax, inventory.GetContainerItem = was[1], was[2]
+end)
+
 rawset(_G, 'AshitaCore', nil)
 rawset(_G, 'ashita', nil)
 

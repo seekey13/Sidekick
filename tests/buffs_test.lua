@@ -41,6 +41,10 @@ test('a known duration: the seconds left till it runs out, then none; lost, forg
     eq(buffs.left(8, 40, 1), nil)
     buffs.timed(7, 214, 0, 120, true); buffs.timed(7, 214, 10, 60, true)  -- songs of a kind: the later end stands
     eq(buffs.left(7, 214, 10), 110)
+    buffs.keep(7, {}, 10 + buffs.GRACE - 0.1)  -- seen landing again at 10: kept a while before their list has it
+    eq(buffs.left(7, 214, 13), 107)
+    buffs.keep(7, {}, 10 + buffs.GRACE)
+    eq(buffs.left(7, 214, 13), nil)
     -- Its end is kept in whole seconds: two ending within the same second have the same time left at every moment,
     -- so the HUD's order of them holds as the seconds tick.
     buffs.timed(7, 33, 0.6, 180); buffs.timed(7, 43, 0.3, 180)

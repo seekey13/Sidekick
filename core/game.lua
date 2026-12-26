@@ -323,8 +323,13 @@ function game.owned(ids)
     return out
 end
 
--- What's in your inventory: { [item id] = count }. Slot 0 is gil.
-local function inventory()
+-- What's in your inventory: { [item id] = count }. Slot 0 is gil. It walks the whole bag, so an answer is kept
+-- INVENTORY_KEPT seconds; but for that long after an inventory packet it's read every time, as the client takes the
+-- packet in a while after Sidekick sees it.
+local INVENTORY_KEPT = 1
+local bag_items, bag_at = nil, -math.huge
+local function inventory(now)
+    if now - bag_at < INVENTORY_KEPT and bag_at - packets.items_at() >= INVENTORY_KEPT then return bag_items end
     local inv, out = AshitaCore:GetMemoryManager():GetInventory(), {}
     for i = 1, inv:GetContainerCountMax(0) do
         local item = inv:GetContainerItem(0, i)
@@ -332,6 +337,7 @@ local function inventory()
             out[item.Id] = (out[item.Id] or 0) + item.Count
         end
     end
+    bag_items, bag_at = out, now
     return out
 end
 
@@ -788,7 +794,7 @@ function game.read(now, idle)
         now = now, zone = zone, me = me, units = units, tracks = tracks, timed = timed, bt = bt,
         target = player_target(mm, em),
         t = not (idle or safe) and mob_target(mm, em, listed) or nil,
-        pet = pet, ammo = ammo(), items = inventory(),
+        pet = pet, ammo = ammo(), items = inventory(now),
         main = jobs.main, main_lv = jobs.main_lv, sub = jobs.sub, sub_lv = jobs.sub_lv,
         casting = casting, cast_at = cast_at,
         moving = is_moving, moved_at = move.moved,

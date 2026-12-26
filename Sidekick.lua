@@ -906,7 +906,7 @@ end)
 ashita.events.register('unload', 'sidekick_unload', share.close)
 
 ashita.events.register('packet_in', 'sidekick_packet_in', function (e)
-    packets.handle(e, packet_ctx, os.clock())
+    packets.handle(e, packet_ctx)
 end)
 
 local HELP = '/sk (or /sidekick) opens or closes Sidekick Settings. Commands: hud, alt [name|all], alt start|stop [name|all], widget, '
