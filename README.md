@@ -65,6 +65,7 @@ Automation starts **off** after a load; turn off **Always load stopped** (Sideki
 | `/sk widget` | Toggle the compact status widget |
 | `/sk theme` `[Name]` | List the themes, or draw Sidekick with one (`standard`, `Classic`...) on every character on this PC |
 | `/sk catalog` | What it can automate for your job |
+| `/sk timing` `[seconds]` | Time Sidekick's own work for that long (30 with nothing after it), then report the average and worst of each part in chat, and how often it took over 5 ms |
 | `/sk help` | Full command list |
 
 ## Interface

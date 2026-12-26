@@ -39,8 +39,8 @@ end
 -- ({ files, picked, writes, unwritable }: ui/ and theme.txt, live), sessions, sent, loading(on), ui (Standard's stub:
 -- its render can be replaced), act (the last frame's), party and over
 -- (who the game reads besides you, and its snapshot's flags), queued (the commands sent to the game), files (the settings
--- files, by alias), out (chat since the last command), player (the game's, its functions replaceable), packet(id) (one
--- arrives) }. With `spells`, you know every spell your job has (else none).
+-- files, by alias), out (chat since the last command), player (the game's, its functions replaceable), packet(id, data)
+-- (one arrives), reads (how many times the game was read) }. frame(seconds) comes that long after the last, 1 if not given. With `spells`, you know every spell your job has (else none).
 -- `ui`: what the ui file was left holding, over its defaults. `login`: loaded before you're in, as at the title screen,
 -- so the game reads loading till env.loading(false).
 local function boot(custom, spells, ui, login)
@@ -103,6 +103,7 @@ local function boot(custom, spells, ui, login)
     function env.loading(on) loading = on end
     package.loaded['core.game'] = {
         read = function (now)
+            env.reads = (env.reads or 0) + 1
             if loading then return { loading = true, now = now, tracks = {} } end
             local g = fake.snap(copy(env.party), copy(env.over))
             g.now, g.loading = now, false
@@ -148,13 +149,14 @@ local function boot(custom, spells, ui, login)
     rawset(os, 'clock', function () return clock end)
     dofile('Sidekick.lua')
     handlers.load()  -- Ashita's load event, once the file has run
-    function env.frame()
-        clock = clock + 1
+    function env.wait(seconds) clock = clock + seconds end  -- time passes with no frame
+    function env.frame(seconds)
+        clock = clock + (seconds or 1)
         env.renders = {}
         handlers.d3d_present()
         return env.renders[1]
     end
-    function env.packet(id) handlers.packet_in({ id = id, data = '' }) end
+    function env.packet(id, data) handlers.packet_in({ id = id, data = data or '' }) end
     function env.sk(command)
         env.out = {}
         handlers.command({ command = command })
@@ -321,6 +323,81 @@ local ok, err = pcall(function ()
         e.sk('/sk hud')
         eq(e.frame().ui.open, true)
         e.sk('/sk'); e.sk('/sk hud')
+    end)
+
+    test('/sk timing gives each part its own cost, then reports once; again with nothing, reports sooner', function ()
+        local timing, now, put_back = require('core.timing'), 0, {}
+        local clock = timing.clock
+        timing.clock = function () return now end
+        -- `name` of `module` takes `ms` more from here.
+        local function costs(module, name, ms)
+            local fn = module[name]
+            put_back[#put_back + 1] = function () module[name] = fn end
+            module[name] = function (...) now = now + ms / 1000; return fn(...) end
+        end
+        local share, themes = require('core.share'), require('core.themes')
+        costs(require('core.game'), 'read', 1)
+        costs(require('core.engine'), 'decide', 2)
+        costs(share, 'tick', 4)
+        local synced = share.tick
+        share.tick = function (...) share.syncs = share.syncs + 1; return synced(...) end
+        costs(e.ui, 'render', 8)
+        local packets = require('core.packets')
+        local handle = packets.handle
+        put_back[#put_back + 1] = function () packets.handle = handle end
+        packets.handle = function () end  -- (these packets are empty)
+        costs(packets, 'handle', 16)
+        costs(require('core.settings'), 'save', 32)
+        costs(themes, 'scan', 64)
+
+        eq(e.sk('/sk timing 5'), 'Timing Sidekick for 5 seconds. /sk timing again reports sooner.')
+        e.out = {}
+        e.frame()  -- nothing to decide or draw
+        e.packet(0x028); e.packet(0x028); e.packet(0x00A)
+        e.sk('/sk hud')
+        e.frame()
+        e.loading(true)
+        e.frame()  -- zoning: neither a re-read nor a decision, but drawn
+        e.loading(false)
+        eq({ e.out, timing.on }, { {}, true })
+        eq(e.sk('/sk timing 30'), 'Already timing. /sk timing reports now and ends it.')  -- a macro pressed twice
+        e.out = {}
+        now = 9.843  -- 10 seconds in, once this last frame's drawn
+        e.sk('/sk')  -- Sidekick Settings open: ui/ looked at again
+        now = 9.921
+        e.frame()
+        eq({ e.out, timing.on }, { {
+            'Timing over 10 seconds:',
+            '  Game re-read: 3 times, average 1.000 ms, worst 1.000 ms, over 5 ms 0 times, 0.30 ms each second',
+            '  Deciding: 3 times, average 1.333 ms, worst 2.000 ms, over 5 ms 0 times, 0.40 ms each second',
+            '  Files and other sessions: 5 times, average 16.000 ms, worst 64.000 ms, over 5 ms 1 times, 8.00 ms each second',
+            '  Drawing windows: 3 times, average 8.000 ms, worst 8.000 ms, over 5 ms 3 times, 2.40 ms each second',
+            '  Whole frame (the four above): 4 times, average 28.000 ms, worst 79.000 ms, over 5 ms 3 times, 11.20 ms each second',
+            '  Battle packets: 2 times, average 16.000 ms, worst 16.000 ms, over 5 ms 2 times, 3.20 ms each second',
+            '  Other packets: 1 times, average 16.000 ms, worst 16.000 ms, over 5 ms 1 times, 1.60 ms each second',
+            '  Commands: 3 times, average 11.000 ms, worst 32.000 ms, over 5 ms 1 times, 3.30 ms each second',
+            '  All of Sidekick: 19.30 ms each second (1.9% of the time)',
+        }, false })
+        e.out = {}
+        e.frame()
+        e.packet(0x028)
+        eq(e.out, {})  -- off: nothing more
+        for i = #put_back, 1, -1 do put_back[i]() end
+
+        e.sk('/sk timing')
+        local os_clock = os.clock
+        local later = os_clock() + 0.2  -- a re-read, sooner than the files are due
+        rawset(os, 'clock', function () return later end)
+        e.frame()
+        rawset(os, 'clock', os_clock)
+        local report = e.sk('/sk timing')
+        eq({ report:find('Files and other sessions: 0 times, average 0.000 ms', 1, true) ~= nil, timing.on }, { true, false })
+        for _, bad in ipairs({ 'x', '4', '601', 'nan' }) do
+            eq({ e.sk('/sk timing ' .. bad), timing.on }, { '/sk timing [seconds (5 to 600)]', false })
+        end
+        timing.clock = clock
+        e.sk('/sk hud'); e.sk('/sk')
+        e.frame()
     end)
 
     test('v2\'s names still work: config, panel, addtarget, removetarget and debug', function ()
@@ -629,10 +706,23 @@ local ok, err = pcall(function ()
         local s = themed('window')
         s.sk('/sk')
         s.frame()
+        s.sessions.Beta = alt('Beta', 2)
         s.theme.picked = 'classic'  -- written by another session
         s.frame()
         eq({ s.frame() ~= nil, s.by, s.out }, { true, 'classic', {} })
         s.theme.picked = nil  -- caught while it rewrites it
+        s.frame()
+        eq({ s.frame() ~= nil, s.by }, { true, 'classic' })
+    end)
+
+    test('theme.txt isn\'t read with no other session up to change it', function ()
+        local s = themed('window')
+        s.sk('/sk')
+        s.frame()
+        s.theme.picked = 'classic'
+        s.frame()
+        eq({ s.frame() ~= nil, s.by }, { true, 'window' })
+        s.sessions.Beta = alt('Beta', 2)  -- one starts: its pick is taken up
         s.frame()
         eq({ s.frame() ~= nil, s.by }, { true, 'classic' })
     end)
@@ -644,6 +734,7 @@ local ok, err = pcall(function ()
         s.sk('/sk')
         s.frame()
         uis.mine = { name = 'Mine' }  -- fixed, then picked in another session (its look in ui/ loaded it)
+        s.sessions.Beta = alt('Beta', 2)
         s.theme.picked = 'mine'
         s.frame()
         eq({ s.frame() ~= nil, s.by, s.out }, { true, 'mine', {} })
@@ -656,6 +747,7 @@ local ok, err = pcall(function ()
         s.sk('/sk')
         s.frame()
         s.theme.files = { 'later.lua' }  -- added, then picked in another session
+        s.sessions.Beta = alt('Beta', 2)
         s.theme.picked = 'later'
         s.frame()
         eq({ s.frame() ~= nil, s.by, loads, s.out },
@@ -1040,6 +1132,109 @@ local ok2, err2 = pcall(function ()
         e.frame()
         eq(#e.queued, n + 1)  -- Sidekick's heal, after its gap
         eq(e.command(HASTE).blocked, true)  -- something went since: yours is queued again
+    end)
+
+    -- 0x0DF for B: their HP% (at 0x16).
+    local function vitals(hpp) return ('\0'):rep(4) .. '\101\0\0\0' .. ('\0'):rep(14) .. string.char(hpp) .. ('\0'):rep(17) end
+
+    test('a real HP drop has the game read on the next frame, and answered; one a quarter second at most', function ()
+        local e = boot(false, true)
+        e.packet(0x0DF, vitals(100))
+        e.frame()
+        local n = e.reads
+        e.packet(0x0DF, vitals(40))
+        e.frame(0.02)
+        eq(e.reads, n)  -- automation stopped: the usual read will do
+        e.sk('/sk start')
+        e.frame()
+        e.packet(0x0DF, vitals(100))
+        e.frame()
+        n = e.reads
+        e.frame(0.02)
+        eq({ e.reads, #e.queued }, { n, 0 })  -- no news
+        e.packet(0x0DF, vitals(98))
+        e.frame(0.02)
+        eq(e.reads, n)  -- a scratch
+        e.party = { { name = 'B', hpp = 40 } }
+        e.packet(0x0DF, vitals(40))
+        e.frame(0.02)
+        eq({ e.reads, #e.queued }, { n + 1, 1 })  -- healed at once
+    end)
+
+    -- A party status list (0x076) nothing sent before.
+    local lists = 0
+    local function news(e)
+        lists = lists + 1
+        e.packet(0x076, '\118\0\0\0' .. lists)
+    end
+    -- How many reads news brings on the next frame, long after the last early one and under 0.1s after the last read.
+    local function early(e)
+        e.frame(0.3)
+        local n = e.reads
+        news(e)
+        e.frame(0.02)
+        return e.reads - n
+    end
+
+    test('news brings no early read while nothing could be sent: stopped, casting, the gap after an action, a town', function ()
+        local e = boot(false, true)
+        eq(early(e), 0)
+        e.sk('/sk start')
+        e.frame()
+        eq(early(e), 1)
+        e.over = { safe = true }
+        eq(early(e), 0)
+        e.over = {}
+        eq(early(e), 1)
+        e.party = { { name = 'B', hpp = 40 } }
+        e.frame()
+        eq({ #e.queued, early(e) }, { 1, 0 })  -- healed: Sidekick's own gap
+        e.party = { { name = 'B' } }
+        e.frame()
+        e.frame()
+        eq(early(e), 1)
+        local packets = require('core.packets')
+        local casting, last_finish = packets.casting, packets.last_finish
+        packets.casting = function () return true end
+        eq(early(e), 0)
+        packets.casting = casting
+        packets.last_finish = function () return os.clock(), 2.6 end  -- a spell just done
+        eq(early(e), 0)
+        packets.last_finish = last_finish
+        eq(early(e), 1)
+    end)
+
+    test('heavy traffic adds at most 4 reads a second', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.frame()
+        local n = e.reads
+        for _ = 1, 200 do  -- 2 seconds at 100 frames a second, news in every one
+            news(e)
+            e.frame(0.01)
+        end
+        eq({ e.reads - n >= 22, e.reads - n <= 24 }, { true, true }, ('%d reads'):format(e.reads - n))
+    end)
+
+    test('a command\'s own read isn\'t early, and leaves the news for the frame, which acts on it', function ()
+        local e = boot(false)
+        e.sk('/sk start')
+        e.frame()
+        e.frame(0.05)
+        local n = e.reads
+        news(e)
+        e.sk('/sk plan')
+        eq(e.reads, n)
+        e.frame(0.01)
+        eq(e.reads, n + 1)
+        e.frame()
+        n = e.reads
+        news(e)
+        e.wait(0.2)
+        e.sk('/sk plan')  -- the usual read, due by now
+        eq(e.reads, n + 1)
+        e.frame(0.01)
+        eq(e.reads, n + 2)
     end)
 
     test('Queue my commands off (the default, an older ui file\'s hold_commands on or not), your commands go straight '
