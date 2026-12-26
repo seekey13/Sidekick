@@ -480,3 +480,55 @@ test('a heal is read against the HP each target is missing as it lands', functio
     eq(observed.learned.ma7, 300)
     observed.learned.ma7 = nil
 end)
+
+test('news: statuses on those tracked, yours and your party\'s lists changing, a real HP drop; nothing else', function ()
+    local c, last = ctx(), packets.news()
+    local function news() local n = packets.news() - last; last = packets.news(); return n end
+    local function handle(id, data) packets.handle({ id = id, data = data }, c, 0); return news() end
+    buffs.clear()
+    packets.action(action(MOB, MOB_SKILL, 1234, { { TRUST, 242, POISON } }), c, 0)
+    eq(news(), 1)
+    packets.action(action(ME, SPELL, 14, { { TRUST, 83, POISON } }), c, 1)
+    eq(news(), 1)
+    packets.action(action(MOB, MOB_SKILL, 1234, { { STRANGER, 242, POISON } }), c, 1)
+    packets.action(action(ME, 8, 1, {}), c, 2)  -- your own cast begins, and ends
+    packets.action(action(ME, SPELL, 1, {}), c, 3)
+    eq(news(), 0)
+    local function zeros(n) return ('\0'):rep(n) end
+    local function own(hpp) return zeros(4) .. '\1\0\0\0' .. zeros(14) .. string.char(hpp) .. zeros(17) end     -- 0x0DF
+    local function member(hpp) return zeros(4) .. '\2\0\0\0' .. zeros(21) .. string.char(hpp) .. zeros(26) end  -- 0x0DD
+    for id, of in pairs({ [0x0DF] = own, [0x0DD] = member }) do
+        eq({ handle(id, of(90)), handle(id, of(90)), handle(id, of(86)), handle(id, of(81)), handle(id, of(100)),
+             handle(id, of(3)), handle(id, of(0)), handle(id, 'short') }, { 0, 0, 0, 1, 0, 1, 1, 0 })
+    end
+    -- Another member's HP% isn't this one's; one in another zone (0x0DD's ZoneNo) has none, which isn't a drop.
+    eq({ handle(0x0DF, own(100)), handle(0x0DD, member(50)), handle(0x0DF, own(98)) }, { 0, 0, 0 })
+    eq(handle(0x0DD, zeros(4) .. '\2\0\0\0' .. zeros(24) .. '\100\0' .. zeros(22)), 0)
+    -- The header's sequence number (its last two bytes) differs in every packet.
+    eq({ handle(0x076, '\118\0\1\0a'), handle(0x076, '\118\0\2\0a'), handle(0x076, '\118\0\3\0b') }, { 1, 0, 1 })
+    local function mine(kind, status, timer)
+        return zeros(4) .. string.char(kind) .. zeros(3) .. string.char(status) .. zeros(63) .. string.char(timer) .. zeros(127)
+    end
+    eq({ handle(0x063, mine(9, 6, 1)), handle(0x063, mine(9, 6, 2)), handle(0x063, mine(9, 0, 2)), handle(0x063, mine(5, 1, 1)),
+         handle(0x063, '') }, { 1, 0, 1, 0, 0 })  -- a timer alone, another type or none: not news
+    eq({ handle(0x00A, ''), handle(0x0DF, own(10)) }, { 0, 0 })  -- a zone: the HP% before it isn't compared with
+    packets.handle({ id = 0x00A, data = '' }, c, -100)  -- settled
+    buffs.clear()
+end)
+
+test('news in a 0x029: a status gained or lost on those tracked, and Doom\'s counter when its landing was missed', function ()
+    with_struct(function ()
+        local c, last = ctx(), packets.news()
+        local function handle(...)
+            packets.handle(message_packet(...), c, 0)
+            local n = packets.news() - last
+            last = packets.news()
+            return n
+        end
+        buffs.clear()
+        eq({ handle(TRUST, POISON, 203), handle(TRUST, POISON, 206), handle(STRANGER, POISON, 203), handle(TRUST, 40, 1) },
+           { 1, 1, 0, 0 })
+        eq({ handle(TRUST, 9, 112), handle(TRUST, 8, 112) }, { 1, 0 })
+        buffs.clear()
+    end)
+end)

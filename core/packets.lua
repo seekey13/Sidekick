@@ -9,7 +9,9 @@
       - for the job modules (core/jobs.lua): your own job abilities' results on you
         (`ability`: Phantom Rolls), who your spells landed on and for how long
         (`spell`, `lasts`: songs), and your jobs' extended data (`extended`: your
-        automaton's name, your Blue Mage's set spells).
+        automaton's name, your Blue Mage's set spells),
+      - that something automation should answer at once has just changed (packets.news): Sidekick.lua reads the game
+        again on the next frame for it.
     Message ids and bit layouts verified against the CatsEyeXI server
     (src/map/packets/s2c/0x028_battle2.cpp, 0x0c9_equip_inspect_general.h, 0x044_extended_job_pup.h, 0x044_extended_job_blu.h,
     msg_std.h / msg_basic.h).
@@ -70,6 +72,14 @@ local cast = { active = false, since = 0, finished = -math.huge, spell = false }
 -- Counts the server's spell (0x0AA) and ability (0x0AC) lists. A job change sends the new job's abilities after
 -- the job itself, so a catalog built on the job alone keeps the old job's: it is rebuilt on each list too.
 local lists = 0
+-- Counts what automation should answer at once: a status the server says was gained or lost, by you, your party or
+-- anyone in ctx.tracks (not one only worked out: your remover's no effect, Esuna's, a charm by 0x00D), and
+-- an HP drop of HP_DROP points of HP% or more in one packet (or to 0). Not your own casts: the server takes nothing
+-- for over a second after one. Not the small changes a fight is full of: the usual read has those soon enough.
+local HP_DROP = 5
+local news = 0
+local hpp_of = {}   -- [server id] = the HP% last sent for them
+local icons = {}    -- [packet id] = the statuses it last listed: yours (0x063), your party's (0x076)
 local zone = { out = nil, settle = -math.huge }  -- when you zoned out (nil once back); when that settles
 
 -- The 0x028 being read: its bytes, the next bit, and where it ends (0 once a read ran
@@ -192,13 +202,17 @@ function packets.action(p, ctx, now)
                 -- A song stacks whoever sings it: two of a kind from two bards both stand, so another's never cuts
                 -- yours short (a Minuet of 120s over yours of 240 under Troubadour).
                 local song = mine and mine.role == 'song' or spell and ctx.song and ctx.song(p.param) or false
-                if tracked then buffs.gain(t.id, r.param, now, held, song) end
+                if tracked then
+                    buffs.gain(t.id, r.param, now, held, song)
+                    news = news + 1
+                end
                 local timer = lasts or base
                 if timer and (tracked or (ctx.timed or {})[t.id]) then buffs.timed(t.id, r.param, now, timer, song) end
                 if key and spell then observed.landed(key, t.id, now) end
                 if mine then landed[#landed + 1] = t.id end
             elseif LOSES_028[r.message] and tracked then
                 buffs.lose(t.id, r.param)
+                news = news + 1
                 if r.message == 83 and CURSES[r.param] then
                     for id in pairs(CURSES) do buffs.lose(t.id, id) end
                 end
@@ -233,11 +247,37 @@ local function on_message(e, ctx, now)
     local id = struct.unpack('i4', e.data, 0x0C + 1)
     local message = struct.unpack('H', e.data, 0x18 + 1) % 0x8000
     if not ctx.tracks[target] then return end
-    if message == DOOM_COUNT then buffs.gain(target, status.DOOM, now)  -- still on them: held DOOM_HOLD more
+    if message == DOOM_COUNT then
+        if not buffs.of(target, now)[status.DOOM] then news = news + 1 end  -- its landing was missed
+        buffs.gain(target, status.DOOM, now)  -- still on them: held DOOM_HOLD more
     elseif message == DOOM_ESCAPE then buffs.lose(target, status.DOOM)
     elseif id <= 0 or id == 255 then return
-    elseif GAINS_029[message] then buffs.gain(target, id, now)
-    elseif LOSES_029[message] then buffs.lose(target, id) end
+    elseif GAINS_029[message] then
+        buffs.gain(target, id, now)
+        news = news + 1
+    elseif LOSES_029[message] then
+        buffs.lose(target, id)
+        news = news + 1
+    end
+end
+
+-- A member's HP, MP and TP: 0x0DF as they change (TP too, so only a real drop is news), 0x0DD as the party list is
+-- sent; the server id at 0x04 and their HP% at `at` (0x0df_group_attr.h, 0x0dd_group_list.h).
+local function on_vitals(e, at)
+    local d = e.data
+    if #d < at + 1 then return end
+    local b1, b2, b3, b4 = d:byte(0x04 + 1, 0x04 + 4)
+    local sid, hpp = b1 + b2 * 0x100 + b3 * 0x10000 + b4 * 0x1000000, d:byte(at + 1)
+    local was = hpp_of[sid]
+    hpp_of[sid] = hpp
+    if was and hpp < was and (was - hpp >= HP_DROP or hpp == 0) then news = news + 1 end
+end
+
+-- Statuses the client keeps a list of, `list` as the packet has it: news when it isn't the one sent before.
+local function on_icons(id, list)
+    if icons[id] == list then return end
+    icons[id] = list
+    news = news + 1
 end
 
 -- 0x0C9 comes twice per /check: equipment (flag 3), then the general part
@@ -283,6 +323,15 @@ function packets.handle(e, ctx, now)
         on_message(e, ctx, now)
     elseif e.id == 0x00D then
         on_player(e, ctx, now)
+    elseif e.id == 0x0DF then
+        on_vitals(e, 0x16)
+    elseif e.id == 0x0DD then
+        -- ZoneNo (0x20) is 0 in your zone; one elsewhere comes with no HP, which isn't a drop.
+        if e.data:sub(0x20 + 1, 0x20 + 2) == '\0\0' then on_vitals(e, 0x1D) end
+    elseif e.id == 0x076 then  -- your party's players' statuses (0x076_group_effects.h)
+        on_icons(e.id, e.data:sub(0x04 + 1))  -- past the header: its sequence number is new each time
+    elseif e.id == 0x063 then  -- type 9: your statuses, 32 ids at 0x08, then their timers (0x063_miscdata_status_icons.h)
+        if e.data:byte(0x04 + 1) == 9 then on_icons(e.id, e.data:sub(0x08 + 1, 0x48)) end
     elseif e.id == 0x0C9 then
         on_check(e)
     elseif e.id == 0x044 then
@@ -294,6 +343,7 @@ function packets.handle(e, ctx, now)
     elseif e.id == 0x00A then  -- zoning: a cast in flight is cancelled with no packet
         zone.out, zone.settle = nil, now + ZONE_SETTLE
         cast.active = false
+        hpp_of, icons = {}, {}
         buffs.zoned()
         observed.clear()
         removal.clear()
@@ -317,6 +367,11 @@ end
 -- How many spell and ability lists the server has sent: a new one changes what HasSpell and HasAbility say.
 function packets.lists()
     return lists
+end
+
+-- How many changes automation should answer at once the server has sent: a new one is worth reading the game for now.
+function packets.news()
+    return news
 end
 
 -- When your last action resolved, and whether it was a spell (longer lockout).

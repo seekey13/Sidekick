@@ -178,8 +178,8 @@ local packet_ctx = {
     missing = game.missing,  -- HP missing as a heal lands: a top-up since the send caps it
 }
 
--- Latest game snapshot, at most 10 a second: plenty for a 1.1s action throttle.
--- Returns it and whether it was just read.
+-- Latest game snapshot, at most 10 a second, but for one read early on news (below): plenty for a 1.1s action
+-- throttle. Returns it and whether it was just read.
 local snap = { loading = true, now = 0, tracks = {} }
 -- What a load (the first, or a relog's) asks of automation besides the file: `zoned_in`, the game was read loading
 -- since Sidekick loaded (you came in by a login or a zone, which After zone stop stops); `stopped_early`, /sk stop was
@@ -193,8 +193,28 @@ local function stop_for_zone()
     printf('Automation stopped: you zoned (After zone stop).')
 end
 
-local function refresh(now)
-    if now - snap.now < 0.1 and not snap.loading then return snap, false end
+-- News in the packets (core/packets.lua: a status, a real drop in HP) has the game read on the next frame rather than
+-- up to 0.1s later: only while automation runs and the server would take a command, as nothing can answer it before
+-- (nor in a town, an event or AFK sleep), and at most every EARLY_EVERY seconds, so heavy traffic adds 4 reads a second
+-- at most. News within that of the last early read waits for the usual one, which comes 0.1s after any read: the longest
+-- wait is what it was.
+local EARLY_EVERY = 0.25
+local early_at, news_read = -math.huge, 0
+local function early(now)
+    if packets.news() == news_read or not status.running or now - early_at < EARLY_EVERY then return false end
+    if snap.safe or snap.afk then return false end
+    if packets.casting(now) then return false end
+    local finished, spell_finish = packets.last_finish()
+    return engine.ready({ now = now, finished = finished, spell_finish = spell_finish }, mem)
+end
+
+-- `drawing`: asked for by the frame, which acts on a fresh read. A command's own read leaves the news for the frame.
+local function refresh(now, drawing)
+    if now - snap.now < 0.1 and not snap.loading then
+        if not (drawing and early(now)) then return snap, false end
+        early_at = now
+    end
+    if drawing then news_read = packets.news() end
     local was_loading = snap.loading
     snap = game.read(now, not status.running or mem.afk and mem.afk.asleep)
     zoned_in = zoned_in or snap.loading
@@ -868,7 +888,7 @@ local shared = {
 local settings_were = false  -- Sidekick Settings were shown last frame: opening them looks at ui/ again
 
 ashita.events.register('d3d_present', 'sidekick_present', function ()
-    local g, fresh = refresh(os.clock())
+    local g, fresh = refresh(os.clock(), true)
     if fresh then
         stale()
         tick(g)
