@@ -778,13 +778,13 @@ function game.read(now, idle)
     end
     fed, timed_was = tracks, timed
     for _, u in ipairs(units) do u.futile = removal.futile(u.sid, u.buffs, now) end
-    local finished, spell_finish = packets.last_finish()
+    local finished, finish_wait = packets.last_finish()
     local casting, cast_at = packets.casting(now)
 
     if me.status == RESTING then rest_since = rest_since or now else rest_since = nil end
 
     local g = {
-        finished = finished, spell_finish = spell_finish,
+        finished = finished, finish_wait = finish_wait,
         now = now, zone = zone, me = me, units = units, tracks = tracks, timed = timed, bt = bt,
         target = player_target(mm, em),
         t = not (idle or safe) and mob_target(mm, em, listed) or nil,

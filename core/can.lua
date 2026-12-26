@@ -21,8 +21,31 @@ local util = require('core.util')
 
 local can = {}
 
-can.THROTTLE = 1.1        -- the server's lockout after any action
-can.SPELL_THROTTLE = 3.1  -- ...and after a spell, counted from when it lands
+can.THROTTLE = 1.1        -- seconds from one send to the next: long enough for the server's answer to the first
+-- Seconds after your action resolves before the next: as long as the server turns one down (CatsEyeXI's src/map/ai:
+-- controllers/player_controller.cpp's canAct, and each state's CanChangeState), and 0.1 for lag. The server sees an
+-- animation end only at an update, one every TICK, and resolves the action at one too: a cast's 2.0 or 4.0, counted
+-- from its cast time's end, is over exactly 5 or 10 updates after it resolves.
+local TICK, LAG = 0.4, 0.1
+can.SPELL_THROTTLE = 2.5 + LAG  -- a spell that landed: canAct's 2.5, past its animation's 2.0
+can.WAITS = {
+    slow = 4.0 + LAG,             -- one of can.SLOW_SPELLS, landed or cut short
+    cut = 2.0 + LAG,              -- any other cast cut short: its animation still runs, though canAct doesn't count it
+    ws = 2.0 + TICK + LAG,        -- a weapon skill: its 2.0 counts from the update it resolves at, so the 6th ends it
+    ws_start = 2.0 + 2 * TICK + LAG,  -- ...from its start, up to an update before: one out of range, or whose target died,
+                                  -- holds you as long and sends no finish
+    ranged = 3 * TICK + LAG,      -- a ranged attack: the weapon put away, 1.0, over by the third update
+    lost = TICK + LAG,            -- a cast whose target died: past the end of its cast time and animation (core/packets.lua)
+    other = TICK + LAG,           -- an ability or an item: nothing held, but what it did is seen by the next update
+}
+-- The spells whose animation is 4.0 s, not 2.0 (sql/spell_list.sql's animationTime), those no job has yet too: blue
+-- magic from Tempestuous Upheaval to Sinker Drill and from Droning Whirlwind to Blistering Roar, Blizzara, Distract II,
+-- Frazzle and II, Reraise IV to the storms II (the tier VI nukes, Enlight II and Endark II between), the Threnodies II
+-- and Drain III.
+can.SLOW_SPELLS = {}
+for _, r in ipairs({ { 701, 714 }, { 744, 746 }, { 830, 830 }, { 842, 844 }, { 848, 864 }, { 871, 878 }, { 880, 880 } }) do
+    for id = r[1], r[2] do can.SLOW_SPELLS[id] = true end
+end
 
 -- Valid-target flags (spell/ability Targets). ALLY is a player outside your
 -- party, in your alliance or not: Cure, Protect, Haste, the -na spells and

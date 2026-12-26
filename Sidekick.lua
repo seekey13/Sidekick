@@ -168,6 +168,10 @@ local packet_ctx = {
         base()
         return songs[spell_id] == true
     end,
+    cast_time = function (spell_id)  -- any spell's, yours to automate or not: before Fast Cast
+        local s = resources.load().spells[spell_id]
+        return s and s.cast and s.cast / 4
+    end,
     spell = function (spell_id)  -- for the job modules: your songs are stamped on who they land on (jobs/brd.lua)
         return cat.by_spell[spell_id]
     end,
