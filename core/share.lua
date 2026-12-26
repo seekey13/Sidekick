@@ -485,11 +485,16 @@ local function read_session(owner)
     return s
 end
 
--- Read the other sessions' files: with `scan`, every one in the folder, else those of the sessions already known.
+-- Read the other sessions' files: with `scan`, every one in the folder, else those already known. One gone stale is
+-- still read for LOADING seconds, so a session back from a stall is seen at the next read.
 local function read_others(me, scan)
+    sessions[me] = nil  -- your own, read while you were another character
     if not scan then
-        for owner in pairs(sessions) do
-            if owner ~= me then sessions[owner] = read_session(owner) or sessions[owner] end
+        for owner, last in pairs(texts) do
+            if owner ~= me and (sessions[owner] or os.time() - last.session.heartbeat <= share.LOADING) then
+                local s = read_session(owner)
+                if s then sessions[owner] = s elseif not sessions[owner] then texts[owner] = nil end
+            end
         end
         return
     end
@@ -580,6 +585,7 @@ function share.tick(g, clock, status, hooks)
     if mine and mine ~= me then share.close() end  -- another character now
     local scan = clock >= scan_at
     if scan then scan_at = clock + share.SCAN end
+    local had = next(sessions) ~= nil
     read_others(me, scan)
     local live = share.live(sessions, os.time())
     sessions, share.sessions = live, live
@@ -604,9 +610,14 @@ function share.tick(g, clock, status, hooks)
     local says = text:gsub('\n%d+', '\n', 1)  -- but its heartbeat
     local age = now - beat_at
     local due = says ~= written or age >= share.BEAT or age < 0  -- (the PC's clock set back)
-    -- Alone, no one reads it: written with the folder's listing, for a session that starts to find it live.
-    if due and (scan or not written or next(live)) and write(path(me), text) then
-        mine, written, beat_at = me, says, now
+    -- Alone, no one reads it: written with the folder's listing, for a session that starts to find it live. Written too as
+    -- the last other session goes (`had`): the calls to it just dropped are gone from the file, should it come back.
+    if due and (scan or not written or had or next(live)) then
+        if write(path(me), text) then
+            mine, written, beat_at = me, says, now
+        else
+            written = nil  -- the old file may be gone: tried again at the next tick
+        end
     end
     local watched, called = share.watched(live, me)
     if not g.loading then  -- a zone leaves the last view up

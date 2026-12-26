@@ -701,8 +701,98 @@ test('another character logged in: the folder is listed at once, and its own fil
             at(t)
             a.tick(in_game(2, 'Beta'), t, s, quiet)
             if t == 1 then eq(n.lists, 1) end
+            eq(a.sessions, {}, 'at ' .. t)
         end
         eq({ a.me(), a.sessions }, { 'Beta', {} })
         a.close()
+    end)
+end)
+
+-- Alpha and Beta ticking every 0.1 s (a snapshot's pace) with the PC's clock at it, Beta stalled from `from` for `stall`
+-- seconds: each(t) after every step.
+local function stalled(a, b, at, sa, sb, hb, from, stall, last, each)
+    local ga, gb = in_game(1, 'Alpha'), in_game(2, 'Beta')
+    for i = 0, last * 10 do
+        local t = i / 10
+        at(t)
+        a.tick(ga, t, sa, quiet)
+        if t < from or t >= from + stall then b.tick(gb, t + 0.05, sb, hb) end
+        each(t)
+    end
+end
+
+test('a stall of 3 s drops no session, whenever it starts; back from a longer one, it is seen within about a second', function ()
+    for phase = 0, 19 do
+        counted(function (a, b, _, _, _, at)
+            local s, from = { running = false, watching = {} }, 10 + phase / 10
+            stalled(a, b, at, s, s, quiet, from, 3, 20, function (t)
+                if t > 6 then eq(a.sessions.Beta ~= nil, true, ('stalled at %s, gone at %s'):format(from, t)) end
+            end)
+            a.close(); b.close()
+        end)
+        counted(function (a, b, _, _, _, at)
+            local s, from, gone, back = { running = false, watching = {} }, 10 + phase / 10, false, nil
+            stalled(a, b, at, s, s, quiet, from, 9, 26, function (t)
+                if t > from and not a.sessions.Beta then gone = true end
+                if t >= from + 9 and a.sessions.Beta and not back then back = t - from - 9 end
+            end)
+            eq({ gone, back ~= nil and back <= 1.3 }, { true, true }, ('stalled at %s, back after %s'):format(from, tostring(back)))
+            a.close(); b.close()
+        end)
+    end
+end)
+
+test('a call dropped as its session went stale isn\'t applied when that session comes back', function ()
+    for stall = 8, 11 do
+        for phase = 0, 9 do
+            counted(function (a, b, _, _, _, at)
+                local from, got, dropped, sent = 10 + phase / 10, 0, false, false
+                local sa, sb = { running = false, open = true, watching = {} }, { running = false, watching = {} }
+                local hb = { apply = function () got = got + 1 end, view = idle, act = idle }
+                stalled(a, b, at, sa, sb, hb, from, stall, 30, function (t)
+                    if t >= from + 1 and not sent then sent = a.send('Beta', { 'run', n = 1, true }) end
+                    if sent and t < from + stall - 0.05 and not a.sessions.Beta then dropped = true end
+                end)
+                eq({ sent, dropped, got }, { true, true, 0 }, ('stalled %s s at %s'):format(stall, from))
+                a.close(); b.close()
+            end)
+        end
+    end
+end)
+
+test('a swap that fails while alone leaves no file: written again at the next tick, not the next listing', function ()
+    counted(function (a, _, files, DIR, _, at)
+        local g, s, file = in_game(1, 'Alpha'), { running = false, watching = {} }, DIR .. 'session_Alpha.txt'
+        a.tick(g, 0, s, quiet)
+        local rename = os.rename
+        rawset(os, 'rename', function () return nil end)
+        at(share.SCAN)
+        a.tick(g, share.SCAN, s, quiet)
+        eq(files[file], nil)
+        rawset(os, 'rename', rename)
+        at(share.SCAN + 1)
+        a.tick(g, share.SCAN + 1, s, quiet)
+        eq(files[file] ~= nil, true)
+        a.close()
+    end)
+end)
+
+test('a file is decoded again only when it changes, and written when the PC\'s clock is set back', function ()
+    counted(function (a, b, files, DIR, n, at)
+        local s = { running = false, watching = {} }
+        b.tick(in_game(2, 'Beta'), 0, s, quiet)
+        a.tick(in_game(1, 'Alpha'), 0, s, quiet)
+        local was = a.sessions.Beta
+        a.tick(in_game(1, 'Alpha'), 1, s, quiet)
+        eq(rawequal(a.sessions.Beta, was), true)
+        at(share.SCAN)
+        b.tick(in_game(2, 'Beta'), share.SCAN, s, quiet)
+        a.tick(in_game(1, 'Alpha'), share.SCAN, s, quiet)
+        eq(rawequal(a.sessions.Beta, was), false)
+        at(-100)
+        n.clear()
+        a.tick(in_game(1, 'Alpha'), share.SCAN + 1, s, quiet)
+        eq({ n.writes, share.decode(files[DIR .. 'session_Alpha.txt']).heartbeat }, { 1, 1000000 - 100 })
+        a.close(); b.close()
     end)
 end)
