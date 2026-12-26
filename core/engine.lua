@@ -202,7 +202,7 @@ end
 function engine.ready(g, mem)
     local since_finish = g.now - (g.finished or -math.huge)
     return g.now - (mem.sent_at or -math.huge) >= can.THROTTLE
-        and since_finish >= (g.spell_finish and can.SPELL_THROTTLE or can.THROTTLE)
+        and since_finish >= (g.finish_wait or can.WAITS.other)
 end
 
 -- The chat command for `intent`; `g` names a battle target the client has no <bt> for.

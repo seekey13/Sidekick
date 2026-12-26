@@ -1198,7 +1198,7 @@ local ok2, err2 = pcall(function ()
         packets.casting = function () return true end
         eq(early(e), 0)
         packets.casting = casting
-        packets.last_finish = function () return os.clock(), true end  -- a spell just done
+        packets.last_finish = function () return os.clock(), 2.6 end  -- a spell just done
         eq(early(e), 0)
         packets.last_finish = last_finish
         eq(early(e), 1)

@@ -169,6 +169,10 @@ local packet_ctx = {
         base()
         return songs[spell_id] == true
     end,
+    cast_time = function (spell_id)  -- any spell's, yours to automate or not: before Fast Cast
+        local s = resources.load().spells[spell_id]
+        return s and s.cast and s.cast / 4
+    end,
     spell = function (spell_id)  -- for the job modules: your songs are stamped on who they land on (jobs/brd.lua)
         return cat.by_spell[spell_id]
     end,
@@ -205,8 +209,8 @@ local function early(now)
     if packets.news() == news_read or not status.running or now - early_at < EARLY_EVERY then return false end
     if snap.safe or snap.afk then return false end
     if packets.casting(now) then return false end
-    local finished, spell_finish = packets.last_finish()
-    return engine.ready({ now = now, finished = finished, spell_finish = spell_finish }, mem)
+    local finished, finish_wait = packets.last_finish()
+    return engine.ready({ now = now, finished = finished, finish_wait = finish_wait }, mem)
 end
 
 -- `drawing`: asked for by the frame, which acts on a fresh read. A command's own read leaves the news for the frame.

@@ -441,12 +441,15 @@ test('gates stop everything', function ()
     eq({ decide(snap({ { name = 'A', hpp = 50, hp = 500 } }, { silenced = true })) }, { nil, 'nothing to do' })
 end)
 
-test('throttle: 1.1s after anything, 3.1s after a spell lands', function ()
+test('throttle: 1.1s from send to send, and as long after an action as the server takes nothing', function ()
     local mem = { sent_at = 100 }
     eq(engine.ready({ now = 101 }, mem), false)
     eq(engine.ready({ now = 101.2 }, mem), true)
-    eq(engine.ready({ now = 103, finished = 100.5, spell_finish = true }, mem), false)
-    eq(engine.ready({ now = 103.7, finished = 100.5, spell_finish = true }, mem), true)
+    eq(engine.ready({ now = 103, finished = 100.5, finish_wait = 2.6 }, mem), false)
+    eq(engine.ready({ now = 103.2, finished = 100.5, finish_wait = 2.6 }, mem), true)
+    eq(engine.ready({ now = 100.8, finished = 100.2, finish_wait = 0.5 }, mem), false)  -- too soon after the send
+    eq(engine.ready({ now = 101.2, finished = 100.9, finish_wait = 0.5 }, mem), false)  -- after the finish
+    eq(engine.ready({ now = 101.5, finished = 100.9, finish_wait = 0.5 }, mem), true)
 end)
 
 -- A Japanese client (cfg.ui.japanese): names from the DAT's Japanese column.
