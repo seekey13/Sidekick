@@ -497,6 +497,15 @@ test('two sessions: a call goes, is applied once and acknowledged; a watched ses
     end)
 end)
 
+test('syncs counts the ticks that read and write the files, not the ones between or those with no roster yet', function ()
+    two_sessions(function (a)
+        local status, hooks = { running = false, watching = {} }, { act = idle }
+        local function tick(g, clock) a.tick(g, clock, status, hooks); return a.syncs end
+        eq({ tick({ loading = true }, 1), tick(in_game(1, 'Alpha'), 2), tick(in_game(1, 'Alpha'), 2.5),
+             tick(in_game(1, 'Alpha'), 3) }, { 0, 1, 1, 2 })
+    end)
+end)
+
 test('two sessions: what one\'s automation sends is in its file at once, read four times a second while the other\'s HUD shows, not its widget', function ()
     two_sessions(function (a, b, files, DIR)
         local ga, gb = in_game(1, 'Alpha'), in_game(2, 'Beta')
