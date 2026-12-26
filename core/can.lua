@@ -35,6 +35,7 @@ can.WAITS = {
     ws_start = 2.0 + 2 * TICK + LAG,  -- ...from its start, up to an update before: one out of range, or whose target died,
                                   -- holds you as long and sends no finish
     ranged = 3 * TICK + LAG,      -- a ranged attack: the weapon put away, 1.0, over by the third update
+    lost = TICK + LAG,            -- a cast whose target died: past the end of its cast time and animation (core/packets.lua)
     other = TICK + LAG,           -- an ability or an item: nothing held, but what it did is seen by the next update
 }
 -- The spells whose animation is 4.0 s, not 2.0 (sql/spell_list.sql's animationTime), those no job has yet too: blue

@@ -87,6 +87,20 @@ local function wait_after(p)
     end
     return WAIT_OF[p.category] or can.WAITS.other
 end
+-- Your cast's target died, or can't be aimed at any more: the server cuts the cast there and then, but holds you until its
+-- cast time and animation would have ended. It says so with one of these 0x029s to you, right behind the cut: "you
+-- cannot attack that target", "you cannot perform that action on the specified target", already claimed. Your Fast Cast
+-- isn't known, so the hold goes by the spell's own cast time, at worst longer than it need be.
+local TARGET_LOST = { [446] = true, [155] = true, [12] = true }
+local CUT_WITHIN = 1  -- seconds after the cut that its message counts as its own
+local function target_lost(ctx, now)
+    local spell = cast.cut
+    cast.cut = nil
+    local time = spell and now - cast.finished <= CUT_WITHIN and ctx.cast_time and ctx.cast_time(spell)
+    if not time then return end
+    local animation = can.SLOW_SPELLS[spell] and 4.0 or 2.0
+    cast.wait = math.max(cast.wait, cast.since + time + animation + can.WAITS.lost - cast.finished)
+end
 local zone = { out = nil, settle = -math.huge }  -- when you zoned out (nil once back); when that settles
 
 -- The 0x028 being read: its bytes, the next bit, and where it ends (0 once a read ran
@@ -158,7 +172,8 @@ end
 -- for units whose statuses come from packets, timed = { [server id] = true } for your party's players, whose
 -- statuses the client lists but doesn't time, duration = function(spell id) -> seconds or nil (your spell's, by the
 -- catalog: what automation goes by), known = function(spell id) -> seconds or nil (anyone's: for the HUD's timers),
--- song = function(spell id) -> whether it's a song, whoever sings it,
+-- song = function(spell id) -> whether it's a song, whoever sings it, cast_time = function(spell id) -> its own cast
+-- time in seconds, or nil (without your Fast Cast),
 -- spell = function(spell id) -> your spell's catalog record or nil, buffs = yours, slots = your songs per target
 -- (jobs/brd.lua), removes = function(observed.key) -> the status ids your remover clears and whether it's Esuna's
 -- kind (cast on you, clearing on those near only what you have too), or nil, missing = function(server id) -> HP a
@@ -177,6 +192,8 @@ function packets.action(p, ctx, now)
             -- intimidated, or a weapon skill out of range. It holds nothing itself, so the wait stays as it was.
         elseif FINISH[p.category] or p.param == INTERRUPT then
             cast.finished, cast.wait, cast.ws = now, wait_after(p), false
+            local r = p.category == CAST_BEGIN and p.targets[1] and p.targets[1].results[1]
+            cast.cut = r and r.param or nil  -- the spell cut short
         end
     end
     if p.param == INTERRUPT then return end
@@ -254,6 +271,7 @@ local function on_message(e, ctx, now)
     local target = struct.unpack('i4', e.data, 0x08 + 1)
     local id = struct.unpack('i4', e.data, 0x0C + 1)
     local message = struct.unpack('H', e.data, 0x18 + 1) % 0x8000
+    if target == ctx.me and TARGET_LOST[message] then target_lost(ctx, now) end
     if not ctx.tracks[target] then return end
     if message == DOOM_COUNT then buffs.gain(target, status.DOOM, now)  -- still on them: held DOOM_HOLD more
     elseif message == DOOM_ESCAPE then buffs.lose(target, status.DOOM)

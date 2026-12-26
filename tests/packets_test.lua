@@ -515,3 +515,22 @@ test('a paralyzed swing or ability, and a weapon skill out of range: no spell, s
     eq({ at, math.floor(wait * 10 + 0.5) }, { 80, 29 })
     packets.action(action(ME, 6, 35, {}), ctx(), 90)
 end)
+
+test('a cast whose target died: held for the rest of its cast time too, any other cut cast is not', function ()
+    with_struct(function ()
+        local CUT, CANNOT_ATTACK, INTERRUPTED = 28787, 446, 16
+        local c = ctx()
+        c.cast_time = function (id) return ({ [4] = 2.5, [842] = 5 })[id] end
+        local function wait_after(spell, message, late)
+            packets.action(action(ME, 8, 24931, {}), c, 100)
+            packets.action(action(ME, 8, CUT, { { ME, 0, spell } }), c, 101)
+            packets.handle(message_packet(ME, 0, message), c, 101 + (late or 0))
+            local at, wait = packets.last_finish()
+            return math.floor((at + wait - 100) * 10 + 0.5) / 10  -- from the cast's start
+        end
+        eq({ died = wait_after(4, CANNOT_ATTACK), slow = wait_after(842, CANNOT_ATTACK),
+             hit = wait_after(4, INTERRUPTED), unknown = wait_after(5, CANNOT_ATTACK), late = wait_after(4, CANNOT_ATTACK, 3) },
+           { died = 5.0, slow = 9.5, hit = 3.1, unknown = 3.1, late = 3.1 })
+        packets.action(action(ME, 6, 35, {}), c, 110)
+    end)
+end)
