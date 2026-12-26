@@ -168,7 +168,7 @@ local ready_since = {}  -- [recast key] = when its timer first read 0
 local rescan_at = -math.huge
 local rest_since  -- when you last sat down to rest (status RESTING), while you still are
 -- The last look for an alliance-claimed mob: when, and which it found. Then the pass toward the next look: when it last
--- went on, the next index, and the mobs drawn so far (their indexes).
+-- went on, the next index, and the mobs so far (their indexes), drawn or not.
 local claim = { at = -math.huge, tidx = nil, on = -math.huge, next = MOB_FIRST, mobs = {} }
 local fed = {}  -- [sid] = true: last read's units whose statuses come from packets
 local timed_was = {}  -- [sid] = true: last read's party players, their statuses timed from packets
@@ -326,12 +326,14 @@ function game.owned(ids)
 end
 
 -- What's in your inventory: { [item id] = count }. Slot 0 is gil. It walks the whole bag, so it's read only once it may
--- have changed: every change comes in an inventory packet, and as the client takes one in a while after Sidekick sees it,
--- the bag is read at every snapshot until BAG_SETTLE seconds after the last one, then once more, and kept from there.
-local BAG_SETTLE = 1
+-- have changed: the server tells of a change in an inventory packet, and as the client takes one in a while after
+-- Sidekick sees it, the bag is read at every snapshot until BAG_SETTLE seconds after the last one, then once more, and
+-- kept from there. For BAG_KEPT seconds at most: a change missed (no such packet, or taken in later still) would else
+-- leave a medicine or a ninja tool at none for good.
+local BAG_SETTLE, BAG_KEPT = 1, 10
 local bag_items, bag_at = nil, -math.huge
 local function inventory(now)
-    if bag_items and bag_at - packets.items_at() >= BAG_SETTLE then return bag_items end
+    if now - bag_at < BAG_KEPT and bag_at - packets.items_at() >= BAG_SETTLE then return bag_items end
     local inv, out = AshitaCore:GetMemoryManager():GetInventory(), {}
     for i = 1, inv:GetContainerCountMax(0) do
         local item = inv:GetContainerItem(0, i)
@@ -495,8 +497,8 @@ end
 -- by server id), marked `claimed`: commands name it by server id, not <bt>.
 -- Claims are compared on their low word, in case ClaimStatus holds only that.
 -- Going through every entity at once would hitch the frame, so between looks each read goes through a share of them, by
--- the time since the last look, for the mobs drawn. The look itself asks only those who claimed them, so a claim is
--- seen as soon as ever; only a mob that came into view behind the pass waits for the next look.
+-- the time since the last look, for the mobs there. The look itself asks only those who claimed them, so a claim is
+-- seen as soon as ever; only a mob the client loaded behind the pass waits for the next look.
 -- After CLAIM_SCAN without a read here, what the pass had is old: the look goes through them all at once.
 -- ponytail: nearest wins; if multi-mob pulls pick the wrong one, prefer the tank's mob
 local function claimed_target(em, listed, now)
@@ -513,9 +515,9 @@ local function claimed_target(em, listed, now)
     local share = due and 1 or (now - claim.at) / CLAIM_SCAN
     local last = MOB_FIRST - 1 + math.ceil((MOB_LAST - MOB_FIRST + 1) * share)
     for i = claim.next, last do
-        if bit.band(em:GetSpawnFlags(i), MOB) ~= 0 and present(em, i) then claim.mobs[#claim.mobs + 1] = i end
+        if bit.band(em:GetSpawnFlags(i), MOB) ~= 0 then claim.mobs[#claim.mobs + 1] = i end
     end
-    claim.next = math.max(claim.next, last + 1)
+    claim.next = last + 1
     if due then
         claim.at, claim.tidx = now, nil
         local best = CLAIM_RANGE

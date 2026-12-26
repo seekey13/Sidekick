@@ -737,7 +737,7 @@ test('HP missing now: by max HP once seen at full, else estimated; nil for who i
     eq(game.missing(611), 500)                     -- never seen at full: 1000 from 500 at 50%
 end)
 
-test('your bag is read after an inventory packet, until a second past it, and not again until the next', function ()
+test('your bag is read after an inventory packet, until a second past it, and else once in 10 seconds', function ()
     reset()
     local packets = require('core.packets')
     local ECHO, walks, count = 4151, 0, 3
@@ -750,14 +750,22 @@ test('your bag is read after an inventory packet, until a second past it, and no
         eq(read(0.1).items[ECHO], 3)
         count = 2  -- the client took the packet in after that read
         eq(read(0.1).items[ECHO], 2)
-        count = 1  -- late, in a long hitch: the first read past the second still sees it
-        eq(read(5).items[ECHO], 1)
+        read(0.7)
+        count = 1  -- 0.95 s after the packet: still looked for
+        eq(read(0.05).items[ECHO], 1)
         walks = 0
-        for _ = 1, 20 do eq(read(0.1).items[ECHO], 1) end
-        read(600)
+        for _ = 1, 20 do read(0.1) end
+        eq(walks, 1, 'once more past the second, then kept')
+        packets.handle({ id = id, data = '' }, {}, now)
+        count = 4  -- late, in a long hitch: the first read past the second still sees it
+        eq(read(5).items[ECHO], 4)
+        walks, count = 0, 5  -- a change no packet told of
+        for _ = 1, 9 do eq(read(1).items[ECHO], 4) end
         eq(walks, 0, 'no packet, no read')
+        eq({ read(1.1).items[ECHO], walks }, { 5, 1 })
     end
-    packets.handle({ id = 0x028 + 0x100, data = '' }, {}, now)  -- another packet changes nothing
+    walks = 0
+    packets.handle({ id = 0x128, data = '' }, {}, now)  -- not an inventory packet
     read(0.1)
     eq(walks, 0)
     inventory.GetContainerCountMax, inventory.GetContainerItem = was[1], was[2]
@@ -796,6 +804,20 @@ test('the look for an alliance-claimed mob goes through the entities a share a r
         eq(math.max(most, n) < MOBS / 4, true, 'a share a read')
         for i = 1, MOBS do eq((seen[i] or 0) >= 1, true, 'every entity gone through') end
     end
+    -- A look asks each mob once, however many looks came before.
+    local claims, claim_of = 0, em.GetClaimStatus
+    em.GetClaimStatus = function (_, i) claims = claims + 1; return ent(i).claim or 0 end
+    for _ = 1, 5 do asked(0.11) end
+    eq(claims, 2)
+    em.GetClaimStatus = claim_of
+    -- One loaded but not drawn as the pass goes by, and drawn by the look, is found by it.
+    mob(4, 'Hidden', 5, 600)
+    world.ents[4].shown = false
+    for _ = 1, 4 do eq(select(2, asked(0.11)).bt, nil) end
+    world.ents[4].shown = nil
+    eq(select(2, asked(0.11)).bt.name, 'Hidden')
+    world.ents[4] = nil
+    for _ = 1, 5 do asked(0.11) end
     -- One come into view behind the pass waits for the look after.
     asked(0.11); asked(0.11)
     mob(2, 'Pop', 5, 600)
