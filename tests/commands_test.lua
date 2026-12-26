@@ -323,6 +323,81 @@ local ok, err = pcall(function ()
         e.sk('/sk'); e.sk('/sk hud')
     end)
 
+    test('/sk timing gives each part its own cost, then reports once; again with nothing, reports sooner', function ()
+        local timing, now, put_back = require('core.timing'), 0, {}
+        local clock = timing.clock
+        timing.clock = function () return now end
+        -- `name` of `module` takes `ms` more from here.
+        local function costs(module, name, ms)
+            local fn = module[name]
+            put_back[#put_back + 1] = function () module[name] = fn end
+            module[name] = function (...) now = now + ms / 1000; return fn(...) end
+        end
+        local share, themes = require('core.share'), require('core.themes')
+        costs(require('core.game'), 'read', 1)
+        costs(require('core.engine'), 'decide', 2)
+        costs(share, 'tick', 4)
+        local synced = share.tick
+        share.tick = function (...) share.syncs = share.syncs + 1; return synced(...) end
+        costs(e.ui, 'render', 8)
+        local packets = require('core.packets')
+        local handle = packets.handle
+        put_back[#put_back + 1] = function () packets.handle = handle end
+        packets.handle = function () end  -- (these packets are empty)
+        costs(packets, 'handle', 16)
+        costs(require('core.settings'), 'save', 32)
+        costs(themes, 'scan', 64)
+
+        eq(e.sk('/sk timing 5'), 'Timing Sidekick for 5 seconds. /sk timing again reports sooner.')
+        e.out = {}
+        e.frame()  -- nothing to decide or draw
+        e.packet(0x028); e.packet(0x028); e.packet(0x00A)
+        e.sk('/sk hud')
+        e.frame()
+        e.loading(true)
+        e.frame()  -- zoning: neither a re-read nor a decision, but drawn
+        e.loading(false)
+        eq({ e.out, timing.on }, { {}, true })
+        eq(e.sk('/sk timing 30'), 'Already timing. /sk timing reports now and ends it.')  -- a macro pressed twice
+        e.out = {}
+        now = 9.843  -- 10 seconds in, once this last frame's drawn
+        e.sk('/sk')  -- Sidekick Settings open: ui/ looked at again
+        now = 9.921
+        e.frame()
+        eq({ e.out, timing.on }, { {
+            'Timing over 10 seconds:',
+            '  Game re-read: 3 times, average 1.000 ms, worst 1.000 ms, over 5 ms 0 times, 0.30 ms each second',
+            '  Deciding: 3 times, average 1.333 ms, worst 2.000 ms, over 5 ms 0 times, 0.40 ms each second',
+            '  Files and other sessions: 5 times, average 16.000 ms, worst 64.000 ms, over 5 ms 1 times, 8.00 ms each second',
+            '  Drawing windows: 3 times, average 8.000 ms, worst 8.000 ms, over 5 ms 3 times, 2.40 ms each second',
+            '  Whole frame (the four above): 4 times, average 28.000 ms, worst 79.000 ms, over 5 ms 3 times, 11.20 ms each second',
+            '  Battle packets: 2 times, average 16.000 ms, worst 16.000 ms, over 5 ms 2 times, 3.20 ms each second',
+            '  Other packets: 1 times, average 16.000 ms, worst 16.000 ms, over 5 ms 1 times, 1.60 ms each second',
+            '  Commands: 3 times, average 11.000 ms, worst 32.000 ms, over 5 ms 1 times, 3.30 ms each second',
+            '  All of Sidekick: 19.30 ms each second (1.9% of the time)',
+        }, false })
+        e.out = {}
+        e.frame()
+        e.packet(0x028)
+        eq(e.out, {})  -- off: nothing more
+        for i = #put_back, 1, -1 do put_back[i]() end
+
+        e.sk('/sk timing')
+        local os_clock = os.clock
+        local later = os_clock() + 0.2  -- a re-read, sooner than the files are due
+        rawset(os, 'clock', function () return later end)
+        e.frame()
+        rawset(os, 'clock', os_clock)
+        local report = e.sk('/sk timing')
+        eq({ report:find('Files and other sessions: 0 times, average 0.000 ms', 1, true) ~= nil, timing.on }, { true, false })
+        for _, bad in ipairs({ 'x', '4', '601', 'nan' }) do
+            eq({ e.sk('/sk timing ' .. bad), timing.on }, { '/sk timing [seconds (5 to 600)]', false })
+        end
+        timing.clock = clock
+        e.sk('/sk hud'); e.sk('/sk')
+        e.frame()
+    end)
+
     test('v2\'s names still work: config, panel, addtarget, removetarget and debug', function ()
         e.sk('/sk config')
         local v = e.frame()
