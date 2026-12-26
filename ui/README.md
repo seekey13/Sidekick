@@ -10,7 +10,7 @@ A UI file is a **theme**. Standard is `ui/window.lua`; every other `.lua` file i
 
 Sidekick Settings' **UI / Log** page lists them under **Theme**, Standard first, then each by its name; a click on one draws Sidekick with it at once. `/sk theme` lists them in chat, and `/sk theme <name>` (a theme's name, or its file's: `/sk theme Classic`, `/sk theme classic`, `/sk theme standard`) picks one. A theme can offer the pick too, from `view.themes` and `act.theme`: Classic's is the **Theme** drop-down on its Party State (`/sk hud`).
 
-The theme picked is the PC's: every character on it draws with it, kept in `config/addons/sidekick/theme.txt`. Every other Sidekick session running on the PC switches to it within a second. With none picked yet, Sidekick draws with `ui/custom.lua` when there is one (the one file it took before themes), else Standard.
+The theme picked is the PC's: every character on it draws with it, kept in `config/addons/sidekick/theme.txt`. Every other Sidekick session running on the PC switches to it within a second (one just started, or just found, within about 5). With none picked yet, Sidekick draws with `ui/custom.lua` when there is one (the one file it took before themes), else Standard.
 
 ## Install
 
