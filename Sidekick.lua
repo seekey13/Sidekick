@@ -196,7 +196,6 @@ end
 
 local function refresh(now)
     if now - snap.now < 0.1 and not snap.loading then return snap, false end
-    local timed = timing.on and timing.clock()
     local was_loading = snap.loading
     snap = game.read(now, not status.running or mem.afk and mem.afk.asleep)
     zoned_in = zoned_in or snap.loading
@@ -249,7 +248,6 @@ local function refresh(now)
             mem.afk = nil
         end
     end
-    if timed then timing.add('read', timed) end
     return snap, true
 end
 
@@ -367,12 +365,14 @@ end
 
 -- /sk timing's report: each part of Sidekick's work on the game's thread.
 local function show_timing()
-    local ran, rows = timing.stop()
+    local ran, rows, all = timing.stop()
     printf('Timing over %d seconds:', math.floor(ran + 0.5))
     for _, r in ipairs(rows) do
         printf('  %s: %d times, average %.3f ms, worst %.3f ms, %.2f ms each second', word(r.label), r.n, r.average,
             r.worst, r.each_second)
     end
+    printf('  All of Sidekick: %.2f ms each second (%.1f%% of the time)', all, all / 10)
+    if timing.coarse then printf('Only a coarse clock could be had here: times under 20 ms can\'t be trusted.') end
 end
 
 -- /sk timing [seconds]: times Sidekick's work for that long, then reports; again with nothing, reports now.
@@ -897,10 +897,12 @@ ashita.events.register('d3d_present', 'sidekick_present', function ()
     local frame = timing.on and timing.clock()
     local g, fresh = refresh(os.clock())
     if fresh then
+        -- Not while zoning: every frame re-reads then, next to nothing, and would hide what a real one takes.
+        if frame and not g.loading then timing.add('read', frame) end
         stale()
         local t = timing.on and timing.clock()
         tick(g)
-        if t then timing.add('decide', t) end
+        if t and not g.loading then timing.add('decide', t) end
         t = timing.on and timing.clock()
         local syncs, read_at = share.syncs, theme_at
         status.sessions = share.tick(g, g.now, status, shared)
@@ -912,7 +914,11 @@ ashita.events.register('d3d_present', 'sidekick_present', function ()
         -- Most re-reads touch no file: counted, they'd hide what one that does takes.
         if t and (share.syncs ~= syncs or theme_at ~= read_at) then timing.add('files', t) end
     end
-    if status.settings and not settings_were then rescan() end
+    if status.settings and not settings_were then
+        local t = timing.on and timing.clock()
+        rescan()
+        if t then timing.add('files', t) end
+    end
     settings_were = status.settings
     -- Each window apart from the others; while zoning, all but the HUD, from the last view of the party.
     if any_window() and (good or not g.loading) then
@@ -951,7 +957,7 @@ ashita.events.register('unload', 'sidekick_unload', share.close)
 ashita.events.register('packet_in', 'sidekick_packet_in', function (e)
     local t = timing.on and timing.clock()
     packets.handle(e, packet_ctx, os.clock())
-    if t then timing.add('packets', t) end
+    if t then timing.add(e.id == 0x028 and 'battle' or 'packets', t) end
 end)
 
 local HELP = '/sk (or /sidekick) opens or closes Sidekick Settings. Commands: hud, alt [name|all], alt start|stop [name|all], widget, '
@@ -1154,7 +1160,7 @@ local function hold_command(e, kind)
     end
 end
 
-ashita.events.register('command', 'sidekick_command', function (e)
+local function on_command(e)
     local kind = hold.kind(e.command, os.clock())
     -- A line an earlier addon took is that addon's: queued and sent again, it would run twice.
     if kind and not e.blocked then return hold_command(e, kind) end
@@ -1184,4 +1190,10 @@ ashita.events.register('command', 'sidekick_command', function (e)
         end
     end
     ANYTIME.help()
+end
+
+ashita.events.register('command', 'sidekick_command', function (e)
+    local t = timing.on and timing.clock()
+    on_command(e)
+    if t then timing.add('commands', t) end
 end)

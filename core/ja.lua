@@ -624,8 +624,13 @@ ja.words = {
     ['  %s: %d times, average %.3f ms, worst %.3f ms, %.2f ms each second'] =
         '  %s: %d回、平均 %.3f ms、最大 %.3f ms、1秒あたり %.2f ms',
     ['/sk timing [seconds (%d to %d)]'] = '/sk timing [秒数（%d～%d）]',
-    ['Packets'] = 'パケット', ['Game re-read'] = 'ゲーム情報の読み取り', ['Deciding'] = '行動の判断', ['Files'] = 'ファイル',
-    ['Windows'] = 'ウィンドウ', ['Whole frame'] = 'フレーム全体',
+    ['  All of Sidekick: %.2f ms each second (%.1f%% of the time)'] = '  Sidekick全体: 1秒あたり %.2f ms（時間の%.1f%%）',
+    ['Only a coarse clock could be had here: times under 20 ms can\'t be trusted.'] =
+        '精度の低い時計しか使えませんでした。20 ms未満の時間は信頼できません。',
+    ['Game re-read'] = 'ゲーム情報の読み取り', ['Deciding'] = '行動の判断',
+    ['Files and other sessions'] = 'ファイルと他のセッション', ['Drawing windows'] = 'ウィンドウの描画',
+    ['Whole frame (the four above)'] = 'フレーム全体（上の4つを含む）', ['Battle packets'] = '戦闘パケット',
+    ['Other packets'] = 'その他のパケット', ['Commands'] = 'コマンド',
     ['Action log %s.'] = 'アクションログ: %s', ['on'] = 'オン',
     ['off'] = 'オフ', ['Widget %s.'] = 'ウィジェット: %s', ['Focus off.'] = 'フォーカス: オフ', ['Focus: %s.'] = 'フォーカス: %s',
     ['Devotion on whoever is lowest on MP.'] = 'デヴォーション: MPが最も低いメンバーに使います。',

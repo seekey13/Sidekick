@@ -544,7 +544,6 @@ function share.tick(g, clock, status, hooks)
     local packed = act and share.pack(act) or ''
     if clock < next_at and packed == acted then return share.sessions end
     next_at = clock + share.EVERY
-    share.syncs = share.syncs + 1
     if not g.loading then
         roster, roster_at = share.roster(g), clock
     elseif roster and clock - roster_at > share.LOADING then
@@ -552,6 +551,7 @@ function share.tick(g, clock, status, hooks)
         share.close()
     end
     if not roster then return share.sessions end
+    share.syncs = share.syncs + 1
     local me = roster[1].name
     if mine and mine ~= me then share.close() end  -- another character now
     read_others(me)
