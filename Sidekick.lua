@@ -788,8 +788,9 @@ end
 
 -- Another session's pick, taken up within a second. Unread (no file yet, or caught mid-write), the theme stays. One
 -- not in ui/ as last looked at, or that failed to load then, is looked for again: that session found it, or it's fixed.
+-- With no other session known, the file isn't read: one that just started is found within share.SCAN seconds.
 local function follow_theme(now)
-    if now - theme_at < 1 then return end
+    if now - theme_at < 1 or not next(status.sessions or {}) then return end
     theme_at = now
     local key = themes.read()
     if key and key ~= theme_read then
@@ -960,7 +961,7 @@ ashita.events.register('unload', 'sidekick_unload', share.close)
 
 ashita.events.register('packet_in', 'sidekick_packet_in', function (e)
     local t = timing.on and timing.clock()
-    packets.handle(e, packet_ctx, os.clock())
+    packets.handle(e, packet_ctx)
     if t then timing.add(e.id == 0x028 and 'battle' or 'packets', t) end
 end)
 
