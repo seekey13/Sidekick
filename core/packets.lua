@@ -16,6 +16,7 @@
 ]]--
 
 local buffs = require('core.buffs')
+local can = require('core.can')
 local jobs = require('core.jobs')
 local observed = require('core.observed')
 local players = require('core.tracked')  -- the players you track
@@ -66,10 +67,19 @@ local LOSES_029 = { [204] = true, [206] = true, [343] = true }  -- wears off / d
 -- narrowly escapes impending doom" as it's taken off. Cursna's 359 comes in its 0x028 (LOSES_028).
 local DOOM_COUNT, DOOM_ESCAPE = 112, 359
 
-local cast = { active = false, since = 0, finished = -math.huge, spell = false }
+local cast = { active = false, since = 0, finished = -math.huge, wait = can.WAITS.other }
 -- Counts the server's spell (0x0AA) and ability (0x0AC) lists. A job change sends the new job's abilities after
 -- the job itself, so a catalog built on the job alone keeps the old job's: it is rebuilt on each list too.
 local lists = 0
+-- How long the server takes nothing after your action of 0x028 `category` (core/can.lua): 8 and 12, a cast's
+-- and a shot's start, come here only cut short.
+local WAIT_OF = { [2] = can.WAITS.ranged, [3] = can.WAITS.ws, [8] = can.WAITS.cut, [12] = can.WAITS.ranged }
+local function wait_after(category, param)
+    if category == SPELL_FINISH then
+        return can.SLOW_SPELLS[param] and can.WAITS.slow or can.SPELL_THROTTLE
+    end
+    return WAIT_OF[category] or can.WAITS.other
+end
 local zone = { out = nil, settle = -math.huge }  -- when you zoned out (nil once back); when that settles
 
 -- The 0x028 being read: its bytes, the next bit, and where it ends (0 once a read ran
@@ -154,7 +164,7 @@ function packets.action(p, ctx, now)
             cast.active = false
         end
         if FINISH[p.category] or p.param == INTERRUPT then
-            cast.finished, cast.spell = now, p.category == SPELL_FINISH
+            cast.finished, cast.wait = now, wait_after(p.category, p.param)
         end
     end
     if p.param == INTERRUPT then return end
@@ -319,9 +329,9 @@ function packets.lists()
     return lists
 end
 
--- When your last action resolved, and whether it was a spell (longer lockout).
+-- When your last action resolved, and how many seconds after it the server takes the next.
 function packets.last_finish()
-    return cast.finished, cast.spell
+    return cast.finished, cast.wait
 end
 
 return packets

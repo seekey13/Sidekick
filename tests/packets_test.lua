@@ -214,17 +214,17 @@ test('your item in use locks like a cast, until it finishes or is cut off', func
     packets.action(action(ME, 9, 24931, {}), ctx(), 10)  -- 24931: an item's start
     eq({ packets.casting(10.5) }, { true, 10 })  -- and when it began
     packets.action(action(ME, 5, ECHO, {}), ctx(), 11)
-    eq({ packets.casting(11), packets.last_finish() }, { false, 11, false })
+    eq({ packets.casting(11), packets.last_finish() }, { false, 11, 0.5 })
     packets.action(action(ME, 9, 24931, {}), ctx(), 12)
     packets.action(action(ME, 9, 28787, {}), ctx(), 13)  -- interrupted
     eq(packets.casting(13), false)
 end)
 
-test('a paralyzed item use: a spell-style finish, then the interrupt, so the short lockout', function ()
+test('a paralyzed item use: a spell-style finish, then the interrupt, so the short wait', function ()
     packets.action(action(ME, 9, 24931, {}), ctx(), 20)
     packets.action(action(ME, SPELL, 0, {}), ctx(), 21)      -- "is paralyzed", sent as a MagicFinish
     packets.action(action(ME, 9, 28787, {}), ctx(), 21)
-    eq({ packets.casting(21), packets.last_finish() }, { false, 21, false })
+    eq({ packets.casting(21), packets.last_finish() }, { false, 21, 0.5 })
 end)
 
 -- A 0x00D as the server builds it (char_update.cpp): the player at 0x04, SendFlg at 0x0A
@@ -438,7 +438,7 @@ test('a raw 0x028: tracked targets read past untracked ones, an auto-attack not 
         packets.handle(raw_action(ME, 8, 0, { { MOB, { { 0, 0 } } } }), none, 10)
         eq(packets.casting(11), true)
         packets.handle(raw_action(ME, SPELL, 0, { { MOB, { { 0, 0 } } } }), none, 12)
-        eq({ packets.casting(13), packets.last_finish() }, { false, 12, true })
+        eq({ packets.casting(13), packets.last_finish() }, { false, 12, 2.6 })
     end)
 end)
 
@@ -479,4 +479,26 @@ test('a heal is read against the HP each target is missing as it lands', functio
     packets.action(action(ME, SPELL, 7, { { PET, 7, 300 } }), c, 1)    -- the send's 500 still holds
     eq(observed.learned.ma7, 300)
     observed.learned.ma7 = nil
+end)
+
+test('how long the server takes nothing after your action: by its kind, 0.1s added', function ()
+    local function after(category, param)
+        packets.action(action(ME, category, param, {}), ctx(), 50)
+        local _, wait = packets.last_finish()
+        return math.floor(wait * 10 + 0.5) / 10
+    end
+    local CUT = 28787
+    eq({ cure = after(SPELL, 1), distract2 = after(SPELL, 842), cast_cut = after(8, CUT), ws = after(3, 32),
+         ability = after(6, 35), waltz = after(14, 190), rune = after(15, 358), item = after(5, ECHO),
+         item_cut = after(9, CUT), shot = after(2, 0), shot_cut = after(12, CUT) },
+       { cure = 2.6, distract2 = 4.5, cast_cut = 2.5, ws = 2.5, ability = 0.5, waltz = 0.5, rune = 0.5, item = 0.5,
+         item_cut = 0.5, shot = 1.5, shot_cut = 1.5 })
+    -- A paralyzed cast: a spell's finish, then the cast cut short.
+    packets.action(action(ME, SPELL, 1, {}), ctx(), 60)
+    eq(after(8, CUT), 2.5)
+    -- Another's action, and your own cast beginning, change nothing.
+    packets.action(action(STRANGER, SPELL, 842, {}), ctx(), 61)
+    packets.action(action(ME, 8, 1, {}), ctx(), 62)
+    eq({ packets.last_finish() }, { 50, 2.5 })
+    packets.action(action(ME, 6, 35, {}), ctx(), 63)
 end)

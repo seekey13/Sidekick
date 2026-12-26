@@ -21,8 +21,24 @@ local util = require('core.util')
 
 local can = {}
 
-can.THROTTLE = 1.1        -- the server's lockout after any action
-can.SPELL_THROTTLE = 3.1  -- ...and after a spell, counted from when it lands
+can.THROTTLE = 1.1        -- seconds from one send to the next: long enough for the server's answer to the first
+-- Seconds after your action resolves before the next: as long as the server turns one down (CatsEyeXI's src/map/ai:
+-- controllers/player_controller.cpp's canAct, and each state's CanChangeState), and 0.1 for lag. An animation's end is
+-- seen at the server's next update, up to TICK later.
+local TICK, LAG = 0.4, 0.1
+can.SPELL_THROTTLE = 2.5 + LAG  -- a spell that landed: canAct's 2.5, past its animation's 2.0
+can.WAITS = {
+    slow = 4.0 + TICK + LAG,    -- one of can.SLOW_SPELLS
+    cut = 2.0 + TICK + LAG,     -- a cast cut short: its animation still runs, though canAct doesn't count it
+    ws = 2.0 + TICK + LAG,      -- a weapon skill (a Jump or a Bash too: their packets look the same)
+    ranged = 1.0 + TICK + LAG,  -- a ranged attack: the weapon put away
+    other = TICK + LAG,         -- an ability or an item: nothing held, but what it did is seen by the next update
+}
+-- The spells whose animation is 4.0 s, not 2.0 (sql/spell_list.sql's animationTime): Blizzara, Distract
+-- II, Frazzle and II, Reraise IV, the tier VI nukes, Endark II, the Threnodies II and Drain III.
+can.SLOW_SPELLS = {}
+for _, id in ipairs({ 830, 842, 843, 844, 848, 849, 850, 851, 852, 853, 854, 856,
+                      871, 872, 873, 874, 875, 876, 877, 878, 880 }) do can.SLOW_SPELLS[id] = true end
 
 -- Valid-target flags (spell/ability Targets). ALLY is a player outside your
 -- party, in your alliance or not: Cure, Protect, Haste, the -na spells and
