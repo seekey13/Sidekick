@@ -629,10 +629,23 @@ local ok, err = pcall(function ()
         local s = themed('window')
         s.sk('/sk')
         s.frame()
+        s.sessions.Beta = alt('Beta', 2)
         s.theme.picked = 'classic'  -- written by another session
         s.frame()
         eq({ s.frame() ~= nil, s.by, s.out }, { true, 'classic', {} })
         s.theme.picked = nil  -- caught while it rewrites it
+        s.frame()
+        eq({ s.frame() ~= nil, s.by }, { true, 'classic' })
+    end)
+
+    test('theme.txt isn\'t read with no other session up to change it', function ()
+        local s = themed('window')
+        s.sk('/sk')
+        s.frame()
+        s.theme.picked = 'classic'
+        s.frame()
+        eq({ s.frame() ~= nil, s.by }, { true, 'window' })
+        s.sessions.Beta = alt('Beta', 2)  -- one starts: its pick is taken up
         s.frame()
         eq({ s.frame() ~= nil, s.by }, { true, 'classic' })
     end)
@@ -644,6 +657,7 @@ local ok, err = pcall(function ()
         s.sk('/sk')
         s.frame()
         uis.mine = { name = 'Mine' }  -- fixed, then picked in another session (its look in ui/ loaded it)
+        s.sessions.Beta = alt('Beta', 2)
         s.theme.picked = 'mine'
         s.frame()
         eq({ s.frame() ~= nil, s.by, s.out }, { true, 'mine', {} })
@@ -656,6 +670,7 @@ local ok, err = pcall(function ()
         s.sk('/sk')
         s.frame()
         s.theme.files = { 'later.lua' }  -- added, then picked in another session
+        s.sessions.Beta = alt('Beta', 2)
         s.theme.picked = 'later'
         s.frame()
         eq({ s.frame() ~= nil, s.by, loads, s.out },
