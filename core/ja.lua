@@ -620,6 +620,8 @@ ja.words = {
     ['Settings view for another session failed: %s'] = '他のセッション用の設定画面の作成に失敗しました: %s',
     ['Timing Sidekick for %d seconds. /sk timing again reports sooner.'] =
         'Sidekickの処理時間を%d秒間計測します。もう一度 /sk timing で途中結果を表示して終了します。',
+    ['Already timing. /sk timing reports now and ends it.'] =
+        'すでに計測中です。/sk timing で今すぐ結果を表示して終了します。',
     ['Timing over %d seconds:'] = '処理時間（%d秒間）:',
     ['  %s: %d times, average %.3f ms, worst %.3f ms, %.2f ms each second'] =
         '  %s: %d回、平均 %.3f ms、最大 %.3f ms、1秒あたり %.2f ms',

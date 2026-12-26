@@ -358,6 +358,8 @@ local ok, err = pcall(function ()
         e.frame()  -- zoning: neither a re-read nor a decision, but drawn
         e.loading(false)
         eq({ e.out, timing.on }, { {}, true })
+        eq(e.sk('/sk timing 30'), 'Already timing. /sk timing reports now and ends it.')  -- a macro pressed twice
+        e.out = {}
         now = 9.843  -- 10 seconds in, once this last frame's drawn
         e.sk('/sk')  -- Sidekick Settings open: ui/ looked at again
         now = 9.921
@@ -371,7 +373,7 @@ local ok, err = pcall(function ()
             '  Whole frame (the four above): 4 times, average 28.000 ms, worst 79.000 ms, 11.20 ms each second',
             '  Battle packets: 2 times, average 16.000 ms, worst 16.000 ms, 3.20 ms each second',
             '  Other packets: 1 times, average 16.000 ms, worst 16.000 ms, 1.60 ms each second',
-            '  Commands: 2 times, average 16.500 ms, worst 32.000 ms, 3.30 ms each second',
+            '  Commands: 3 times, average 11.000 ms, worst 32.000 ms, 3.30 ms each second',
             '  All of Sidekick: 19.30 ms each second (1.9% of the time)',
         }, false })
         e.out = {}

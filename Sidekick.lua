@@ -376,13 +376,17 @@ local function show_timing()
 end
 
 -- /sk timing [seconds]: times Sidekick's work for that long, then reports; again with nothing, reports now.
+-- With seconds while it runs, nothing: a macro pressed twice loses no times.
 local function timing_command(args)
     local w = args[3]
     local n = tonumber(w)
     if w and not (n and n >= timing.MIN and n <= timing.MAX) then
         return printf('/sk timing [seconds (%d to %d)]', timing.MIN, timing.MAX)
     end
-    if timing.on and not n then return show_timing() end
+    if timing.on then
+        if n then return printf('Already timing. /sk timing reports now and ends it.') end
+        return show_timing()
+    end
     n = math.floor(n or timing.SECONDS)
     timing.start(n)
     printf('Timing Sidekick for %d seconds. /sk timing again reports sooner.', n)
