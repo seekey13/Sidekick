@@ -366,14 +366,14 @@ local ok, err = pcall(function ()
         e.frame()
         eq({ e.out, timing.on }, { {
             'Timing over 10 seconds:',
-            '  Game re-read: 3 times, average 1.000 ms, worst 1.000 ms, 0.30 ms each second',
-            '  Deciding: 3 times, average 1.333 ms, worst 2.000 ms, 0.40 ms each second',
-            '  Files and other sessions: 5 times, average 16.000 ms, worst 64.000 ms, 8.00 ms each second',
-            '  Drawing windows: 3 times, average 8.000 ms, worst 8.000 ms, 2.40 ms each second',
-            '  Whole frame (the four above): 4 times, average 28.000 ms, worst 79.000 ms, 11.20 ms each second',
-            '  Battle packets: 2 times, average 16.000 ms, worst 16.000 ms, 3.20 ms each second',
-            '  Other packets: 1 times, average 16.000 ms, worst 16.000 ms, 1.60 ms each second',
-            '  Commands: 3 times, average 11.000 ms, worst 32.000 ms, 3.30 ms each second',
+            '  Game re-read: 3 times, average 1.000 ms, worst 1.000 ms, over 5 ms 0 times, 0.30 ms each second',
+            '  Deciding: 3 times, average 1.333 ms, worst 2.000 ms, over 5 ms 0 times, 0.40 ms each second',
+            '  Files and other sessions: 5 times, average 16.000 ms, worst 64.000 ms, over 5 ms 1 times, 8.00 ms each second',
+            '  Drawing windows: 3 times, average 8.000 ms, worst 8.000 ms, over 5 ms 3 times, 2.40 ms each second',
+            '  Whole frame (the four above): 4 times, average 28.000 ms, worst 79.000 ms, over 5 ms 3 times, 11.20 ms each second',
+            '  Battle packets: 2 times, average 16.000 ms, worst 16.000 ms, over 5 ms 2 times, 3.20 ms each second',
+            '  Other packets: 1 times, average 16.000 ms, worst 16.000 ms, over 5 ms 1 times, 1.60 ms each second',
+            '  Commands: 3 times, average 11.000 ms, worst 32.000 ms, over 5 ms 1 times, 3.30 ms each second',
             '  All of Sidekick: 19.30 ms each second (1.9% of the time)',
         }, false })
         e.out = {}

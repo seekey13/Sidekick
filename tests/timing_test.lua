@@ -16,8 +16,8 @@ test('each area\'s count, average, worst and share of a second, in milliseconds'
     eq(timing.due(), true)
     local ran, rows = timing.stop()
     eq({ ran, timing.on, timing.due() }, { 10, false, false })
-    eq(rows[3], { label = 'Files and other sessions', n = 2, average = 500, worst = 750, each_second = 100 })
-    eq(rows[1], { label = 'Game re-read', n = 0, average = 0, worst = 0, each_second = 0 })
+    eq(rows[3], { label = 'Files and other sessions', n = 2, average = 500, worst = 750, slow = 2, each_second = 100 })
+    eq(rows[1], { label = 'Game re-read', n = 0, average = 0, worst = 0, slow = 0, each_second = 0 })
     timing.start(10)  -- starts over
     local _, again = timing.stop()
     eq(again[3].n, 0)

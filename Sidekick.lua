@@ -368,8 +368,8 @@ local function show_timing()
     local ran, rows, all = timing.stop()
     printf('Timing over %d seconds:', math.floor(ran + 0.5))
     for _, r in ipairs(rows) do
-        printf('  %s: %d times, average %.3f ms, worst %.3f ms, %.2f ms each second', word(r.label), r.n, r.average,
-            r.worst, r.each_second)
+        printf('  %s: %d times, average %.3f ms, worst %.3f ms, over %d ms %d times, %.2f ms each second', word(r.label),
+            r.n, r.average, r.worst, timing.SLOW, r.slow, r.each_second)
     end
     printf('  All of Sidekick: %.2f ms each second (%.1f%% of the time)', all, all / 10)
     if timing.coarse then printf('Only a coarse clock could be had here: times under 20 ms can\'t be trusted.') end

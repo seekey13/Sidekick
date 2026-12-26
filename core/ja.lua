@@ -623,8 +623,8 @@ ja.words = {
     ['Already timing. /sk timing reports now and ends it.'] =
         'すでに計測中です。/sk timing で今すぐ結果を表示して終了します。',
     ['Timing over %d seconds:'] = '処理時間（%d秒間）:',
-    ['  %s: %d times, average %.3f ms, worst %.3f ms, %.2f ms each second'] =
-        '  %s: %d回、平均 %.3f ms、最大 %.3f ms、1秒あたり %.2f ms',
+    ['  %s: %d times, average %.3f ms, worst %.3f ms, over %d ms %d times, %.2f ms each second'] =
+        '  %s: %d回、平均 %.3f ms、最大 %.3f ms、%d ms超え %d回、1秒あたり %.2f ms',
     ['/sk timing [seconds (%d to %d)]'] = '/sk timing [秒数（%d～%d）]',
     ['  All of Sidekick: %.2f ms each second (%.1f%% of the time)'] = '  Sidekick全体: 1秒あたり %.2f ms（時間の%.1f%%）',
     ['Only a coarse clock could be had here: times under 20 ms can\'t be trusted.'] =
