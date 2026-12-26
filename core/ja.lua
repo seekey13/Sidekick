@@ -618,6 +618,21 @@ ja.words = {
     ['%s\'s session sent %s, which failed: %s'] = '%sのセッションから届いた%sが失敗しました: %s',
     ['Automation %s from %s\'s session.'] = '自動操作を%s（%sのセッションから）。',
     ['Settings view for another session failed: %s'] = '他のセッション用の設定画面の作成に失敗しました: %s',
+    ['Timing Sidekick for %d seconds. /sk timing again reports sooner.'] =
+        'Sidekickの処理時間を%d秒間計測します。もう一度 /sk timing で途中結果を表示して終了します。',
+    ['Already timing. /sk timing reports now and ends it.'] =
+        'すでに計測中です。/sk timing で今すぐ結果を表示して終了します。',
+    ['Timing over %d seconds:'] = '処理時間（%d秒間）:',
+    ['  %s: %d times, average %.3f ms, worst %.3f ms, over %d ms %d times, %.2f ms each second'] =
+        '  %s: %d回、平均 %.3f ms、最大 %.3f ms、%d ms超え %d回、1秒あたり %.2f ms',
+    ['/sk timing [seconds (%d to %d)]'] = '/sk timing [秒数（%d～%d）]',
+    ['  All of Sidekick: %.2f ms each second (%.1f%% of the time)'] = '  Sidekick全体: 1秒あたり %.2f ms（時間の%.1f%%）',
+    ['Only a coarse clock could be had here: times under 20 ms can\'t be trusted.'] =
+        '精度の低い時計しか使えませんでした。20 ms未満の時間は信頼できません。',
+    ['Game re-read'] = 'ゲーム情報の読み取り', ['Deciding'] = '行動の判断',
+    ['Files and other sessions'] = 'ファイルと他のセッション', ['Drawing windows'] = 'ウィンドウの描画',
+    ['Whole frame (the four above)'] = 'フレーム全体（上の4つを含む）', ['Battle packets'] = '戦闘パケット',
+    ['Other packets'] = 'その他のパケット', ['Commands'] = 'コマンド',
     ['Action log %s.'] = 'アクションログ: %s', ['on'] = 'オン',
     ['off'] = 'オフ', ['Widget %s.'] = 'ウィジェット: %s', ['Focus off.'] = 'フォーカス: オフ', ['Focus: %s.'] = 'フォーカス: %s',
     ['Devotion on whoever is lowest on MP.'] = 'デヴォーション: MPが最も低いメンバーに使います。',
@@ -650,11 +665,11 @@ ja.words = {
         .. 'start [name|all], stop [name|all], toggle, plan, state, '
         .. 'buff [name] [me p1..p5 b0..c5 <tracked>|off], focus <name|off>, devotion <name|off>, tpreserve [0-3000|off], '
         .. 'follow [name|on|off], rest [on|off], track [name], untrack <name|all>, profile [name|default], afk [on|off|minutes], theme [name], catalog [unknown], '
-        .. 'log, help. A Phantom Roll\'s name (Bolter\'s Roll) rolls it now, then Double-Ups at Lowest'] =
+        .. 'log, timing [seconds], help. A Phantom Roll\'s name (Bolter\'s Roll) rolls it now, then Double-Ups at Lowest'] =
         '/sk（または /sidekick）でSidekick設定を開閉します。コマンド: hud、alt [名前|all]、alt start|stop [名前|all]、widget、'
         .. 'start [名前|all]、stop [名前|all]、toggle、plan、state、'
         .. 'buff [名前] [me p1..p5 b0..c5 <追跡>|off]、focus <名前|off>、devotion <名前|off>、tpreserve [0-3000|off]、'
-        .. 'follow [名前|on|off]、rest [on|off]、track [名前]、untrack <名前|all>、profile [名前|default]、afk [on|off|分数]、theme [名前]、catalog [unknown]、log、help。'
+        .. 'follow [名前|on|off]、rest [on|off]、track [名前]、untrack <名前|all>、profile [名前|default]、afk [on|off|分数]、theme [名前]、catalog [unknown]、log、timing [秒数]、help。'
         .. 'ファントムロールの名前（ボルターズロール）で今すぐロールし、最低リスクでダブルアップします',
 }
 
