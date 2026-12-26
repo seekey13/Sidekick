@@ -89,12 +89,12 @@ test('another\'s Esuna clears on a trust the status it names', function ()
 end)
 
 -- A 0x029 as the server builds it (0x029_battle_message.h): actor at 0x04, target at 0x08, param at 0x0C,
--- message at 0x18. Doom's own come from the doomed unit, to itself.
+-- message at 0x18. The actor here is always the mob, so a read of it for the target shows.
 local function message_packet(target, param, message)
     local b = {}
     for i = 1, 0x1C do b[i] = 0 end
     local function put(at, v, n) for i = 0, n - 1 do b[at + i + 1] = math.floor(v / 0x100 ^ i) % 0x100 end end
-    put(0x04, target, 4); put(0x08, target, 4); put(0x0C, param, 4); put(0x18, message, 2)
+    put(0x04, MOB, 4); put(0x08, target, 4); put(0x0C, param, 4); put(0x18, message, 2)
     return { id = 0x029, data = string.char(unpack(b)) }
 end
 
@@ -463,6 +463,77 @@ test('a raw 0x028: every field at every bit it can start on, whatever parts the 
     end)
     jobs.each = each
     if not ok then error(err, 0) end
+end)
+
+test('a raw 0x028: another\'s Erase and Esuna take off a trust the status they name', function ()
+    buffs.clear()
+    buffs.gain(TRUST, POISON, 0); buffs.gain(TRUST, SLEEP, 0)
+    packets.handle(raw_action(STRANGER, SPELL, 143, { { STRANGER, { { 341, SLEEP } } }, { TRUST, { { 341, POISON } } } }), ctx(), 1)
+    eq(buffs.of(TRUST, 1), { [SLEEP] = true })
+    packets.handle(raw_action(STRANGER, SPELL, 95, { { TRUST, { { 0, SLEEP } } } }), ctx(), 2)
+    eq(buffs.of(TRUST, 2), {})
+end)
+
+test('a raw 0x028: the widest ids, message and action param, and an action on no one', function ()
+    local HIGH = 0xFEDCBA98  -- every byte its own, the top bit set
+    local c, spell = ctx(), nil
+    c.tracks = { [HIGH] = true }
+    c.duration = function (id) spell = id end
+    buffs.clear()
+    packets.handle(raw_action(STRANGER, SPELL, 0xFFFE, { { HIGH, { { 230, POISON } } } }), c, 0)
+    eq({ buffs.of(HIGH, 1), spell }, { { [POISON] = true }, 0xFFFE })
+    -- 742 is 230 with the message's top bit set: not a gain.
+    packets.handle(raw_action(STRANGER, SPELL, 1, { { HIGH, { { 742, SLEEP } } } }), c, 0)
+    eq(buffs.of(HIGH, 1), { [POISON] = true })
+    packets.handle(raw_action(ME, 8, 0, {}), c, 20)
+    eq(packets.casting(21), true)
+    packets.handle(raw_action(ME, SPELL, 0, {}), c, 22)
+    eq(packets.casting(23), false)
+end)
+
+test('a 0x029: the message\'s top bit is a flag, and one cut short is dropped', function ()
+    buffs.clear()
+    packets.handle(message_packet(TRUST, POISON, 186 + 0x8000), ctx(), 0)
+    eq(buffs.of(TRUST, 1), { [POISON] = true })
+    buffs.clear()
+    packets.handle({ id = 0x029, data = message_packet(TRUST, POISON, 186).data:sub(1, 0x19) }, ctx(), 0)
+    eq(buffs.of(TRUST, 1), {})
+end)
+
+test('with no time given, as in game, a packet is timed by the clock', function ()
+    local was, clock = os.clock, 5000
+    rawset(os, 'clock', function () return clock end)
+    local ok, err = pcall(function ()
+        buffs.clear()
+        packets.handle(raw_action(MOB, MOB_SKILL, 1, { { TRUST, { { 242, POISON } } } }), ctx())
+        packets.handle(message_packet(PET, SLEEP, 186), ctx())
+        eq({ buffs.of(TRUST, 5299), buffs.of(TRUST, 5300) }, { { [POISON] = true }, {} })
+        eq({ buffs.of(PET, 5299), buffs.of(PET, 5300) }, { { [SLEEP] = true }, {} })
+        packets.handle(player_update(TRUST, true, true), ctx())
+        eq({ buffs.of(TRUST, 5179), buffs.of(TRUST, 5180) }, { { [14] = true }, {} })  -- Charm
+        packets.handle(raw_action(ME, 8, 0, {}), ctx())
+        eq({ packets.casting(5001) }, { true, 5000 })
+        packets.handle({ id = 0x01F, data = '' }, ctx())
+        eq(packets.items_at(), 5000)
+        packets.handle({ id = 0x00B, data = '' }, ctx())
+        eq({ packets.zoning(5059), packets.zoning(5061) }, { true, false })
+        packets.handle({ id = 0x00A, data = '' }, ctx())
+        eq({ packets.zoning(5002), packets.zoning(5004) }, { true, false })
+        -- For the files after this one: no zoning, no inventory packet, long ago.
+        packets.handle({ id = 0x00A, data = '' }, ctx(), 0)
+        packets.handle({ id = 0x01F, data = '' }, ctx(), 0)
+    end)
+    rawset(os, 'clock', was)
+    if not ok then error(err, 0) end
+end)
+
+test('each inventory packet is noted, and no other', function ()
+    for i, id in ipairs({ 0x01C, 0x01D, 0x01E, 0x01F, 0x020 }) do
+        packets.handle({ id = id, data = '' }, ctx(), i)
+        eq(packets.items_at(), i, ('0x%03X'):format(id))
+    end
+    for _, id in ipairs({ 0x01B, 0x021 }) do packets.handle({ id = id, data = '' }, ctx(), 9) end
+    eq(packets.items_at(), 5)
 end)
 
 test('a raw 0x028 cut short anywhere in its results is dropped whole, with no error', function ()

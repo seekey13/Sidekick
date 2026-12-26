@@ -290,6 +290,7 @@ local function on_message(e, ctx, now)
     local id = int32(d, 0x0C)
     local m1, m2 = byte(d, 0x18 + 1, 0x19 + 1)
     local message = (m1 + m2 * 0x100) % 0x8000
+    now = now or os.clock()
     if message == DOOM_COUNT then buffs.gain(target, status.DOOM, now)  -- still on them: held DOOM_HOLD more
     elseif message == DOOM_ESCAPE then buffs.lose(target, status.DOOM)
     elseif id <= 0 or id == 255 then return
@@ -326,7 +327,7 @@ local function on_player(e, ctx, now)
     local sid = int32(d, 0x04)
     if not ctx.tracks[sid] or band(byte(d, 0x0A + 1), GENERAL) == 0 then return end
     if band(byte(d, 0x27 + 1), CHARMED) ~= 0 then
-        buffs.gain(sid, status.CHARM[1], now)
+        buffs.gain(sid, status.CHARM[1], now or os.clock())
     else
         for _, id in ipairs(status.CHARM) do buffs.lose(sid, id) end
     end
@@ -334,13 +335,13 @@ end
 
 local function on_list() lists = lists + 1 end  -- your spells or abilities: the client's copy changes after this
 
-local function on_items(_, _, now) items_at = now end
+local function on_items(_, _, now) items_at = now or os.clock() end
 
--- What each packet Sidekick reads does: (e, ctx, now).
+-- What each packet Sidekick reads does: (e, ctx, now), `now` maybe nil (packets.handle).
 local READ = {
     [0x028] = function (e, ctx, now)
         local p = parse_action(e, ctx)
-        if p then packets.action(p, ctx, now) end
+        if p then packets.action(p, ctx, now or os.clock()) end
     end,
     [0x029] = on_message,
     [0x00D] = on_player,
@@ -353,9 +354,9 @@ local READ = {
     [0x01E] = on_items,  -- an item's count
     [0x01F] = on_items,  -- an item
     [0x020] = on_items,  -- an item with its details
-    [0x00B] = function (_, _, now) zone.out = now end,  -- zoning out: the client tears the zone down
+    [0x00B] = function (_, _, now) zone.out = now or os.clock() end,  -- zoning out: the client tears the zone down
     [0x00A] = function (_, _, now)  -- zoning: a cast in flight is cancelled with no packet
-        zone.out, zone.settle = nil, now + ZONE_SETTLE
+        zone.out, zone.settle = nil, (now or os.clock()) + ZONE_SETTLE
         cast.active = false
         buffs.zoned()
         observed.clear()
@@ -364,10 +365,11 @@ local READ = {
     end,
 }
 
--- An incoming packet, `now` the clock's (asked for only when the packet is one Sidekick reads: most aren't).
+-- An incoming packet. `now` is the clock's, or nil in game: each reader asks for it once it has something to time, as
+-- most packets end before that.
 function packets.handle(e, ctx, now)
     local read = READ[e.id]
-    if read then read(e, ctx, now or os.clock()) end
+    if read then read(e, ctx, now) end
 end
 
 -- True while your own spell is casting or your item is in use, and when it began.
