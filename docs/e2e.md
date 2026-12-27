@@ -1,6 +1,6 @@
 # In-game end-to-end tests
 
-For [issue #56](https://github.com/seekey13/Sidekick/issues/56). A scenario sets a scene in a live game with GM commands, lets Sidekick act on it, and checks what it sent and what landed. It runs on the dev server, where `Test` and `Dev` are GMs. The offline tests (`luajit tests/run.lua`) check the decisions. These check everything the offline tests can't: the client taking the command, the server taking the action, and how long each step takes.
+For [issue #56](https://github.com/seekey13/Sidekick/issues/56). A scenario sets a scene in a live game with GM commands, lets Sidekick act on it, and checks what it sent and what landed. It runs on the dev server, where `Test` and `God` are GMs. The offline tests (`luajit tests/run.lua`) check the decisions. These check everything the offline tests can't: the client taking the command, the server taking the action, and how long each step takes.
 
 | Piece | What it is |
 |---|---|
@@ -56,7 +56,7 @@ Run one suite at a time, and leave the characters standing still while it runs.
 
 ## The scenarios
 
-As run on 2026-11-02, with Dev a WHM75, Test in its party, Alliance in the alliance, and Tracked tracked:
+As run on 2026-11-02, with Dev (the test account until God replaced it) a WHM75, Test in its party, Alliance in the alliance, and Tracked tracked:
 
 | Scenario | Checks | Result |
 |---|---|---|
