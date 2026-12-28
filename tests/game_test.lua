@@ -53,6 +53,7 @@ local party = {
     GetMemberHP = function (_, i) return member(i).hp end,
     GetMemberMPPercent = function (_, i) return member(i).mpp end,
     GetMemberMP = function (_, i) return member(i).mp end,
+    GetAlliancePartyLeaderServerId1 = function () return world.leader or 0 end,
     GetMemberTP = const(0), GetMemberZone = const(100),
     GetMemberMainJob = function (_, i) return member(i).main or 3 end,  -- WHM75/BLM37 unless set
     GetMemberSubJob = function (_, i) return member(i).sub or 4 end,
@@ -835,6 +836,32 @@ test('the look for an alliance-claimed mob goes through the entities a share a r
     local n, g = asked(0.11)
     eq({ n >= MOBS, g.bt.name }, { true, 'New' })
     em.GetSpawnFlags = was
+end)
+
+test('opening: engaged with no swing yet, leading your party (or in none), with a trust called', function ()
+    reset()
+    local packets = require('core.packets')
+    local was = packets.opening
+    local waiting = true
+    packets.opening = function () return waiting end
+    local ok, err = pcall(function ()
+        world.party[2] = { sid = TRUST, tidx = 0x700, name = 'Kupipi', hpp = 100, hp = 900, mpp = 100, mp = 100 }
+        world.ents[0x400].status = 1
+        world.leader = ME
+        eq(read().opening, true)
+        world.leader = 0
+        eq(read().opening, true)
+        world.leader = OUT
+        eq(read().opening, false)  -- another leads
+        world.leader, world.ents[0x400].status = ME, 0
+        eq(read().opening, false)  -- not engaged
+        world.ents[0x400].status, waiting = 1, false
+        eq(read().opening, false)  -- swung
+        waiting, world.party[2] = true, nil
+        eq(read().opening, false)  -- no trust
+    end)
+    packets.opening = was
+    if not ok then error(err, 0) end
 end)
 
 rawset(_G, 'AshitaCore', nil)

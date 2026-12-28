@@ -1844,11 +1844,11 @@ end)
 test('a page for each group of sections, in order, Profiles and UI / Log at the foot; one with every switch off a ring', function ()
     local cfg = settings.defaults()
     cfg.buff.on = false
-    eq(pages(cfg), { 'Follow', 'Heal', 'Remove', 'Buff', 'Recover', 'Tracked', 'AFK', 'Profiles', 'UI / Log' })
-    eq(#calls('AddCircle'), 2)  -- Follow and Buff: all off
+    eq(pages(cfg), { 'Follow', 'Heal', 'Remove', 'Buff', 'Recover', 'Trusts', 'Tracked', 'AFK', 'Profiles', 'UI / Log' })
+    eq(#calls('AddCircle'), 3)  -- Follow, Buff and Trusts: all off
     eq(pages(settings.defaults(), fake.catalog(18, 75, nil, 0, { 'Repair', 'Deploy' })),  -- PUP
-        { 'Follow', 'Remove', 'Pet', 'Recover', 'Tracked', 'AFK', 'Profiles', 'UI / Log' })
-    eq(#calls('AddCircle'), 2)  -- Follow and Recover
+        { 'Follow', 'Remove', 'Pet', 'Recover', 'Trusts', 'Tracked', 'AFK', 'Profiles', 'UI / Log' })
+    eq(#calls('AddCircle'), 3)  -- Follow, Recover and Trusts
 end)
 
 test('a click on a page shows it; a click on a section\'s title folds it, and again unfolds it', function ()

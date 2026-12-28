@@ -157,6 +157,7 @@ In this order. A section with rows is left out when your job has none for it (Pe
 | `'maneuver'` | Maneuvers | Pet | `view.maneuver` (a job with maneuvers only) |
 | `'recover'` | Recovery | Recover | `view.recover`, rows |
 | `'rest'` | Resting | Recover | `view.rest` |
+| `'opener'` | Wait for first hit | Trusts | its switch only |
 | `'track'` | Tracked players | Tracked | `view.track`, and the `party` and `alliance` lines with `tracked` |
 | `'afk'` | AFK sleep | AFK | `view.afk` |
 | `'ui'` | UI / Log | UI / Log | `view.ui`, `view.recent`, `view.japanese` |
@@ -211,7 +212,7 @@ In this order. A section with rows is left out when your job has none for it (Pe
 | `act.close()` | Hide the HUD, as `act.hud(false)`; `/sk hud` shows it again. Sidekick Settings stay as they are, and a widget while `ui.widget` is on |
 | `act.settings(on)` | Show Sidekick Settings (`on` true) or hide them, as `/sk`. This session only |
 | `act.theme(key)` | Draw with another theme, a `view.themes.list[i].key`, as `/sk theme`: at once, from this frame's end, and on every character on this PC (not a setting: nothing in the settings changes). One that failed to load isn't taken. Never another session's (`act.remote` has none) |
-| `act.section(id, on)` | A section's switch: `'follow'`, `'heal'`, `'revive'`, `'wake'`, `'remove'`, `'buff'`, `'roll'`, `'song'`, `'geo'`, `'rune'`, `'pet'`, `'maneuver'`, `'recover'`, `'rest'` or `'afk'` |
+| `act.section(id, on)` | A section's switch: `'follow'`, `'heal'`, `'revive'`, `'wake'`, `'remove'`, `'buff'`, `'roll'`, `'song'`, `'geo'`, `'rune'`, `'pet'`, `'maneuver'`, `'recover'`, `'rest'`, `'opener'` or `'afk'` |
 | `act.row(key, on)` | A row on or off |
 | `act.who(name, on)` | Removal runs on this player (`on` true) or leaves them alone, Doom too. `name` is a `who` chip's `name`. Nil toggles |
 | `act.debuff(key, on, name)` | A debuff removed (`on` true) or left on: for everyone without a set of their own, or with `name`, for that player. A player's first change copies everyone's into their own set, and later changes stay there. Nil `on` toggles |

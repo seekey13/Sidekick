@@ -53,6 +53,7 @@ model.SECTIONS = {
     { id = 'pet', title = 'Pet', roles = { 'pet_heal', 'pet_remove', 'pet_send' }, header = 'Pet' },
     { id = 'recover', title = 'Recovery', roles = { 'recover' }, header = 'Recover' },
     { id = 'rest', title = 'Resting', header = 'Recover' },
+    { id = 'opener', title = 'Wait for first hit', header = 'Trusts' },
     { id = 'track', title = 'Tracked players', header = 'Tracked', switch = false },
     { id = 'afk', title = 'AFK sleep', header = 'AFK' },
     { id = 'ui', title = 'UI / Log', header = 'UI / Log', switch = false },
@@ -1106,7 +1107,7 @@ function model.actions(cfg, status, changed, tracking, send, theme)
     -- Sidekick.lua (core/themes.lua), not in the settings.
     function act.theme(key) if theme then theme(key) end end
     -- id: a section with a switch: 'follow' | 'heal' | 'revive' | 'wake' | 'remove' | 'buff' | 'roll' | 'song' | 'geo'
-    -- | 'rune' | 'pet' | 'maneuver' | 'recover' | 'rest' | 'afk'
+    -- | 'rune' | 'pet' | 'maneuver' | 'recover' | 'rest' | 'opener' | 'afk'
     act.section = saving(function (id, on) cfg[id].on = on end)
     act.row = saving(function (key, on) saved_row(cfg, key, on).on = on end)
     -- The debuffs left on for `name`: that player's own set, made from everyone's the

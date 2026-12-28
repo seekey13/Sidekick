@@ -14,6 +14,7 @@ ja.words = {
     ['Remove'] = '治療', ['Wake sleepers'] = '睡眠を起こす', ['Debuff removal'] = '弱体回復', ['Buff'] = '強化',
     ['Buffs'] = '強化', ['Rolls'] = 'ロール', ['Songs'] = '歌', ['Geomancy'] = '風水', ['Runes'] = 'ルーン',
     ['Pet'] = 'ペット', ['Maneuvers'] = 'マニューバ', ['Recover'] = 'MP・TP回復', ['Recovery'] = 'MP・TP回復',
+    ['Trusts'] = 'フェイス', ['Wait for first hit'] = '初撃を待つ',
     ['Resting'] = 'ヒーリング', ['Tracked'] = '追跡', ['Tracked players'] = '追跡プレイヤー', ['AFK'] = '放置',
     ['AFK sleep'] = '放置スリープ', ['UI / Log'] = 'UI / ログ', ['SETUP'] = '設定',
 
@@ -33,6 +34,7 @@ ja.words = {
     ['AFK asleep'] = '放置スリープ中', ['mounted'] = 'マウント中', ['dead'] = '戦闘不能', ['resting'] = 'ヒーリング中',
     ['incapacitated'] = '行動不能', ['silenced'] = '静寂', ['amnesia'] = 'アムネジア', ['zoning'] = 'エリア移動中',
     ['loading'] = 'エリア移動中', ['nothing to do'] = 'することがありません', ['waiting for a cure'] = '回復待ち',
+    ['waiting for your first hit'] = '自分の初撃待ち',
     ['invisible'] = 'インビジ中', ['nothing sent yet'] = 'まだ何も送っていません', ['would: %s'] = '予定: %s',
     ['following %s; %s'] = '%sを追従中、%s',
     ['%s -> %s'] = '%s → %s', ['%s (%s: %s)'] = '%s（%s: %s）', ['%s: %s'] = '%s: %s', ['%s:%s'] = '%s:%s', ['%s'] = '%s',
@@ -115,6 +117,11 @@ ja.words = {
     ['px'] = 'px', ['%'] = '%', ['y'] = 'y', ['s'] = '秒', ['m'] = '分',
 
     -- each section's switch
+    ['Leading a party with Trusts, hold everything but critical healing each time you engage or switch target, '
+        .. 'until your first auto-attack there, hit or miss: Trusts wait for it, and actions put it off. Turn it off to '
+        .. 'fight without swinging (at range).'] =
+        'フェイスのいるパーティのリーダーのとき、敵に抜刀するかターゲットを変えるたび、最初のオートアタック（ミスも可）まで瀕死回復以外を控えます。'
+        .. 'フェイスはその一撃を待ち、他の行動はそれを遅らせます。殴らずに（遠隔などで）戦うときはオフにしてください。',
     ['Follow the leader once they are further away than the distance: mounted, in a safe zone and with '
         .. 'automation stopped too.'] =
         'リーダーが設定した距離より離れたら追従します。マウント中、安全エリア、自動操作の停止中も追従します。',

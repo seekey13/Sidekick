@@ -2170,6 +2170,9 @@ local SWITCH_HELP = {
     maneuver = 'Keep the maneuvers picked up on you while your automaton is out (none under Overload).',
     recover = 'Get MP and TP back with the rows that are on.',
     rest = 'Rest for MP out of combat once it falls under a line; stand at full MP, or when the leader leaves.',
+    opener = 'Leading a party with Trusts, hold everything but critical healing each time you engage or switch target, '
+        .. 'until your first auto-attack there, hit or miss: Trusts wait for it, and actions put it off. Turn it off to '
+        .. 'fight without swinging (at range).',
     afk = 'While running, pause automation once no one in your party has moved and there has been no combat for '
         .. 'a while; your own movement wakes it (a pull doesn\'t), and so does the leader leaving with Follow on. '
         .. 'Nothing is stopped or saved.',

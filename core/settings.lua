@@ -63,6 +63,7 @@ local DEFAULTS = {
     revive = { on = true },
     follow = { on = false, target = '', distance = 5 },  -- /follow them past this many yalms
     rest = { on = false, mp = 50, distance = 7 },  -- /heal under this MP% until full; up past distance from follow.target
+    opener = { on = false },  -- leading Trusts: only critical healing until your first swing at each target (core/engine.lua)
     afk = { on = true, minutes = 10 },  -- sleep after this long with no party movement or combat (core/afk.lua; v2's, on)
     rows = {},
     gates = {},  -- [row key] = 'combat' | 'idle' (the header)

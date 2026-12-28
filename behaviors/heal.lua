@@ -52,7 +52,7 @@ local function spare(m, g, cfg)
     return true
 end
 
-local URGENT, EFFICIENT = { 'critical', 'danger' }, { 'efficient' }
+local URGENT, CRITICAL, EFFICIENT = { 'critical', 'danger' }, { 'critical' }, { 'efficient' }
 local HOLD_MAX = 15        -- seconds: a heal this close to ready is worth waiting for
 local CURE_POWER = 1.25    -- CatsEyeXI's bonus on healing magic, blue magic and waltzes
 local GEAR_CAP = 50        -- the server caps cure and waltz potency from gear at +50%
@@ -448,7 +448,7 @@ local function want(g, cat, cfg, bands, mem)
     end
     for _, u in ipairs(g.units) do ctx.regen_for[u] = regen_for(u, ctx) end
 
-    local guarding = bands == URGENT and guard(ctx, emergencies)
+    local guarding = bands ~= EFFICIENT and guard(ctx, emergencies)
     if guarding then return guarding end
     local invisible = g.me.buffs[status.INVISIBLE]
     for _, band in ipairs(bands) do
@@ -507,8 +507,9 @@ function heal.potencies(cat)
     return out
 end
 
--- Critical and danger, which go ahead of removal; efficient after it (core/engine.lua).
-function heal.urgent(g, cat, cfg, mem) return want(g, cat, cfg, URGENT, mem) end
+-- Critical and danger, which go ahead of removal; efficient after it (core/engine.lua). Critical alone while your first
+-- swing is waited for (g.opening).
+function heal.urgent(g, cat, cfg, mem) return want(g, cat, cfg, g.opening and CRITICAL or URGENT, mem) end
 function heal.efficient(g, cat, cfg, mem) return want(g, cat, cfg, EFFICIENT, mem) end
 
 return heal

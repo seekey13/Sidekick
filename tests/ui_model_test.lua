@@ -53,16 +53,16 @@ local copy = require('core.util').copy
 test('WHM 75 / BLM 37: every section, in order, each under its header, then UI / Log', function ()
     local view = build(whm)
     eq(view.job, 'WHM 75 / BLM 37')
-    eq(keys(view.sections, 'id'), { 'profile', 'follow', 'heal', 'revive', 'wake', 'remove', 'buff', 'recover', 'rest', 'track', 'afk', 'ui' })
+    eq(keys(view.sections, 'id'), { 'profile', 'follow', 'heal', 'revive', 'wake', 'remove', 'buff', 'recover', 'rest', 'opener', 'track', 'afk', 'ui' })
     eq(keys(view.sections, 'title'), { 'Profiles', 'Follow', 'Healing', 'Revive', 'Wake sleepers', 'Debuff removal', 'Buffs',
-        'Recovery', 'Resting', 'Tracked players', 'AFK sleep', 'UI / Log' })
+        'Recovery', 'Resting', 'Wait for first hit', 'Tracked players', 'AFK sleep', 'UI / Log' })
     eq(keys(view.sections, 'header'), { 'Profiles', 'Follow', 'Heal', 'Heal', 'Remove', 'Remove', 'Buff', 'Recover', 'Recover',
-        'Tracked', 'AFK', 'UI / Log' })
+        'Trusts', 'Tracked', 'AFK', 'UI / Log' })
     local on = {}
     for i = 2, #view.sections do
         if view.sections[i].id ~= 'afk' then on[#on + 1] = view.sections[i].on end
     end
-    eq(on, { false, true, true, true, true, true, true, false })  -- Profiles, Tracked, UI / Log: no switch
+    eq(on, { false, true, true, true, true, true, true, false, false })  -- Profiles, Tracked, UI / Log: no switch
     eq(section(view, 'afk').on, true)
     eq({ section(view, 'profile').on, section(view, 'track').on, section(view, 'ui').on }, { nil, nil, nil })
     local cfg = settings.defaults()
@@ -98,7 +98,7 @@ test('a section with nothing to show is left out: BLM 75 has no raise, no heal t
         if a.role == 'heal' then eq(a.wakes, nil, a.name) end
     end
     local view = build(blm)
-    eq(keys(view.sections, 'id'), { 'profile', 'follow', 'heal', 'remove', 'buff', 'recover', 'rest', 'track', 'afk', 'ui' })
+    eq(keys(view.sections, 'id'), { 'profile', 'follow', 'heal', 'remove', 'buff', 'recover', 'rest', 'opener', 'track', 'afk', 'ui' })
     local rows, items = section(view, 'remove').rows, {}
     for _, r in ipairs(rows) do if r.count then items[#items + 1] = r.key end end
     eq(items, { 'Antidote', 'Eye Drops', 'Echo Drops', 'Holy Water', 'Tincture',

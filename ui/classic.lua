@@ -257,6 +257,7 @@ local TIP = {
     song_duration = 'BRD main at 75. 0 = off: sing a song again once\nit is gone. Above 0: sing each song again this\n'
         .. 'many seconds after it landed -- set it just\nunder your songs\' real duration, gear included.\n'
         .. 'Doubled for a song sung under Troubadour.',
+    opener = 'Leading a party with Trusts, holds everything but\ncritical healing each time you engage or switch\ntarget, until your first auto-attack there (hit or\nmiss), which Trusts wait for.',
     afk = 'Pauses automation after the Timeout with no\nparty movement or combat. Move to resume.',
     afk_minutes = 'Minutes with no one in your party moving and\nno combat.',
     opacity = 'Fades the Sidekick Configuration window and\nthe widget. Popups and tooltips stay opaque.',
@@ -1037,6 +1038,7 @@ local function heal_body(c)
     end
 end
 
+local function opener_body() colored(GRAY, 'Only critical healing until your first swing at each target.') end
 local function wake_body() colored(GRAY, 'Wakes with a cure or waltz; an area one for two or more.') end
 
 -- A debuff's checkbox for `whose` set (nil: everyone's); grey and dead while nothing that's on removes it.
@@ -1276,6 +1278,7 @@ local function sections_of(c)
     if by.remove then add('remove', 'Debuff Removal', 'Support', by.remove.on, switch_of('remove'), remove_body, TIP.remove) end
     local me = self_line(c.view)
     if by.rest and me and me.uses_mp then add('rest', 'Resting', 'Utility', by.rest.on, switch_of('rest'), rest_body, TIP.rest) end
+    if by.opener then add('opener', 'Wait for First Hit', 'Utility', by.opener.on, switch_of('opener'), opener_body, TIP.opener) end
     if by.recover then add('recover', 'Resource Recovery', 'Utility', by.recover.on, switch_of('recover'), recover_body, TIP.recover) end
     if by.roll then add('roll', 'Rolls', 'Support', by.roll.on, switch_of('roll'), roll_body, TIP.rolls) end
     if by.rune then add('rune', 'Runes', 'Support', by.rune.on, switch_of('rune'), rune_body, TIP.runes) end

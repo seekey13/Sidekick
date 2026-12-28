@@ -667,3 +667,28 @@ test('a cast whose target died: held for the rest of its cast time too, any othe
        { died = 5.0, slow = 9.5, hit = 3.1, unknown = 3.1, late = 3.1 })
     packets.action(action(ME, 6, 35, {}), c, 110)
 end)
+
+test('opening: from each 0x058 until your own next auto-attack; a target of none, or a zone, ends it', function ()
+    local function target(sid)
+        local d = { 0, 0, 0, 0, ME, 0, 0, 0 }
+        for i = 0, 3 do d[#d + 1] = math.floor(sid / 256 ^ i) % 256 end
+        for _ = 1, 4 do d[#d + 1] = 0 end
+        packets.handle({ id = 0x058, data = string.char(unpack(d)) }, ctx(), 0)
+    end
+    local function swing(actor) packets.handle(raw_action(actor, 1, 0, { { MOB, { { 15, 0 } } } }), ctx(), 0) end
+    eq(packets.opening(), false)
+    target(MOB)
+    eq(packets.opening(), true)
+    swing(TRUST); swing(MOB)
+    packets.handle(raw_action(ME, SPELL, 1, { { TRUST, { { 0, 0 } } } }), ctx(), 0)
+    eq(packets.opening(), true)   -- another's swing, your spell: not yours at it
+    swing(ME)
+    eq(packets.opening(), false)  -- a miss (15) does
+    target(MOB)
+    eq(packets.opening(), true)   -- engaged again, the same mob too
+    target(0)
+    eq(packets.opening(), false)
+    target(MOB)
+    packets.handle({ id = 0x00A, data = '' }, ctx(), 0)
+    eq(packets.opening(), false)
+end)
