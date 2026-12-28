@@ -2170,22 +2170,21 @@ local BODIES = {
     pet = draw_pet_settings, rest = draw_rest, afk = draw_afk, track = draw_track, ui = draw_ui, profile = draw_profiles,
 }
 
--- Another session's shows only its Wait for first hit, kept with its job pair: the rest are this PC's, in `ui`, which it
--- doesn't send.
+-- Another session's too: each sends its own (view.automation) and takes changes to them.
 function BODIES.automation(view, pg)
-    switch(pg, 'Wait for first hit', 'opener.on', view.opener.on,
+    local a = view.automation
+    switch(pg, 'Wait for first hit', 'opener.on', a.first_hit,
         'Leading a party with Trusts, hold everything but critical healing each time you engage or switch target, '
         .. 'until your first auto-attack there, hit or miss: Trusts wait for it, and actions put it off. Turn it off to '
         .. 'fight without swinging (at range).')
-    if view.session then return end
-    switch(pg, 'After zone stop', 'ui.zone_stop', view.ui.zone_stop == true,
+    switch(pg, 'After zone stop', 'ui.zone_stop', a.zone_stop,
         'Stop automation each time you zone, logging in and out too: it stays stopped in the new zone until you start '
         .. 'it.')
-    switch(pg, 'Queue my commands', 'ui.queue_commands', view.ui.queue_commands == true,
+    switch(pg, 'Queue my commands', 'ui.queue_commands', a.queue_commands,
         'While automation runs, your own /ja, /ma, /ws, /ra and /item (typed, a macro, or Multisend) wait for '
         .. 'Sidekick\'s cast to land and go first, instead of failing. One at a time: a newer one replaces it. Shown on '
         .. 'your HUD card till it goes; dropped after 10 s. Off: they go straight to the game.')
-    switch(pg, 'Always load stopped', 'ui.load_stopped', view.ui.load_stopped ~= false,
+    switch(pg, 'Always load stopped', 'ui.load_stopped', a.load_stopped,
         'Start stopped each time Sidekick loads. Off: automation comes back as it was when Sidekick last ran, running '
         .. 'or stopped.')
 end

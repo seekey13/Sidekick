@@ -851,7 +851,9 @@ function model.build(g, cat, cfg, status, names)
         pet_at_t = sends and cfg.pet.at_t == true or nil, pet_sends = sends,  -- send it at <t> while engaged
         follow = { on = cfg.follow.on, target = cfg.follow.target, distance = cfg.follow.distance, names = focus_names },
         rest = { on = cfg.rest.on, mp = cfg.rest.mp, distance = cfg.rest.distance },
-        opener = { on = cfg.opener.on },
+        -- The Automation page: apart from `ui`, which no session publishes, so another's window shows them too.
+        automation = { first_hit = cfg.opener.on, zone_stop = cfg.ui.zone_stop == true,
+                       queue_commands = cfg.ui.queue_commands == true, load_stopped = cfg.ui.load_stopped ~= false },
         afk = { minutes = cfg.afk.minutes, asleep = g.afk == true, left = g.afk_in },
         buff = { hold_aoe = cfg.buff.hold_aoe, gather = cfg.buff.gather, one_shadow = cfg.buff.one_shadow, shadows = shadows },
         -- Your target, by name, when it's a player who could be tracked: not in the party, not tracked yet.
@@ -919,7 +921,7 @@ end
 -- HUD's (its labels and sizes) and the views it shows of others itself,
 -- with the view's `version`, VIEW: raise it when a field the window draws changes,
 -- so a session still running older code isn't drawn from a view it can't read.
-model.VIEW = 17
+model.VIEW = 18
 function model.published(view)
     local out = util.shallow_copy(view)
     out.pointer, out.others, out.ui, out.remote, out.sessions, out.themes = nil, nil, nil, nil, nil, nil
@@ -930,7 +932,7 @@ end
 -- Actions: everything a UI can change. The caller saves after changed(). -------
 
 -- The act calls another session may make here: all but act.close, act.log,
--- the HUD's settings (`ui.*`, the Japanese client) and tracking your target.
+-- the HUD's settings (`ui.*` but the Automation page's, the Japanese client) and tracking your target.
 -- Each one's arguments, by the types each may be ('|' between them), checked as it
 -- arrives. Chips come with the state they're set to: a toggle sent from a view a
 -- moment old could undo a click.
@@ -961,7 +963,7 @@ model.REMOTE_SET = {
     ['pet.heal'] = { 1, 99 }, ['pet.at_t'] = 'bool',
     ['follow.on'] = 'bool', ['follow.target'] = 'name', ['follow.distance'] = { 1, 15 },
     ['rest.on'] = 'bool', ['rest.mp'] = { 1, 99 }, ['rest.distance'] = { 1, 15 },
-    ['opener.on'] = 'bool',
+    ['opener.on'] = 'bool', ['ui.zone_stop'] = 'bool', ['ui.queue_commands'] = 'bool', ['ui.load_stopped'] = 'bool',
     ['afk.on'] = 'bool', ['afk.minutes'] = { afk.MIN, afk.MAX },
     ['buff.hold_aoe'] = 'bool', ['buff.gather'] = 'bool', ['buff.one_shadow'] = 'bool',
 }

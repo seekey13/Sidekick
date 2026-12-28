@@ -2813,6 +2813,21 @@ test('another session\'s card has its run button and cog: run starts it there, t
     eq(st.watching, {})
 end)
 
+test('another session\'s Automation page has every switch, as it has them set, and sends each change there', function ()
+    close_settings()
+    local mine, theirs = settings.defaults(), settings.defaults()
+    theirs.ui.zone_stop, theirs.ui.load_stopped = true, false
+    local st = remote_status({ watching = { A = true } })
+    st.views = { A = remote_view(theirs) }
+    remote_calls = {}
+    eq(render(mine, st, on('Automation', { ['Wait for first hit##sk_opener_on'] = true, ['After zone stop##sk_ui_zone_stop'] = true,
+        ['Queue my commands##sk_ui_queue_commands'] = true, ['Always load stopped##sk_ui_load_stopped'] = true }),
+        model.build(snap(), cat, mine, st, NAMES)), 0)
+    eq(remote_calls, { { 'A', 'set', 'opener.on', true }, { 'A', 'set', 'ui.zone_stop', false },
+        { 'A', 'set', 'ui.queue_commands', true }, { 'A', 'set', 'ui.load_stopped', true } })
+    eq(mine, settings.defaults())
+end)
+
 test('another session\'s Sidekick Settings draw its view; changes go to it, never to your settings', function ()
     close_settings()
     local mine, theirs = settings.defaults(), settings.defaults()
@@ -3047,17 +3062,13 @@ test('UI / Log: Drop-down rows sets how many choices a drop-down shows, held to 
     eq({ rows(nil), rows(4), rows(500), rows(1), rows('what') }, { 8, 4, 30, 3, 8 })
 end)
 
-test('Automation: Wait for first hit is off by default and switches on; another session\'s page has it alone', function ()
+test('Automation: Wait for first hit is off by default and switches on', function ()
     open_settings()
     local cfg, st = settings.defaults(), status()
     eq(cfg.opener.on, false)
     eq(render(cfg, st, on('Automation', { ['Wait for first hit##sk_opener_on'] = true })), 1)
     eq(cfg.opener.on, true)
     eq(drew('After zone stop'), true)
-    local view = model.build(snap(), cat, cfg, st, NAMES)
-    view.session = 'Alt'
-    render(cfg, st, on('Automation'), view)
-    eq({ drew('Wait for first hit'), drew('After zone stop') }, { true, false })
     render(cfg, st, on('UI / Log'))
     eq(drew('After zone stop'), false)
 end)

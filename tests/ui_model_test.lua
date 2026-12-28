@@ -931,6 +931,10 @@ test('a remote setting is one of the window\'s, held to its slider\'s range', fu
        { true, 1, true, 3000, true, 12 })
     eq({ set('roll.risk', 'highest'), cfg.roll.risk, set('buff.hold_aoe', true), cfg.buff.hold_aoe, set('heal.focus', 'A') },
        { true, 'highest', true, true, true })
+    eq({ set('opener.on', true), set('ui.zone_stop', true), set('ui.queue_commands', true), set('ui.load_stopped', false) },
+       { true, true, true, true })
+    eq(build(whm, cfg).automation, { first_hit = true, zone_stop = true, queue_commands = true, load_stopped = false })
+    eq({ set('ui.locked', true), cfg.ui.locked }, { false, false })  -- the HUD stays each session's own
     for path in pairs(model.REMOTE_SET) do  -- every one is a real setting
         local t = cfg
         for part in path:gmatch('[^.]+') do t = t[part] end
