@@ -431,6 +431,16 @@ test('/sk "Bolter\'s Roll": the roll now, then Double-Up at lowest until lucky, 
     eq(decide(g, cfg, mem, shot_cat), '/ja "Double-Up" <me>')  -- a later roll of it is the risk's again
 end)
 
+test('a commanded roll goes while your first swing is waited for; the rolls kept up wait', function ()
+    local cfg, mem = cfg_with('Chaos Roll', '', 'lowest'), {}
+    cfg.opener.on = true
+    local g = snap({})
+    g.opening = true
+    eq({ decide(g, cfg, mem, shot_cat) }, { nil, 'waiting for your first hit' })
+    order(mem)
+    eq(decide(g, cfg, mem, shot_cat), '/ja "Bolter\'s Roll" <me>')
+end)
+
 test('a commanded roll keeps doubling a missed lucky while no die can bust', function ()
     local cfg, mem = quiet(), {}
     order(mem)

@@ -81,7 +81,7 @@ test('the modules plug in where the shared code had them: rows, behaviors, setti
     local ids = {}
     for _, s in ipairs(require('ui.model').SECTIONS) do ids[#ids + 1] = s.id end
     eq(ids, { 'profile', 'follow', 'heal', 'revive', 'wake', 'remove', 'buff', 'roll', 'song', 'geo', 'rune', 'pet',
-              'maneuver', 'recover', 'rest', 'track', 'afk', 'ui' })
+              'maneuver', 'recover', 'rest', 'track', 'afk', 'automation', 'ui' })
 end)
 
 test('first: the first module that answers, its two results; one that answers nil or false is passed over', function ()

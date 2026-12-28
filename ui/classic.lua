@@ -1498,20 +1498,24 @@ local function right_edge()
     return type(x) == 'number' and x or nil
 end
 
--- 2.9.1's right-click on Start/Stop: when automation stops by itself (ui.load_stopped, ui.zone_stop). Yours only: an
--- alt's can't be set from here.
+-- 2.9.1's right-click on Start/Stop: when automation stops by itself (ui.load_stopped, ui.zone_stop), and what
+-- Standard's Automation page has besides. An alt's too, in its own Configuration.
 local function run_menu(c)
-    if c.act ~= c.mine or not begin_item_menu('##sk_run_menu') then return end
-    local changed, on = check('Load stopped##sk_load_stopped', c.ui.load_stopped ~= false)
-    if changed then c.mine.set('ui.load_stopped', on) end
+    if not begin_item_menu('##sk_run_menu') then return end
+    local a = c.view.automation
+    local changed, on = check('Load stopped##sk_load_stopped', a.load_stopped)
+    if changed then c.act.set('ui.load_stopped', on) end
     tip('Always load with automation stopped.\nOff: load in whatever state you left it.')
-    changed, on = check('Stop after zone##sk_zone_stop', c.ui.zone_stop == true)
-    if changed then c.mine.set('ui.zone_stop', on) end
+    changed, on = check('Stop after zone##sk_zone_stop', a.zone_stop)
+    if changed then c.act.set('ui.zone_stop', on) end
     tip('Stop automation whenever you change zones,\nlogging in and out too.')
-    changed, on = check('Queue my commands##sk_queue_commands', c.ui.queue_commands == true)
-    if changed then c.mine.set('ui.queue_commands', on) end
+    changed, on = check('Queue my commands##sk_queue_commands', a.queue_commands)
+    if changed then c.act.set('ui.queue_commands', on) end
     tip('While running, your own /ja, /ma, /ws, /ra and /item wait\nfor Sidekick\'s cast to land, then go first.\n'
         .. 'One at a time; dropped after 10 s.')
+    changed, on = check('Wait for first hit##sk_opener', a.first_hit)
+    if changed then c.act.set('opener.on', on) end
+    tip('Leading a party with Trusts, holds everything but\ncritical healing and removing Doom or your own Bind\neach time you engage or switch target, until your\nfirst auto-attack there (hit or miss), which Trusts\nwait for.')
     end_popup()
 end
 

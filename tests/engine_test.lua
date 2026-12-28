@@ -599,3 +599,49 @@ test('the gates are laid on a copy of the snapshot for the decision: the snapsho
     decide(g, cfg)
     eq(rawget(g, 'gates'), nil)
 end)
+
+test('Wait for first hit: only what can\'t wait until your first swing, and only with it on', function ()
+    local function at(hpp, over)
+        local g = snap({ { name = 'A', hpp = hpp } }, over)
+        g.opening = true
+        return g
+    end
+    local cfg = settings.defaults()
+    eq(cfg.opener.on, false)
+    eq(decide(at(45), cfg), '/ma "Cure V" 101')  -- off: as ever
+    cfg.opener.on = true
+    local wait = 'waiting for your first hit'
+    eq({ decide(at(45), cfg) }, { nil, wait })   -- danger
+    eq({ decide(at(70), cfg) }, { nil, wait })   -- efficient
+    eq(decide(at(20), cfg), '/ja "Divine Seal" <me>')  -- critical
+    local g = at(100)
+    g.units[2].buffs[4] = true  -- Paralysis
+    eq({ decide(g, cfg) }, { nil, wait })
+    g.opening = false
+    eq(decide(g, cfg), '/ma "Paralyna" 101')     -- swung
+    -- Stopped, Follow goes on.
+    cfg.follow.on, cfg.follow.target = true, 'A'
+    g = at(100)
+    g.units[2].dist = 12
+    eq({ decide(g, cfg) }, { nil, wait })
+    eq(engine.free(g, cat, cfg, {}).command, '/follow <p1>')
+end)
+
+test('Wait for first hit: Doom on anyone and your own Bind are still removed, nothing else', function ()
+    local BIND, DOOM, CURSE = 11, 15, 9
+    local cfg, wait = settings.defaults(), 'waiting for your first hit'
+    cfg.opener.on = true
+    local function at(mine, theirs)
+        local g = with(snap({ { name = 'A' } }), mine)
+        for _, id in ipairs(theirs) do g.units[2].buffs[id] = true end
+        g.opening = true
+        return g
+    end
+    eq(decide(at({}, { DOOM }), cfg), '/ma "Cursna" 101')
+    eq(decide(at({ DOOM }, {}), cfg), '/ma "Cursna" 1')
+    eq(decide(at({ BIND }, {}), cfg), '/ma "Erase" 1')
+    eq({ decide(at({}, { BIND }), cfg) }, { nil, wait })
+    eq({ decide(at({ 128 }, { CURSE }), cfg) }, { nil, wait })  -- Burn, Curse
+    cfg.remove.off.A = true
+    eq({ decide(at({}, { DOOM }), cfg) }, { nil, wait })        -- left alone, as ever
+end)

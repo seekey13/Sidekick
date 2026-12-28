@@ -10,7 +10,8 @@
     HUD and the client's language (`ui`, its own file), and who the party is now:
     following, the focus member, the members healing skips, the players removal leaves
     alone and their own debuff sets, and who Entrust and Devotion go on; and AFK sleep, the box's
-    and not a profile's (new: v2's profiles carried it).
+    and not a profile's (new: v2's profiles carried it); and Wait for first hit, which a profile saved before it
+    existed would turn off.
 ]]--
 
 local settings = require('core.settings')
@@ -19,7 +20,7 @@ local util = require('core.util')
 local profiles = {}
 
 -- true: the whole key is kept; a table: those keys inside it.
-local KEPT = { profiles = true, profile = true, parked = true, ui = true, follow = true, afk = true,
+local KEPT = { profiles = true, profile = true, parked = true, ui = true, follow = true, afk = true, opener = true,
                heal = { focus = true, skip = true }, remove = { off = true, own = true }, geo = { entrust = true },
                recover = { target = true } }
 

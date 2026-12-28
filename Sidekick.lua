@@ -989,6 +989,9 @@ ashita.events.register('packet_in', 'sidekick_packet_in', function (e)
     if t then timing.add(e.id == 0x028 and 'battle' or 'packets', t) end
 end)
 
+-- Your engage or switch of target, as the client asks for it (Wait for first hit).
+ashita.events.register('packet_out', 'sidekick_packet_out', function (e) packets.sent(e) end)
+
 local HELP = '/sk (or /sidekick) opens or closes Sidekick Settings. Commands: hud, alt [name|all], alt start|stop [name|all], widget, '
     .. 'start [name|all], stop [name|all], toggle, plan, state, '
     .. 'buff [name] [me p1..p5 b0..c5 <tracked>|off], focus <name|off>, devotion <name|off>, tpreserve [0-3000|off], '

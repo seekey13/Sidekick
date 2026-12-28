@@ -11,6 +11,9 @@
         { command = text, action = { name = shown name }, why = text }
     The first intent wins. A behavior returning { hold = true } (a cure nearly off
     recast) lets only the `quick` behaviors after it run until the cure goes out.
+    With Wait for first hit on (cfg.opener), leading Trusts and engaged on a target you haven't swung at yet (g.opening),
+    only critical healing, removing Doom or your own Bind, and a commanded roll run: anything else would put off the
+    swing your Trusts wait for.
     While you rest only resting runs; while you're Invisible, which any action
     breaks, only the `invisible` behaviors, each narrowing itself.
 
@@ -45,13 +48,14 @@ local engine = {}
 -- that switch off; `manual` runs through a pause (a town, AFK sleep); `free` through
 -- a pause and a mount, and while automation is stopped (engine.free); `shown`
 -- the name its intents go by (the HUD's 'Buff:', the log), when not its own;
--- `invisible` ones still run while you're Invisible (each narrows itself then).
+-- `invisible` ones still run while you're Invisible (each narrows itself then);
+-- `opener` ones, as `manual` ones, while your first swing is waited for (each narrows itself to what can't wait).
 engine.BEHAVIORS = {
     -- Light Arts: ahead of healing, which is cheaper under it, but for a critical member (behaviors/buff.lua).
     { name = 'first', run = buff.first, setting = 'buff', shown = 'buff', invisible = true },
-    { name = 'heal', run = heal.urgent, invisible = true },
+    { name = 'heal', run = heal.urgent, invisible = true, opener = true },
     -- Removal: after critical and danger healing, ahead of efficient healing.
-    { name = 'remove', run = require('behaviors.remove'), quick = true },
+    { name = 'remove', run = require('behaviors.remove'), quick = true, opener = true },
     { name = 'heal_efficient', run = heal.efficient, setting = 'heal', shown = 'heal' },
     { name = 'wake', run = require('behaviors.wake'), quick = true },
     { name = 'recover', run = require('behaviors.recover') },
@@ -155,9 +159,12 @@ local function decide(g, cat, cfg, mem, only_free)
             if PAUSE[gate] then pause = pause or gate else mounted = gate end
         end
     end
+    local opening = not only_free and cfg.opener.on and g.opening == true
+    g.opening = opening  -- as the behaviors see it: only with the setting on (behaviors/heal.lua, remove.lua)
     local holding, invisible = false, g.me.buffs[status.INVISIBLE]
     for _, b in ipairs(engine.BEHAVIORS) do
         if (b.free or not only_free and not mounted and (not pause or b.manual))
+            and (not opening or b.opener or b.manual)
             and (b.resting or not g.resting) and (b.invisible or not invisible)
             and (b.always or cfg[b.setting or b.name].on) and (b.quick or not holding) then
             local intent = b.run(g, cat, cfg, mem)
@@ -172,7 +179,8 @@ local function decide(g, cat, cfg, mem, only_free)
     end
     local w, h, tp = mem.gather, mem.waiting, mem.tp_held
     local away = w and (w.who.dist and ('%.1fy away'):format(w.who.dist) or 'not in sight')
-    return nil, mounted or pause or g.resting and 'resting' or holding and 'waiting for a cure'
+    return nil, mounted or pause or g.resting and 'resting' or opening and 'waiting for your first hit'
+        or holding and 'waiting for a cure'
         or w and ('holding %s: %s %s'):format(w.action.name, w.who.name, away)
         or h and ('holding %s for %s'):format(h.action.name, h.mod.name)
         or tp and ('holding %s: TP reserve'):format(tp.action.name)

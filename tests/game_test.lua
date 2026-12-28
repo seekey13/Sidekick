@@ -53,6 +53,7 @@ local party = {
     GetMemberHP = function (_, i) return member(i).hp end,
     GetMemberMPPercent = function (_, i) return member(i).mpp end,
     GetMemberMP = function (_, i) return member(i).mp end,
+    GetAlliancePartyLeaderServerId1 = function () return world.leader or 0 end,
     GetMemberTP = const(0), GetMemberZone = const(100),
     GetMemberMainJob = function (_, i) return member(i).main or 3 end,  -- WHM75/BLM37 unless set
     GetMemberSubJob = function (_, i) return member(i).sub or 4 end,
@@ -835,6 +836,45 @@ test('the look for an alliance-claimed mob goes through the entities a share a r
     local n, g = asked(0.11)
     eq({ n >= MOBS, g.bt.name }, { true, 'New' })
     em.GetSpawnFlags = was
+end)
+
+test('opening: engaged with no swing yet, leading your party (or in none), with a trust called', function ()
+    reset()
+    local packets = require('core.packets')
+    local was = packets.opening
+    local waiting, target = true, nil
+    packets.opening = function () return waiting, target end
+    local ok, err = pcall(function ()
+        world.party[2] = { sid = TRUST, tidx = 0x700, name = 'Kupipi', hpp = 100, hp = 900, mpp = 100, mp = 100 }
+        world.ents[0x400].status = 1
+        world.leader = ME
+        eq(read().opening, true)
+        world.leader = 0
+        eq(read().opening, true)
+        world.leader = OUT
+        eq(read().opening, false)  -- another leads
+        world.leader, world.ents[0x400].status = ME, 0
+        eq(read().opening, false)  -- not engaged
+        world.ents[0x400].status, waiting = 1, false
+        eq(read().opening, false)  -- swung
+        target = 0x1000100
+        world.ents[0x100] = { sid = target, name = 'Crab', hpp = 50, flags = 0x10 }
+        eq(read().opening, false)
+        world.ents[0x100].hpp = 0
+        eq(read().opening, true)   -- dead, and you're still engaged: the next is on its way
+        world.ents[0x100].sid = target + 0x1000
+        eq(read().opening, false)  -- another now at its index
+        waiting, world.party[2] = true, nil
+        eq(read().opening, false)  -- no trust
+        world.party[7] = { sid = TRUST, tidx = 0x700, name = 'Kupipi', hpp = 100, hp = 900, mpp = 100, mp = 100 }
+        eq(read().opening, false)  -- another party's: there's room in yours
+        for i = 2, 6 do
+            world.party[i] = { sid = 0x2000 + i, tidx = 0x500 + i, name = 'P' .. i, hpp = 100, hp = 900, mpp = 100, mp = 100 }
+        end
+        eq(read().opening, true)   -- called past your full party
+    end)
+    packets.opening = was
+    if not ok then error(err, 0) end
 end)
 
 rawset(_G, 'AshitaCore', nil)

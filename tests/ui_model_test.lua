@@ -53,16 +53,16 @@ local copy = require('core.util').copy
 test('WHM 75 / BLM 37: every section, in order, each under its header, then UI / Log', function ()
     local view = build(whm)
     eq(view.job, 'WHM 75 / BLM 37')
-    eq(keys(view.sections, 'id'), { 'profile', 'follow', 'heal', 'revive', 'wake', 'remove', 'buff', 'recover', 'rest', 'track', 'afk', 'ui' })
+    eq(keys(view.sections, 'id'), { 'profile', 'follow', 'heal', 'revive', 'wake', 'remove', 'buff', 'recover', 'rest', 'track', 'afk', 'automation', 'ui' })
     eq(keys(view.sections, 'title'), { 'Profiles', 'Follow', 'Healing', 'Revive', 'Wake sleepers', 'Debuff removal', 'Buffs',
-        'Recovery', 'Resting', 'Tracked players', 'AFK sleep', 'UI / Log' })
+        'Recovery', 'Resting', 'Tracked players', 'AFK sleep', 'Automation', 'UI / Log' })
     eq(keys(view.sections, 'header'), { 'Profiles', 'Follow', 'Heal', 'Heal', 'Remove', 'Remove', 'Buff', 'Recover', 'Recover',
-        'Tracked', 'AFK', 'UI / Log' })
+        'Tracked', 'AFK', 'Automation', 'UI / Log' })
     local on = {}
     for i = 2, #view.sections do
         if view.sections[i].id ~= 'afk' then on[#on + 1] = view.sections[i].on end
     end
-    eq(on, { false, true, true, true, true, true, true, false })  -- Profiles, Tracked, UI / Log: no switch
+    eq(on, { false, true, true, true, true, true, true, false })  -- Profiles, Tracked, Automation, UI / Log: no switch
     eq(section(view, 'afk').on, true)
     eq({ section(view, 'profile').on, section(view, 'track').on, section(view, 'ui').on }, { nil, nil, nil })
     local cfg = settings.defaults()
@@ -98,7 +98,7 @@ test('a section with nothing to show is left out: BLM 75 has no raise, no heal t
         if a.role == 'heal' then eq(a.wakes, nil, a.name) end
     end
     local view = build(blm)
-    eq(keys(view.sections, 'id'), { 'profile', 'follow', 'heal', 'remove', 'buff', 'recover', 'rest', 'track', 'afk', 'ui' })
+    eq(keys(view.sections, 'id'), { 'profile', 'follow', 'heal', 'remove', 'buff', 'recover', 'rest', 'track', 'afk', 'automation', 'ui' })
     local rows, items = section(view, 'remove').rows, {}
     for _, r in ipairs(rows) do if r.count then items[#items + 1] = r.key end end
     eq(items, { 'Antidote', 'Eye Drops', 'Echo Drops', 'Holy Water', 'Tincture',
@@ -931,6 +931,16 @@ test('a remote setting is one of the window\'s, held to its slider\'s range', fu
        { true, 1, true, 3000, true, 12 })
     eq({ set('roll.risk', 'highest'), cfg.roll.risk, set('buff.hold_aoe', true), cfg.buff.hold_aoe, set('heal.focus', 'A') },
        { true, 'highest', true, true, true })
+    eq({ set('opener.on', true), set('ui.zone_stop', true), set('ui.queue_commands', true), set('ui.load_stopped', false) },
+       { true, true, true, true })
+    eq(build(whm, cfg).automation, { first_hit = true, zone_stop = true, queue_commands = true, load_stopped = false })
+    eq({ set('ui.locked', true), cfg.ui.locked }, { false, false })  -- the HUD stays each session's own
+    eq({ set('ui.japanese', true), set('ui.running', true) }, { false, false })
+    for _, path in ipairs({ 'opener.on', 'ui.zone_stop', 'ui.queue_commands', 'ui.load_stopped' }) do
+        eq({ set(path, 1), set(path, 'true') }, { false, false }, path)
+    end
+    local out = model.published(build(whm, cfg))
+    eq({ out.automation, out.ui }, { { first_hit = true, zone_stop = true, queue_commands = true, load_stopped = false }, nil })
     for path in pairs(model.REMOTE_SET) do  -- every one is a real setting
         local t = cfg
         for part in path:gmatch('[^.]+') do t = t[part] end
