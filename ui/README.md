@@ -85,6 +85,7 @@ Text that may contain `%` (names, `why` text) must be escaped before it's drawn:
 | `rune` | table | Rune Fencer's runes: `{ slots, runes, sets }`. `slots` is how many runes stand at once at your RUN level, main or sub (1 to 3). `runes` lists every rune you have, `{ name, label, element, resist, ailments }`, as `{ name = 'Ignis', label = 'Ignis', element = 'Fire', resist = 'Ice', ailments = 'Paralyze / Bind' }` (`label` the name as shown, `イグニス` in Japanese): what it adds to your attacks, the element it resists, the ailments it defends against. `sets` are Idle, then each ward you have (Vallation, Valiance, Pflug, Battuta, Liement): `{ key, label, shows, ward, on, ready, avail, picks }`. `on` is the set's switch: Idle's is set with `act.set('rune.idle', on)` (off, nothing keeps runes up outside a ward's set), a ward's is its row. `picks` holds a rune name (or `''`) for each of the 3 slots, though only the first `slots` count; set slot `i` with `act.set('rune.<key>_<i>', name)`. `shows` is the field of `runes` the set's picks are best named by (`'element'` for Idle and Battuta, `'resist'` for Vallation, Valiance and Liement, `'ailments'` for Pflug). A ward's set also has `ward` (its name, the row key for `act.row`), and `ready` and `avail` as a row's. Off RUN, `slots` is 0 and `runes` and `sets` are empty |
 | `maneuver` | table | Puppetmaster's maneuvers: `{ choices, picks, ready, avail }`. `choices` lists every maneuver you have, in element order, `{ name, label }`, as `{ name = 'Fire Maneuver', label = 'Fire' }`. `picks` holds a maneuver name (or `''`) for each of the 3 slots; the same one twice keeps two up. Set slot `i` with `act.set('maneuver.slot_<i>', name)`. `ready` and `avail` as a row's, for them all (they share one recast and gate: `'no pet'` without an automaton out, `'blocked by a status'` under Overload). Off PUP, `choices` is empty and `ready` and `avail` nil |
 | `rest` | table | `{ on, mp, distance }`: rest as soon as your MP falls under `mp` %, until it's full; stand when the follow target (`follow.target`, shown in Resting too) is further than `distance` yalms |
+| `opener` | table | `{ on }`: Wait for first hit. Leading a party with Trusts, automation holds all but critical healing from each engage or target switch until your first auto-attack |
 | `afk` | table | `{ minutes, asleep, left }`: AFK sleep pauses automation once no one in your party has moved and there has been no combat for `minutes` (1 to 60), and your own movement wakes it; its switch is the `'afk'` section's. `asleep` is true while it sleeps; `left` is the seconds until it would, nil while it's off, asleep or automation is stopped (it counts only while running) |
 | `track` | table | `{ target }`: your current target's name when it's a player you could track (not in your party or alliance, not tracked yet), else nil. The standard HUD and widget offer it as an Add Tracked pill, for `act.track(target)` |
 | `japanese` | bool | A Japanese client: spell, ability and item names are sent in Japanese, and the view's text is Japanese (see Language, above). Shared by every job pair: it's kept in `ui`'s file (`ui.japanese`) |
@@ -157,9 +158,9 @@ In this order. A section with rows is left out when your job has none for it (Pe
 | `'maneuver'` | Maneuvers | Pet | `view.maneuver` (a job with maneuvers only) |
 | `'recover'` | Recovery | Recover | `view.recover`, rows |
 | `'rest'` | Resting | Recover | `view.rest` |
-| `'opener'` | Wait for first hit | Trusts | its switch only |
 | `'track'` | Tracked players | Tracked | `view.track`, and the `party` and `alliance` lines with `tracked` |
 | `'afk'` | AFK sleep | AFK | `view.afk` |
+| `'automation'` | Automation | Automation | `view.opener`, and `view.ui`'s `zone_stop`, `queue_commands` and `load_stopped` |
 | `'ui'` | UI / Log | UI / Log | `view.ui`, `view.recent`, `view.japanese` |
 
 | Field | Type | What it is |
@@ -212,7 +213,7 @@ In this order. A section with rows is left out when your job has none for it (Pe
 | `act.close()` | Hide the HUD, as `act.hud(false)`; `/sk hud` shows it again. Sidekick Settings stay as they are, and a widget while `ui.widget` is on |
 | `act.settings(on)` | Show Sidekick Settings (`on` true) or hide them, as `/sk`. This session only |
 | `act.theme(key)` | Draw with another theme, a `view.themes.list[i].key`, as `/sk theme`: at once, from this frame's end, and on every character on this PC (not a setting: nothing in the settings changes). One that failed to load isn't taken. Never another session's (`act.remote` has none) |
-| `act.section(id, on)` | A section's switch: `'follow'`, `'heal'`, `'revive'`, `'wake'`, `'remove'`, `'buff'`, `'roll'`, `'song'`, `'geo'`, `'rune'`, `'pet'`, `'maneuver'`, `'recover'`, `'rest'`, `'opener'` or `'afk'` |
+| `act.section(id, on)` | A section's switch: `'follow'`, `'heal'`, `'revive'`, `'wake'`, `'remove'`, `'buff'`, `'roll'`, `'song'`, `'geo'`, `'rune'`, `'pet'`, `'maneuver'`, `'recover'`, `'rest'` or `'afk'` |
 | `act.row(key, on)` | A row on or off |
 | `act.who(name, on)` | Removal runs on this player (`on` true) or leaves them alone, Doom too. `name` is a `who` chip's `name`. Nil toggles |
 | `act.debuff(key, on, name)` | A debuff removed (`on` true) or left on: for everyone without a set of their own, or with `name`, for that player. A player's first change copies everyone's into their own set, and later changes stay there. Nil `on` toggles |
@@ -247,7 +248,7 @@ In this order. A section with rows is left out when your job has none for it (Pe
 | `'heal.regen_potency'` | 0 to 30 |
 | `'recover.mp'`, `'rest.mp'`, `'pet.heal'` | 1 to 99 |
 | `'recover.tp'`, `'recover.min_tp'`, `'heal.tp_reserve'` | 0 to 3000 |
-| `'follow.on'`, `'rest.on'`, `'afk.on'`, `'heal.reserve'`, `'heal.tp_keep.efficient'`, `'heal.tp_keep.danger'`, `'heal.tp_keep.critical'`, `'heal.tp_keep.remove'`, `'buff.hold_aoe'`, `'buff.gather'`, `'song.fast'`, `'rune.idle'` | bool |
+| `'follow.on'`, `'rest.on'`, `'opener.on'`, `'afk.on'`, `'heal.reserve'`, `'heal.tp_keep.efficient'`, `'heal.tp_keep.danger'`, `'heal.tp_keep.critical'`, `'heal.tp_keep.remove'`, `'buff.hold_aoe'`, `'buff.gather'`, `'song.fast'`, `'rune.idle'` | bool |
 | `'follow.target'` | a name from `view.follow.names`, or `''` |
 | `'roll.first'`, `'roll.second'` | a name from `view.roll.choices`, or `''` |
 | `'roll.risk'` | one of `view.roll.risks` |

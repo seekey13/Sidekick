@@ -717,7 +717,7 @@ nearest the old mockup's red and yellow, the teal, and a gray background behind 
 boxes (§7), and the controls (§8: switch, slider, segments, drop-down, button, chip, text field; and a checkbox of its own, `kit.checkbox`, the accent with a tick when on, a sunken box when off). `ui/window.lua` draws
 everything with it:
 
-- **Sidekick Settings** is the vana window. The sidebar lists a page per group of sections, Profiles and UI / Log at its foot
+- **Sidekick Settings** is the vana window. The sidebar lists a page per group of sections, Profiles, Automation and UI / Log at its foot
   under SETUP, with a teal dot (or a ring when every switch is off) where vana has an icon. Each page is a scrolling
   child, each section a heading (§9) with its switch, each setting a row: label at the left, control at the right.
   Spell and ability rows put their name, readiness and switch on one line and their pick, target chips and modifier

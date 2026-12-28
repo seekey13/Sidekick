@@ -14,7 +14,7 @@ ja.words = {
     ['Remove'] = '治療', ['Wake sleepers'] = '睡眠を起こす', ['Debuff removal'] = '弱体回復', ['Buff'] = '強化',
     ['Buffs'] = '強化', ['Rolls'] = 'ロール', ['Songs'] = '歌', ['Geomancy'] = '風水', ['Runes'] = 'ルーン',
     ['Pet'] = 'ペット', ['Maneuvers'] = 'マニューバ', ['Recover'] = 'MP・TP回復', ['Recovery'] = 'MP・TP回復',
-    ['Trusts'] = 'フェイス', ['Wait for first hit'] = '初撃を待つ',
+    ['Automation'] = '自動操作', ['Wait for first hit'] = '初撃を待つ',
     ['Resting'] = 'ヒーリング', ['Tracked'] = '追跡', ['Tracked players'] = '追跡プレイヤー', ['AFK'] = '放置',
     ['AFK sleep'] = '放置スリープ', ['UI / Log'] = 'UI / ログ', ['SETUP'] = '設定',
 
@@ -395,7 +395,7 @@ ja.words = {
     ['Pixels: the time on each buff\'s icon, and the count of those past the bar\'s end (+N).'] =
         'ピクセル: 各強化アイコンの残り時間と、バーに収まらない分の数（+N）の文字。',
     ['HUD - Alliance / Tracked'] = 'HUD - アライアンス/追跡',
-    ['LOG'] = 'ログ', ['CLIENT'] = 'クライアント', ['AUTOMATION'] = '自動操作', ['Nothing sent yet.'] = 'まだ何も送っていません。',
+    ['LOG'] = 'ログ', ['CLIENT'] = 'クライアント', ['Nothing sent yet.'] = 'まだ何も送っていません。',
     ['%ds'] = '%d秒',
     ['HP bar width'] = 'HPバーの幅', ['HP bar height'] = 'HPバーの高さ', ['MP bar width'] = 'MPバーの幅',
     ['MP bar height'] = 'MPバーの高さ', ['TP bar width'] = 'TPバーの幅', ['TP bar height'] = 'TPバーの高さ',

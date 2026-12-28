@@ -38,7 +38,7 @@ local util = require('core.util')
 local model = {}
 
 -- Settings sections in order, each under its `header` (headers in the order their first section comes). 'profile',
--- 'track' and 'ui' have no switch; every other is switched by cfg[id].on, and one with roles has rows. Wake and the
+-- 'track', 'automation' and 'ui' have no switch; every other is switched by cfg[id].on, and one with roles has rows. Wake and the
 -- job sections (Rolls, Songs, Geomancy, Runes, Maneuvers) show only when there's something for them (model.build's
 -- `has`, and a job module's `view`); a section with roles, only while it has rows. A job module's section goes
 -- in before the one it names (core/jobs.lua).
@@ -53,9 +53,9 @@ model.SECTIONS = {
     { id = 'pet', title = 'Pet', roles = { 'pet_heal', 'pet_remove', 'pet_send' }, header = 'Pet' },
     { id = 'recover', title = 'Recovery', roles = { 'recover' }, header = 'Recover' },
     { id = 'rest', title = 'Resting', header = 'Recover' },
-    { id = 'opener', title = 'Wait for first hit', header = 'Trusts' },
     { id = 'track', title = 'Tracked players', header = 'Tracked', switch = false },
     { id = 'afk', title = 'AFK sleep', header = 'AFK' },
+    { id = 'automation', title = 'Automation', header = 'Automation', switch = false },
     { id = 'ui', title = 'UI / Log', header = 'UI / Log', switch = false },
 }
 for _, spec in job_modules.each('ui') do
@@ -851,6 +851,7 @@ function model.build(g, cat, cfg, status, names)
         pet_at_t = sends and cfg.pet.at_t == true or nil, pet_sends = sends,  -- send it at <t> while engaged
         follow = { on = cfg.follow.on, target = cfg.follow.target, distance = cfg.follow.distance, names = focus_names },
         rest = { on = cfg.rest.on, mp = cfg.rest.mp, distance = cfg.rest.distance },
+        opener = { on = cfg.opener.on },
         afk = { minutes = cfg.afk.minutes, asleep = g.afk == true, left = g.afk_in },
         buff = { hold_aoe = cfg.buff.hold_aoe, gather = cfg.buff.gather, one_shadow = cfg.buff.one_shadow, shadows = shadows },
         -- Your target, by name, when it's a player who could be tracked: not in the party, not tracked yet.
@@ -918,7 +919,7 @@ end
 -- HUD's (its labels and sizes) and the views it shows of others itself,
 -- with the view's `version`, VIEW: raise it when a field the window draws changes,
 -- so a session still running older code isn't drawn from a view it can't read.
-model.VIEW = 16
+model.VIEW = 17
 function model.published(view)
     local out = util.shallow_copy(view)
     out.pointer, out.others, out.ui, out.remote, out.sessions, out.themes = nil, nil, nil, nil, nil, nil
@@ -960,6 +961,7 @@ model.REMOTE_SET = {
     ['pet.heal'] = { 1, 99 }, ['pet.at_t'] = 'bool',
     ['follow.on'] = 'bool', ['follow.target'] = 'name', ['follow.distance'] = { 1, 15 },
     ['rest.on'] = 'bool', ['rest.mp'] = { 1, 99 }, ['rest.distance'] = { 1, 15 },
+    ['opener.on'] = 'bool',
     ['afk.on'] = 'bool', ['afk.minutes'] = { afk.MIN, afk.MAX },
     ['buff.hold_aoe'] = 'bool', ['buff.gather'] = 'bool', ['buff.one_shadow'] = 'bool',
 }
@@ -1107,7 +1109,7 @@ function model.actions(cfg, status, changed, tracking, send, theme)
     -- Sidekick.lua (core/themes.lua), not in the settings.
     function act.theme(key) if theme then theme(key) end end
     -- id: a section with a switch: 'follow' | 'heal' | 'revive' | 'wake' | 'remove' | 'buff' | 'roll' | 'song' | 'geo'
-    -- | 'rune' | 'pet' | 'maneuver' | 'recover' | 'rest' | 'opener' | 'afk'
+    -- | 'rune' | 'pet' | 'maneuver' | 'recover' | 'rest' | 'afk'
     act.section = saving(function (id, on) cfg[id].on = on end)
     act.row = saving(function (key, on) saved_row(cfg, key, on).on = on end)
     -- The debuffs left on for `name`: that player's own set, made from everyone's the

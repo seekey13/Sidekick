@@ -955,7 +955,7 @@ local SIDE_W, PAGE_W, WIN_H, MARGIN = 160, 390, 580, 6  -- unscaled, as every si
 local TITLE_H, HEAD_H, ROW_H, NAV_H, CHIP_LINE = 44, 28, 30, 28, 26
 local LEFT, PAD, GUTTER = 24, 18, 12
 local SLIDER_W, PICK_W, ROLL_W, RUNE_W, MANEUVER_W, SONG_W, CHIP_W = 180, 220, 286, 168, 90, 248, 30
-local FOOT = { Profiles = true, ['UI / Log'] = true }  -- set apart at the foot of the list of pages
+local FOOT = { Profiles = true, Automation = true, ['UI / Log'] = true }  -- set apart at the foot of the list of pages
 
 --[[ pg: where a page's rows go, from top to bottom: { dl, x, w, y (the next row's top), lx (where labels start),
      right (where controls end), alpha (0.55 under a section switched off) }. ]]--
@@ -1719,17 +1719,6 @@ local function draw_ui(view, pg)
         'The most choices a drop-down or the widget\'s profile menu shows at once; scroll for the rest. Lower it on a '
         .. 'small screen.', nil,
         kit.LIST_ROWS)
-    subheader(pg, 'AUTOMATION')
-    switch(pg, 'After zone stop', 'ui.zone_stop', view.ui.zone_stop == true,
-        'Stop automation each time you zone, logging in and out too: it stays stopped in the new zone until you start '
-        .. 'it.')
-    switch(pg, 'Queue my commands', 'ui.queue_commands', view.ui.queue_commands == true,
-        'While automation runs, your own /ja, /ma, /ws, /ra and /item (typed, a macro, or Multisend) wait for '
-        .. 'Sidekick\'s cast to land and go first, instead of failing. One at a time: a newer one replaces it. Shown on '
-        .. 'your HUD card till it goes; dropped after 10 s. Off: they go straight to the game.')
-    switch(pg, 'Always load stopped', 'ui.load_stopped', view.ui.load_stopped ~= false,
-        'Start stopped each time Sidekick loads. Off: automation comes back as it was when Sidekick last ran, running '
-        .. 'or stopped.')
     subheader(pg, 'LOG')
     draw_recent(view, pg)
     subheader(pg, 'CLIENT')
@@ -2170,9 +2159,6 @@ local SWITCH_HELP = {
     maneuver = 'Keep the maneuvers picked up on you while your automaton is out (none under Overload).',
     recover = 'Get MP and TP back with the rows that are on.',
     rest = 'Rest for MP out of combat once it falls under a line; stand at full MP, or when the leader leaves.',
-    opener = 'Leading a party with Trusts, hold everything but critical healing each time you engage or switch target, '
-        .. 'until your first auto-attack there, hit or miss: Trusts wait for it, and actions put it off. Turn it off to '
-        .. 'fight without swinging (at range).',
     afk = 'While running, pause automation once no one in your party has moved and there has been no combat for '
         .. 'a while; your own movement wakes it (a pull doesn\'t), and so does the leader leaving with Follow on. '
         .. 'Nothing is stopped or saved.',
@@ -2183,6 +2169,26 @@ local BODIES = {
     roll = draw_rolls, song = draw_songs, geo = draw_geo, rune = draw_runes, maneuver = draw_maneuvers,
     pet = draw_pet_settings, rest = draw_rest, afk = draw_afk, track = draw_track, ui = draw_ui, profile = draw_profiles,
 }
+
+-- Another session's shows only its Wait for first hit, kept with its job pair: the rest are this PC's, in `ui`, which it
+-- doesn't send.
+function BODIES.automation(view, pg)
+    switch(pg, 'Wait for first hit', 'opener.on', view.opener.on,
+        'Leading a party with Trusts, hold everything but critical healing each time you engage or switch target, '
+        .. 'until your first auto-attack there, hit or miss: Trusts wait for it, and actions put it off. Turn it off to '
+        .. 'fight without swinging (at range).')
+    if view.session then return end
+    switch(pg, 'After zone stop', 'ui.zone_stop', view.ui.zone_stop == true,
+        'Stop automation each time you zone, logging in and out too: it stays stopped in the new zone until you start '
+        .. 'it.')
+    switch(pg, 'Queue my commands', 'ui.queue_commands', view.ui.queue_commands == true,
+        'While automation runs, your own /ja, /ma, /ws, /ra and /item (typed, a macro, or Multisend) wait for '
+        .. 'Sidekick\'s cast to land and go first, instead of failing. One at a time: a newer one replaces it. Shown on '
+        .. 'your HUD card till it goes; dropped after 10 s. Off: they go straight to the game.')
+    switch(pg, 'Always load stopped', 'ui.load_stopped', view.ui.load_stopped ~= false,
+        'Start stopped each time Sidekick loads. Off: automation comes back as it was when Sidekick last ran, running '
+        .. 'or stopped.')
+end
 
 -- A section's heading: a chevron and its title (a click folds it), a line, its switch at the end. Returns folded.
 local function heading(pane, pg, s)
@@ -2210,8 +2216,8 @@ local function heading(pane, pg, s)
     return folded
 end
 
--- Its heading (none when the page says it already: Profiles, UI / Log), its settings, then its rows; switched off,
--- they're drawn faded, still settable.
+-- Its heading (none when the page says it already: Profiles, Automation, UI / Log), its settings, then its rows;
+-- switched off, they're drawn faded, still settable.
 local function draw_section(view, pane, pg, s, page)
     if not (s.on == nil and s.title == page) and heading(pane, pg, s) then return end
     pg.alpha = s.on == false and 0.55 or 1
@@ -2276,7 +2282,7 @@ local function nav_item(pane, page, x, y, w, tag)
 end
 
 -- Whose settings these are (Sidekick Settings, or the session's name), its job and whether it runs; then its pages, and
--- Profiles and UI / Log at the foot.
+-- Profiles, Automation and UI / Log at the foot.
 local function draw_sidebar(view, pane, pages, name, x, y, w, h)
     local dl, pad = imgui.GetWindowDrawList(), S(PAD)
     local st = view.status

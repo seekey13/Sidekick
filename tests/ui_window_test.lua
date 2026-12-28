@@ -990,11 +990,11 @@ test('your queued command (Queue my commands) shows at your card in teal and in 
     eq(tipped('Queued: Provoke (8s)'), true)
 end)
 
-test('UI / Log: Queue my commands is off by default and switches on', function ()
+test('Automation: Queue my commands is off by default and switches on', function ()
     open_settings()
     local cfg, st = settings.defaults(), status()
     eq(cfg.ui.queue_commands, false)
-    eq(render(cfg, st, on('UI / Log', { ['Queue my commands##sk_ui_queue_commands'] = true })), 1)
+    eq(render(cfg, st, on('Automation', { ['Queue my commands##sk_ui_queue_commands'] = true })), 1)
     eq(cfg.ui.queue_commands, true)
 end)
 
@@ -1841,14 +1841,14 @@ test('Sidekick Settings is one fixed width, the same for every job', function ()
     eq(frame.window_size, size)
 end)
 
-test('a page for each group of sections, in order, Profiles and UI / Log at the foot; one with every switch off a ring', function ()
+test('a page for each group of sections, in order, Profiles, Automation and UI / Log at the foot; one with every switch off a ring', function ()
     local cfg = settings.defaults()
     cfg.buff.on = false
-    eq(pages(cfg), { 'Follow', 'Heal', 'Remove', 'Buff', 'Recover', 'Trusts', 'Tracked', 'AFK', 'Profiles', 'UI / Log' })
-    eq(#calls('AddCircle'), 3)  -- Follow, Buff and Trusts: all off
+    eq(pages(cfg), { 'Follow', 'Heal', 'Remove', 'Buff', 'Recover', 'Tracked', 'AFK', 'Profiles', 'Automation', 'UI / Log' })
+    eq(#calls('AddCircle'), 2)  -- Follow and Buff: all off
     eq(pages(settings.defaults(), fake.catalog(18, 75, nil, 0, { 'Repair', 'Deploy' })),  -- PUP
-        { 'Follow', 'Remove', 'Pet', 'Recover', 'Trusts', 'Tracked', 'AFK', 'Profiles', 'UI / Log' })
-    eq(#calls('AddCircle'), 3)  -- Follow, Recover and Trusts
+        { 'Follow', 'Remove', 'Pet', 'Recover', 'Tracked', 'AFK', 'Profiles', 'Automation', 'UI / Log' })
+    eq(#calls('AddCircle'), 2)  -- Follow and Recover
 end)
 
 test('a click on a page shows it; a click on a section\'s title folds it, and again unfolds it', function ()
@@ -2536,6 +2536,17 @@ test('Classic: Idle Runes has its checkbox, as each ward, ticked as rune.idle is
     eq({ err, err2, ward, off, cfg.rune.idle }, { nil, nil, true, false, true })
 end)
 
+test('Classic: right-click Start/Stop has Wait for first hit', function ()
+    local classic = themes.get('classic')
+    local was_shown = settings_shown
+    local cfg, st = settings.defaults(), status({ settings = true })
+    handlers.BeginPopupContextItem = function (id) return id == '##sk_run_menu' end
+    local err = draw(classic.ui, cfg, st, { ['Wait for first hit##sk_opener'] = true }, model.build(snap(), cat, cfg, st, NAMES))
+    handlers.BeginPopupContextItem = nil
+    render(settings.defaults(), status({ settings = was_shown }))
+    eq({ err, cfg.opener.on }, { nil, true })
+end)
+
 test('Classic: Resource Recovery aims Devotion, Lowest MP for no one in particular, only for a job with it', function ()
     local classic = themes.get('classic')
     local was_shown = settings_shown
@@ -3036,16 +3047,31 @@ test('UI / Log: Drop-down rows sets how many choices a drop-down shows, held to 
     eq({ rows(nil), rows(4), rows(500), rows(1), rows('what') }, { 8, 4, 30, 3, 8 })
 end)
 
-test('UI / Log: After zone stop (off by default) and Always load stopped (on) switch, each its own', function ()
+test('Automation: Wait for first hit is off by default and switches on; another session\'s page has it alone', function ()
+    open_settings()
+    local cfg, st = settings.defaults(), status()
+    eq(cfg.opener.on, false)
+    eq(render(cfg, st, on('Automation', { ['Wait for first hit##sk_opener_on'] = true })), 1)
+    eq(cfg.opener.on, true)
+    eq(drew('After zone stop'), true)
+    local view = model.build(snap(), cat, cfg, st, NAMES)
+    view.session = 'Alt'
+    render(cfg, st, on('Automation'), view)
+    eq({ drew('Wait for first hit'), drew('After zone stop') }, { true, false })
+    render(cfg, st, on('UI / Log'))
+    eq(drew('After zone stop'), false)
+end)
+
+test('Automation: After zone stop (off by default) and Always load stopped (on) switch, each its own', function ()
     open_settings()
     local cfg, st = settings.defaults(), status()
     eq({ cfg.ui.zone_stop, cfg.ui.load_stopped }, { false, true })
-    eq(render(cfg, st, on('UI / Log', { ['After zone stop##sk_ui_zone_stop'] = true })), 1)
+    eq(render(cfg, st, on('Automation', { ['After zone stop##sk_ui_zone_stop'] = true })), 1)
     eq({ cfg.ui.zone_stop, cfg.ui.load_stopped }, { true, true })
-    eq(render(cfg, st, on('UI / Log', { ['Always load stopped##sk_ui_load_stopped'] = true })), 1)
+    eq(render(cfg, st, on('Automation', { ['Always load stopped##sk_ui_load_stopped'] = true })), 1)
     eq({ cfg.ui.zone_stop, cfg.ui.load_stopped, st.running }, { true, false, false })  -- neither starts or stops it
     cfg.ui.load_stopped = nil  -- a file from before it: on
-    render(cfg, st, on('UI / Log', { ['Always load stopped##sk_ui_load_stopped'] = true }))
+    render(cfg, st, on('Automation', { ['Always load stopped##sk_ui_load_stopped'] = true }))
     eq(cfg.ui.load_stopped, false)
 end)
 

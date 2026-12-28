@@ -24,7 +24,7 @@ Sidekick v3 is a ground-up rewrite of Sidekick v2. Instead of hand-written job f
 - **Recovery**: MP and TP through Convert, Devotion, Aspir, Chivalry, Meditate, resting and more.
 - **Pet care**: Repair, Spirit Link, Reward, sending your pet in (at the battle target, or at your own target while engaged), and auto-equipping oils and pet food.
 - **Queue my commands** (opt-in): your own `/ja`, `/ma`, `/ws`, `/ra` and `/item` wait for Sidekick's cast to land and then go first, instead of failing while it casts.
-- **Wait for first hit** (off by default): when you lead a party with Trusts, holds everything but critical healing after you engage or switch target, until your first auto-attack there, so your Trusts join in sooner.
+- **Wait for first hit** (off by default; Sidekick Settings, Automation, or right-click Start/Stop in Classic): when you lead a party with Trusts, holds everything but critical healing after you engage or switch target, until your first auto-attack there, so your Trusts join in sooner.
 - **Follow, rest and AFK sleep**: follows a leader, rests when MP runs low, and pauses itself if the party goes quiet.
 - **Alliance and tracked players**: looks after all three parties, plus players outside your alliance.
 - **Multiboxing**: every Sidekick session on one PC sees the others (your alts) and can start, stop and configure them.
@@ -37,7 +37,7 @@ Sidekick v3 is a ground-up rewrite of Sidekick v2. Instead of hand-written job f
 2. In game: `/addon load sidekick`
 3. Configure with `/sk`, open the HUD with `/sk hud`, and press run on your card (or `/sk start`).
 
-Automation starts **off** after a load; turn off **Always load stopped** (Sidekick Settings, UI / Log) to have it come back as you left it, running or stopped. **After zone stop** there stops it each time you zone, and keeps it off when you log in. Healing, removal, waking, raising, recovery and pet care are on by default; buffs, items, following and resting are opt-in. Following, once on, works with automation stopped too, and stays on through a load: it follows again at once.
+Automation starts **off** after a load; turn off **Always load stopped** (Sidekick Settings, Automation) to have it come back as you left it, running or stopped. **After zone stop** there stops it each time you zone, and keeps it off when you log in. Healing, removal, waking, raising, recovery and pet care are on by default; buffs, items, following and resting are opt-in. Following, once on, works with automation stopped too, and stays on through a load: it follows again at once.
 
 > [!NOTE]
 > v3 replaces Sidekick v2: both answer `/sk` and `/sidekick`, so don't load them together. Installing over v2? Delete its folder first (v2's `lib/` would otherwise stay behind). v2's settings in `config/addons/sidekick/` are left as they are and never read.
@@ -81,7 +81,7 @@ A theme is a single `.lua` file in `ui/`; see [ui/README.md](ui/README.md) to bu
 
 ### Queue my commands
 
-**Off by default**: turn it on under Sidekick Settings, **UI / Log**, Automation (Classic: right-click Start/Stop). Off, your commands go straight to the game.
+**Off by default**: turn it on under Sidekick Settings, **Automation** (Classic: right-click Start/Stop). Off, your commands go straight to the game.
 
 With it on, while automation runs, an action command of your own (`/ja`, `/jobability`, `/pet`, `/ma`, `/magic`, `/song`, `/nin`, `/ws`, `/weaponskill`, `/ra`, `/shoot`, `/throw`, `/item`) fits into Sidekick's turns instead of failing while it casts. It works the same typed, from a macro, or sent by Multisend from another client:
 
