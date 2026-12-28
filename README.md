@@ -24,7 +24,7 @@ Sidekick v3 is a ground-up rewrite of Sidekick v2. Instead of hand-written job f
 - **Recovery**: MP and TP through Convert, Devotion, Aspir, Chivalry, Meditate, resting and more.
 - **Pet care**: Repair, Spirit Link, Reward, sending your pet in (at the battle target, or at your own target while engaged), and auto-equipping oils and pet food.
 - **Queue my commands** (opt-in): your own `/ja`, `/ma`, `/ws`, `/ra` and `/item` wait for Sidekick's cast to land and then go first, instead of failing while it casts.
-- **Wait for first hit** (off by default; Sidekick Settings, Automation, or right-click Start/Stop in Classic): when you lead a party with Trusts, holds everything but critical healing after you engage or switch target, until your first auto-attack there, so your Trusts join in sooner.
+- **Wait for first hit** (off by default; Sidekick Settings, Automation, or right-click Start/Stop in Classic): when you lead a party with Trusts, holds everything but critical healing and removing Doom (or your own Bind) after you engage or switch target, until your first auto-attack there, so your Trusts join in sooner.
 - **Follow, rest and AFK sleep**: follows a leader, rests when MP runs low, and pauses itself if the party goes quiet.
 - **Alliance and tracked players**: looks after all three parties, plus players outside your alliance.
 - **Multiboxing**: every Sidekick session on one PC sees the others (your alts) and can start, stop and configure them.

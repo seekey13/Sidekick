@@ -722,6 +722,31 @@ test('opening: a switch resets it as your client asks, before the server says; o
     eq(packets.opening(), false)
 end)
 
+test('opening: disengaging ends it, and the same mob engaged again starts it as your client asks', function ()
+    target(MOB, 35); swing(ME, MOB, 36)
+    ask(0x04, MOB, 37)
+    eq({ packets.opening() }, { false, nil })
+    ask(ATTACK, MOB, 38)
+    eq({ packets.opening() }, { true, MOB })
+    ask(0x04, MOB, 39)
+    eq({ packets.opening() }, { false, nil })
+end)
+
+test('opening: packets cut short change nothing; a swing at another mob counts only past 2 s', function ()
+    target(MOB, 35)
+    packets.sent({ id = 0x01A, data = bytes(0, 4) .. bytes(OTHER, 4) }, 35)
+    packets.handle({ id = 0x058, data = bytes(0, 8) }, ctx(), 35)
+    local e = raw_action(ME, 1, 0, { { MOB, { { 15, 0 } } } })
+    for _, n in ipairs({ 0, 8, 18, 22 }) do
+        packets.handle({ id = e.id, data = e.data:sub(1, n) }, ctx(), 35)
+    end
+    eq({ packets.opening() }, { true, MOB })
+    swing(ME, OTHER, 37)
+    eq({ packets.opening() }, { true, MOB })
+    swing(ME, OTHER, 37.1)
+    eq({ packets.opening() }, { false, OTHER })
+end)
+
 test('opening: an /assist, or a switch refused, ends by your swings at the mob you never left', function ()
     target(MOB, 40); swing(ME, MOB, 41)
     target(OTHER, 50)

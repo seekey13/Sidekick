@@ -866,6 +866,12 @@ test('opening: engaged with no swing yet, leading your party (or in none), with 
         eq(read().opening, false)  -- another now at its index
         waiting, world.party[2] = true, nil
         eq(read().opening, false)  -- no trust
+        world.party[7] = { sid = TRUST, tidx = 0x700, name = 'Kupipi', hpp = 100, hp = 900, mpp = 100, mp = 100 }
+        eq(read().opening, false)  -- another party's: there's room in yours
+        for i = 2, 6 do
+            world.party[i] = { sid = 0x2000 + i, tidx = 0x500 + i, name = 'P' .. i, hpp = 100, hp = 900, mpp = 100, mp = 100 }
+        end
+        eq(read().opening, true)   -- called past your full party
     end)
     packets.opening = was
     if not ok then error(err, 0) end

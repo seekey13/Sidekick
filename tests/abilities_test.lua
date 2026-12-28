@@ -122,6 +122,15 @@ test('Mana Wall: not for a member\'s critical HP, not in danger only, not out of
     eq(fake.decide(hurt(20), blm, cfg):match('^/ma "Cure'), '/ma "Cure')
 end)
 
+test('Mana Wall: still goes while your first swing is waited for', function ()
+    local blm = fake.catalog(BLM, 75, NIN, 37, { 'Mana Wall' })
+    local cfg = settings.defaults()
+    cfg.opener.on = true
+    local g = hurt(20)
+    g.opening = true
+    eq(fake.decide(g, blm, cfg), '/ja "Mana Wall" <me>')
+end)
+
 -- Divine Caress ------------------------------------------------------------------------
 
 local whm = fake.catalog(WHM, 75, BLM, 37, { 'Divine Caress' })

@@ -1515,7 +1515,7 @@ local function run_menu(c)
         .. 'One at a time; dropped after 10 s.')
     changed, on = check('Wait for first hit##sk_opener', a.first_hit)
     if changed then c.act.set('opener.on', on) end
-    tip('Leading a party with Trusts, holds everything but\ncritical healing each time you engage or switch\ntarget, until your first auto-attack there (hit or\nmiss), which Trusts wait for.')
+    tip('Leading a party with Trusts, holds everything but\ncritical healing and removing Doom or your own Bind\neach time you engage or switch target, until your\nfirst auto-attack there (hit or miss), which Trusts\nwait for.')
     end_popup()
 end
 

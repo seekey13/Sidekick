@@ -746,7 +746,8 @@ local function read_pet(em, player, me, jobs, units, tracks, now)
 end
 
 -- Whether your trusts wait for your first swing at the target you're engaged on. Party 1 is always yours; its leader
--- reads 0 in no party. `trusts`: you see one in your party, or in the alliance (one called past a full party).
+-- reads 0 in no party. `trusts`: you see one in your party, or in the alliance's other slots while your party is full (one
+-- called past it); with room in yours, one there is another party's.
 -- With your target dead and you still engaged, too: the server moves you to the next mob (auto-target) only at its next
 -- attack round, which any action of yours puts off. A mob's entity index is its id's low 12 bits.
 local function opening(em, party, me, trusts)
@@ -770,13 +771,14 @@ function game.read(now, idle)
     local jobs = jobs_of(player)
 
     local units, allied, tracks, listed, timed = {}, {}, {}, {}, {}
-    local trusts = false
+    local trusts, mine = false, 0  -- `mine`: how many are in your own party (slots 0-5)
     local trust_allied = false  -- a trust in slots 6-17, or one there whose id isn't read yet (battle_target)
     for i = 0, 17 do
         if party:GetMemberIsActive(i) == 1 then
             local u = member(party, player, em, i, zone, now)
             listed[u.sid] = true
-            trusts = trusts or u.sid >= TRUST
+            if i < 6 then mine = mine + 1 end
+            trusts = trusts or u.sid >= TRUST and (i < 6 or mine == 6)
             if i > 5 and (u.sid >= TRUST or u.sid == 0) then trust_allied = true end
             if u.kind == 'trust' or u.kind == 'alliance' then tracks[u.sid] = true end  -- statuses from packets
             if u.kind == 'party' then timed[u.sid] = true end  -- statuses from the client, timed from packets

@@ -600,7 +600,7 @@ test('the gates are laid on a copy of the snapshot for the decision: the snapsho
     eq(rawget(g, 'gates'), nil)
 end)
 
-test('Wait for first hit: only critical healing until your first swing, and only with it on', function ()
+test('Wait for first hit: only what can\'t wait until your first swing, and only with it on', function ()
     local function at(hpp, over)
         local g = snap({ { name = 'A', hpp = hpp } }, over)
         g.opening = true
@@ -625,4 +625,23 @@ test('Wait for first hit: only critical healing until your first swing, and only
     g.units[2].dist = 12
     eq({ decide(g, cfg) }, { nil, wait })
     eq(engine.free(g, cat, cfg, {}).command, '/follow <p1>')
+end)
+
+test('Wait for first hit: Doom on anyone and your own Bind are still removed, nothing else', function ()
+    local BIND, DOOM, CURSE = 11, 15, 9
+    local cfg, wait = settings.defaults(), 'waiting for your first hit'
+    cfg.opener.on = true
+    local function at(mine, theirs)
+        local g = with(snap({ { name = 'A' } }), mine)
+        for _, id in ipairs(theirs) do g.units[2].buffs[id] = true end
+        g.opening = true
+        return g
+    end
+    eq(decide(at({}, { DOOM }), cfg), '/ma "Cursna" 101')
+    eq(decide(at({ DOOM }, {}), cfg), '/ma "Cursna" 1')
+    eq(decide(at({ BIND }, {}), cfg), '/ma "Erase" 1')
+    eq({ decide(at({}, { BIND }), cfg) }, { nil, wait })
+    eq({ decide(at({ 128 }, { CURSE }), cfg) }, { nil, wait })  -- Burn, Curse
+    cfg.remove.off.A = true
+    eq({ decide(at({}, { DOOM }), cfg) }, { nil, wait })        -- left alone, as ever
 end)

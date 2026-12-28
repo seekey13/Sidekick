@@ -2174,8 +2174,9 @@ local BODIES = {
 function BODIES.automation(view, pg)
     local a = view.automation
     switch(pg, 'Wait for first hit', 'opener.on', a.first_hit,
-        'Leading a party with Trusts, hold everything but critical healing each time you engage or switch target, '
-        .. 'until your first auto-attack there, hit or miss: Trusts wait for it, and actions put it off. Turn it off to '
+        'Leading a party with Trusts, hold everything but critical healing and removing Doom or your own Bind each '
+        .. 'time you engage or switch target, until your first auto-attack there, hit or miss: Trusts wait for it, and '
+        .. 'actions put it off. Turn it off to '
         .. 'fight without swinging (at range).')
     switch(pg, 'After zone stop', 'ui.zone_stop', a.zone_stop,
         'Stop automation each time you zone, logging in and out too: it stays stopped in the new zone until you start '

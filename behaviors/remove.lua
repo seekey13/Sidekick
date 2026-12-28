@@ -18,6 +18,8 @@
     first by the engine as a buff's modifiers are; never for someone Doomed, whose Cursna
     can't wait for it. A remover that costs TP (Healing Waltz) leaves heal.tp_reserve while
     its chip is on (can.spare_tp), and is named in mem.tp_held when that alone holds it back.
+    While your first swing is waited for (g.opening, core/engine.lua) only Doom, on anyone, and your own Bind, which can
+    keep you from that swing, are cleared, with no Divine Caress first.
 ]]--
 
 local can = require('core.can')
@@ -27,7 +29,7 @@ local status = require('core.status')
 
 local ESUNA_RADIUS = 10  -- yalms around you
 local ITEM_WAIT = 4      -- seconds, as v2's item cooldown
-local DOOM, SILENCE = status.DOOM, 6
+local BIND, DOOM, SILENCE = status.BIND, status.DOOM, 6
 
 -- Removal runs on a unit until they're switched off, by name as healing's skips:
 -- it follows them from slot to slot.
@@ -57,9 +59,11 @@ end
 
 -- Whether `a` clears something on `u` that's to be removed. Esuna clears on those
 -- near you only what you have too (server esuna.lua), so it's for those alone.
-local function clears(a, u, skip, me)
+-- `opening`: only what can't wait for your first swing counts.
+local function clears(a, u, skip, me, opening)
     for _, id in ipairs(a.removes) do
-        if wanted(a, id, u, skip) and not (a.shared and not me.buffs[id]) then return true end
+        local now = not opening or id == DOOM or id == BIND and u.kind == 'self'
+        if now and wanted(a, id, u, skip) and not (a.shared and not me.buffs[id]) then return true end
     end
     return false
 end
@@ -100,7 +104,7 @@ end
 
 return function (g, cat, cfg, mem)
     local rm = cfg.remove or {}
-    local mods = settings.enabled(cat, cfg, 'remove_mod')
+    local mods = g.opening and {} or settings.enabled(cat, cfg, 'remove_mod')
     local removers, worths = settings.enabled(cat, cfg, 'remove'), {}
     local mine = skip_of(rm, g.me)
     for _, a in ipairs(removers) do worths[a] = a.kind == 'item' and worth(a, g.me, mine) or 0 end
@@ -116,7 +120,7 @@ return function (g, cat, cfg, mem)
         if u.alive and u.in_zone and served(rm, u) then
             local skip = skip_of(rm, u)
             for _, a in ipairs(removers) do
-                if clears(a, u, skip, g.me) and not (unanswered and a.kind == 'item') and can.use(a, g) then
+                if clears(a, u, skip, g.me, g.opening) and not (unanswered and a.kind == 'item') and can.use(a, g) then
                     local intent
                     if can.self_only(a) then
                         if u.kind == 'self' and a.area == 0 then

@@ -12,7 +12,8 @@
     The first intent wins. A behavior returning { hold = true } (a cure nearly off
     recast) lets only the `quick` behaviors after it run until the cure goes out.
     With Wait for first hit on (cfg.opener), leading Trusts and engaged on a target you haven't swung at yet (g.opening),
-    only critical healing and a commanded roll run: anything else would put off the swing your Trusts wait for.
+    only critical healing, removing Doom or your own Bind, and a commanded roll run: anything else would put off the
+    swing your Trusts wait for.
     While you rest only resting runs; while you're Invisible, which any action
     breaks, only the `invisible` behaviors, each narrowing itself.
 
@@ -48,13 +49,13 @@ local engine = {}
 -- a pause and a mount, and while automation is stopped (engine.free); `shown`
 -- the name its intents go by (the HUD's 'Buff:', the log), when not its own;
 -- `invisible` ones still run while you're Invisible (each narrows itself then);
--- `opener` ones, as `manual` ones, while your first swing is waited for (each narrows itself to what's critical).
+-- `opener` ones, as `manual` ones, while your first swing is waited for (each narrows itself to what can't wait).
 engine.BEHAVIORS = {
     -- Light Arts: ahead of healing, which is cheaper under it, but for a critical member (behaviors/buff.lua).
     { name = 'first', run = buff.first, setting = 'buff', shown = 'buff', invisible = true },
     { name = 'heal', run = heal.urgent, invisible = true, opener = true },
     -- Removal: after critical and danger healing, ahead of efficient healing.
-    { name = 'remove', run = require('behaviors.remove'), quick = true },
+    { name = 'remove', run = require('behaviors.remove'), quick = true, opener = true },
     { name = 'heal_efficient', run = heal.efficient, setting = 'heal', shown = 'heal' },
     { name = 'wake', run = require('behaviors.wake'), quick = true },
     { name = 'recover', run = require('behaviors.recover') },
@@ -159,7 +160,7 @@ local function decide(g, cat, cfg, mem, only_free)
         end
     end
     local opening = not only_free and cfg.opener.on and g.opening == true
-    g.opening = opening  -- as the behaviors see it: only with the setting on (behaviors/heal.lua)
+    g.opening = opening  -- as the behaviors see it: only with the setting on (behaviors/heal.lua, remove.lua)
     local holding, invisible = false, g.me.buffs[status.INVISIBLE]
     for _, b in ipairs(engine.BEHAVIORS) do
         if (b.free or not only_free and not mounted and (not pause or b.manual))

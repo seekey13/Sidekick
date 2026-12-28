@@ -49,6 +49,19 @@ test('a profile never holds the profiles, the HUD, the language, following, the 
     eq(cfg.recover.target, 'Mage')
 end)
 
+test('Wait for first hit is no profile\'s: a load leaves it, one saved before it or holding it too', function ()
+    local cfg = cfg_with(function (c) c.opener.on = true end)
+    profiles.save_as(cfg, 'New')
+    eq(cfg.profiles.New.opener, nil)
+    cfg.profiles.Old, cfg.profiles.Holding = { recover = { mp = 50 } }, { opener = { on = false } }
+    for _, name in ipairs({ 'Old', 'Holding', 'New' }) do
+        profiles.load(cfg, name)
+        eq(cfg.opener.on, true, name)
+    end
+    profiles.load_default(cfg)
+    eq(cfg.opener.on, true)
+end)
+
 test('loading from Default parks the working copy; Default brings it back, and loads keep what is kept', function ()
     local cfg = cfg_with(function (c) c.heal.danger = 40; c.rows.Cure = { on = false } end)
     profiles.save_as(cfg, 'Dynamis')

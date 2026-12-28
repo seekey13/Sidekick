@@ -117,10 +117,11 @@ ja.words = {
     ['px'] = 'px', ['%'] = '%', ['y'] = 'y', ['s'] = '秒', ['m'] = '分',
 
     -- each section's switch
-    ['Leading a party with Trusts, hold everything but critical healing each time you engage or switch target, '
-        .. 'until your first auto-attack there, hit or miss: Trusts wait for it, and actions put it off. Turn it off to '
+    ['Leading a party with Trusts, hold everything but critical healing and removing Doom or your own Bind each '
+        .. 'time you engage or switch target, until your first auto-attack there, hit or miss: Trusts wait for it, and '
+        .. 'actions put it off. Turn it off to '
         .. 'fight without swinging (at range).'] =
-        'フェイスのいるパーティのリーダーのとき、敵に抜刀するかターゲットを変えるたび、最初のオートアタック（ミスも可）まで瀕死回復以外を控えます。'
+        'フェイスのいるパーティのリーダーのとき、敵に抜刀するかターゲットを変えるたび、最初のオートアタック（ミスも可）まで、瀕死回復と、死の宣告や自分のバインドの治療以外を控えます。'
         .. 'フェイスはその一撃を待ち、他の行動はそれを遅らせます。殴らずに（遠隔などで）戦うときはオフにしてください。',
     ['Follow the leader once they are further away than the distance: mounted, in a safe zone and with '
         .. 'automation stopped too.'] =

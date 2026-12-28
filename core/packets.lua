@@ -445,15 +445,17 @@ local function on_target(e, _, now)
     open_on(int32(d, 0x08), now)
 end
 
--- An outgoing packet. 0x01A, your client asking to engage (ActionID 0x02, at 0x0A) or switch target (0x0F), the target at
--- 0x04: known here at once, as the server says so (0x058) only at its next attack round, which waits out a cast. The mob
--- you're on already is left to 0x058: asked for again while engaged, the server does nothing.
-local ATTACK, CHANGE_TARGET = 0x02, 0x0F
+-- An outgoing packet. 0x01A, your client asking to disengage (ActionID 0x04, at 0x0A), which leaves no target, so the same
+-- mob engaged again is a new one; or to engage (0x02) or switch target (0x0F), the target at 0x04: known here at
+-- once, as the server says a switch (0x058) only at its next attack round, which waits out a cast. The mob you're on
+-- already is left to 0x058: asked for again while engaged, the server does nothing.
+local ATTACK, ATTACK_OFF, CHANGE_TARGET = 0x02, 0x04, 0x0F
 function packets.sent(e, now)
     local d = e.data
     if e.id ~= 0x01A or e.blocked or #d < 0x0A + 2 then return end
     local b1, b2 = byte(d, 0x0A + 1, 0x0A + 2)
     local action = b1 + b2 * 0x100
+    if action == ATTACK_OFF then return open_on(0, now) end
     if action ~= ATTACK and action ~= CHANGE_TARGET then return end
     local sid = int32(d, 0x04)
     if sid ~= 0 and sid ~= opening.target then open_on(sid, now) end

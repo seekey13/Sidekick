@@ -935,6 +935,12 @@ test('a remote setting is one of the window\'s, held to its slider\'s range', fu
        { true, true, true, true })
     eq(build(whm, cfg).automation, { first_hit = true, zone_stop = true, queue_commands = true, load_stopped = false })
     eq({ set('ui.locked', true), cfg.ui.locked }, { false, false })  -- the HUD stays each session's own
+    eq({ set('ui.japanese', true), set('ui.running', true) }, { false, false })
+    for _, path in ipairs({ 'opener.on', 'ui.zone_stop', 'ui.queue_commands', 'ui.load_stopped' }) do
+        eq({ set(path, 1), set(path, 'true') }, { false, false }, path)
+    end
+    local out = model.published(build(whm, cfg))
+    eq({ out.automation, out.ui }, { { first_hit = true, zone_stop = true, queue_commands = true, load_stopped = false }, nil })
     for path in pairs(model.REMOTE_SET) do  -- every one is a real setting
         local t = cfg
         for part in path:gmatch('[^.]+') do t = t[part] end
