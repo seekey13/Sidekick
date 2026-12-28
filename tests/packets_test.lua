@@ -668,27 +668,66 @@ test('a cast whose target died: held for the rest of its cast time too, any othe
     packets.action(action(ME, 6, 35, {}), c, 110)
 end)
 
-test('opening: from each 0x058 until your own next auto-attack; a target of none, or a zone, ends it', function ()
-    local function target(sid)
-        local d = { 0, 0, 0, 0, ME, 0, 0, 0 }
-        for i = 0, 3 do d[#d + 1] = math.floor(sid / 256 ^ i) % 256 end
-        for _ = 1, 4 do d[#d + 1] = 0 end
-        packets.handle({ id = 0x058, data = string.char(unpack(d)) }, ctx(), 0)
-    end
-    local function swing(actor) packets.handle(raw_action(actor, 1, 0, { { MOB, { { 15, 0 } } } }), ctx(), 0) end
+-- The server naming your target (0x058), your client asking to engage or switch to one (0x01A), and an auto-attack.
+local function bytes(v, n)
+    local d = {}
+    for i = 0, n - 1 do d[#d + 1] = string.char(math.floor(v / 256 ^ i) % 256) end
+    return table.concat(d)
+end
+local function target(sid, now)
+    packets.handle({ id = 0x058, data = bytes(0, 4) .. bytes(ME, 4) .. bytes(sid, 4) .. bytes(0, 4) }, ctx(), now)
+end
+local function ask(action_id, sid, now, blocked)
+    packets.sent({ id = 0x01A, blocked = blocked,
+                   data = bytes(0, 4) .. bytes(sid, 4) .. bytes(0, 2) .. bytes(action_id, 2) .. bytes(0, 16) }, now)
+end
+local function swing(actor, at, now) packets.handle(raw_action(actor, 1, 0, { { at, { { 15, 0 } } } }), ctx(), now) end
+local ATTACK, SWITCH, OTHER = 0x02, 0x0F, 0x1000101
+
+test('opening: from each 0x058 until your own auto-attack at it; a target of none, or a zone, ends it', function ()
     eq(packets.opening(), false)
-    target(MOB)
-    eq(packets.opening(), true)
-    swing(TRUST); swing(MOB)
-    packets.handle(raw_action(ME, SPELL, 1, { { TRUST, { { 0, 0 } } } }), ctx(), 0)
+    target(MOB, 0)
+    eq({ packets.opening() }, { true, MOB })
+    swing(TRUST, MOB, 1); swing(MOB, ME, 1)
+    packets.handle(raw_action(ME, SPELL, 1, { { TRUST, { { 0, 0 } } } }), ctx(), 1)
     eq(packets.opening(), true)   -- another's swing, your spell: not yours at it
-    swing(ME)
+    swing(ME, MOB, 1)
     eq(packets.opening(), false)  -- a miss (15) does
-    target(MOB)
+    target(MOB, 2)
     eq(packets.opening(), true)   -- engaged again, the same mob too
-    target(0)
+    target(0, 3)
     eq(packets.opening(), false)
-    target(MOB)
-    packets.handle({ id = 0x00A, data = '' }, ctx(), 0)
+    target(MOB, 4)
+    packets.handle({ id = 0x00A, data = '' }, ctx(), 5)
     eq(packets.opening(), false)
+end)
+
+test('opening: a switch resets it as your client asks, before the server says; only a swing at the new target ends it', function ()
+    target(MOB, 10); swing(ME, MOB, 11)
+    eq(packets.opening(), false)
+    ask(SWITCH, OTHER, 20)
+    eq({ packets.opening() }, { true, OTHER })
+    swing(ME, MOB, 20.3)          -- at the old one, on its way as you switched
+    eq(packets.opening(), true)
+    target(OTHER, 27)             -- after a long cast
+    eq(packets.opening(), true)
+    swing(ME, OTHER, 27.1)
+    eq(packets.opening(), false)
+    ask(ATTACK, MOB, 30)          -- /attack on another while engaged switches too
+    eq(packets.opening(), true)
+    swing(ME, MOB, 31)
+    ask(ATTACK, MOB, 32); ask(SWITCH, MOB, 32)  -- the one you're on: the server does nothing
+    ask(SWITCH, OTHER, 33, true)                -- never sent
+    ask(0x09, OTHER, 33)                        -- an ability
+    eq(packets.opening(), false)
+end)
+
+test('opening: an /assist, or a switch refused, ends by your swings at the mob you never left', function ()
+    target(MOB, 40); swing(ME, MOB, 41)
+    target(OTHER, 50)
+    swing(ME, MOB, 51)
+    eq(packets.opening(), true)
+    swing(ME, MOB, 54)
+    eq({ packets.opening() }, { false, MOB })
+    packets.handle({ id = 0x00A, data = '' }, ctx(), 55)
 end)

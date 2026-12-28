@@ -747,8 +747,13 @@ end
 
 -- Whether your trusts wait for your first swing at the target you're engaged on. Party 1 is always yours; its leader
 -- reads 0 in no party. `trusts`: you see one in your party, or in the alliance (one called past a full party).
-local function opening(party, me, trusts)
-    if not (trusts and me.status == ENGAGED and packets.opening()) then return false end
+-- With your target dead and you still engaged, too: the server moves you to the next mob (auto-target) only at its next
+-- attack round, which any action of yours puts off. A mob's entity index is its id's low 12 bits.
+local function opening(em, party, me, trusts)
+    if not trusts or me.status ~= ENGAGED then return false end
+    local waiting, target = packets.opening()
+    local i = target and target % 0x1000
+    if not (waiting or i and em:GetServerId(i) == target and em:GetHPPercent(i) == 0) then return false end
     local leader = party:GetAlliancePartyLeaderServerId1()
     return leader == me.sid or leader == 0
 end
@@ -829,7 +834,7 @@ function game.read(now, idle)
         casting = casting, cast_at = cast_at,
         moving = is_moving, moved_at = move.moved,
         combat = now - last_combat < COMBAT_GRACE, combat_at = last_combat,
-        safe = safe, event = in_event, opening = opening(party, me, trusts),
+        safe = safe, event = in_event, opening = opening(em, party, me, trusts),
         mounted = me.status == MOUNTED_STATUS or me.buffs[MOUNTED_BUFF] == true,
         dead = not me.alive,
         resting = me.status == RESTING, rest_since = rest_since,

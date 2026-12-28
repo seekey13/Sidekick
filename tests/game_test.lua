@@ -842,8 +842,8 @@ test('opening: engaged with no swing yet, leading your party (or in none), with 
     reset()
     local packets = require('core.packets')
     local was = packets.opening
-    local waiting = true
-    packets.opening = function () return waiting end
+    local waiting, target = true, nil
+    packets.opening = function () return waiting, target end
     local ok, err = pcall(function ()
         world.party[2] = { sid = TRUST, tidx = 0x700, name = 'Kupipi', hpp = 100, hp = 900, mpp = 100, mp = 100 }
         world.ents[0x400].status = 1
@@ -857,6 +857,13 @@ test('opening: engaged with no swing yet, leading your party (or in none), with 
         eq(read().opening, false)  -- not engaged
         world.ents[0x400].status, waiting = 1, false
         eq(read().opening, false)  -- swung
+        target = 0x1000100
+        world.ents[0x100] = { sid = target, name = 'Crab', hpp = 50, flags = 0x10 }
+        eq(read().opening, false)
+        world.ents[0x100].hpp = 0
+        eq(read().opening, true)   -- dead, and you're still engaged: the next is on its way
+        world.ents[0x100].sid = target + 0x1000
+        eq(read().opening, false)  -- another now at its index
         waiting, world.party[2] = true, nil
         eq(read().opening, false)  -- no trust
     end)

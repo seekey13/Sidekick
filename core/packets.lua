@@ -10,8 +10,8 @@
         (`ability`: Phantom Rolls), who your spells landed on and for how long
         (`spell`, `lasts`: songs), and your jobs' extended data (`extended`: your
         automaton's name, your Blue Mage's set spells),
-      - that you engaged or switched target and haven't swung at it yet (packets.opening), from 0x058 and your own
-        auto-attacks,
+      - that you engaged or switched target and haven't swung at it yet (packets.opening), from your client's
+        0x01A, the server's 0x058 and your own auto-attacks,
       - that something automation should answer at once has just changed (packets.news): Sidekick.lua reads the game
         again on the next frame for it.
     Message ids and bit layouts verified against the CatsEyeXI server
@@ -117,8 +117,14 @@ local function target_lost(ctx, now)
     local animation = can.SLOW_SPELLS[spell] and 4.0 or 2.0
     cast.wait = math.max(cast.wait, cast.since + time + animation + can.WAITS.lost - cast.finished)
 end
--- Engaged on a target with no swing of yours at it yet: from its 0x058 until your next auto-attack.
-local opening = false
+-- The target you last engaged or switched to (`target`, a server id; nil for none), since when, and whether it's still to
+-- take a swing of yours (`waiting`).
+local opening = { target = nil, at = -math.huge, waiting = false }
+-- Seconds in which a swing at another mob is one from before the switch, still on its way here.
+local LATE_SWING = 2
+local function open_on(sid, now)
+    opening.target, opening.at, opening.waiting = sid ~= 0 and sid or nil, now or os.clock(), sid ~= 0
+end
 local zone = { out = nil, settle = -math.huge }  -- when you zoned out (nil once back); when that settles
 
 -- Packets are read from e.data, the packet as a string, a few bytes at a time: LuaJIT compiles string.byte, but neither
@@ -166,16 +172,23 @@ end
 -- malformed or can't matter to packets.action: an auto-attack, or another's action with no
 -- status gained or lost on a unit in ctx.tracks or ctx.timed. Of another's action, only those
 -- results are kept: packets.action does nothing with the rest.
-local function parse_action(e, ctx)
+local function parse_action(e, ctx, now)
     local d = e.data
     local limit = #d * 8
     if limit < HEAD_BITS then return nil end
     local category = field(d, CATEGORY_AT, 0x0F)
-    if category == MELEE and not opening then return nil end
+    if category == MELEE and not opening.waiting then return nil end
     local a1, a2, a3, a4, count = byte(d, 0x05 + 1, 0x09 + 1)
     local actor = a1 + a2 * 0x100 + a3 * 0x10000 + a4 * 0x1000000
     if category == MELEE then
-        if actor == ctx.me then opening = false end  -- hit or miss: Trusts go by the swing (trust_controller.cpp)
+        -- Hit or miss: Trusts go by the swing (trust_controller.cpp). At another mob, one from before the switch; later
+        -- than that, you never left that mob (an /assist's 0x058, a switch the server refused).
+        if actor == ctx.me and band(count, 0x3F) > 0 and limit >= HEAD_BITS + TARGET_BITS then
+            local id = target_at(d, HEAD_BITS)
+            if id == opening.target or (now or os.clock()) - opening.at > LATE_SWING then
+                opening.target, opening.waiting = id, false
+            end
+        end
         return nil
     end
     local tracks, timed = ctx.tracks, ctx.timed or NONE
@@ -425,11 +438,25 @@ end
 
 -- 0x058, the server naming your target: as you engage, switch target or auto-target the next mob (AssistNo at 0x08, 0
 -- for none), the same one engaged again too, as Trusts wait for a swing then as well. It answers your /assist too,
--- which switches nothing: your next swing at the mob you're on ends that wait.
-local function on_target(e)
+-- which switches nothing: your swings at the mob you're on end that wait.
+local function on_target(e, _, now)
     local d = e.data
     if #d < 0x08 + 4 then return end
-    opening = int32(d, 0x08) ~= 0
+    open_on(int32(d, 0x08), now)
+end
+
+-- An outgoing packet. 0x01A, your client asking to engage (ActionID 0x02, at 0x0A) or switch target (0x0F), the target at
+-- 0x04: known here at once, as the server says so (0x058) only at its next attack round, which waits out a cast. The mob
+-- you're on already is left to 0x058: asked for again while engaged, the server does nothing.
+local ATTACK, CHANGE_TARGET = 0x02, 0x0F
+function packets.sent(e, now)
+    local d = e.data
+    if e.id ~= 0x01A or e.blocked or #d < 0x0A + 2 then return end
+    local b1, b2 = byte(d, 0x0A + 1, 0x0A + 2)
+    local action = b1 + b2 * 0x100
+    if action ~= ATTACK and action ~= CHANGE_TARGET then return end
+    local sid = int32(d, 0x04)
+    if sid ~= 0 and sid ~= opening.target then open_on(sid, now) end
 end
 
 local function on_list() lists = lists + 1 end  -- your spells or abilities: the client's copy changes after this
@@ -439,7 +466,7 @@ local function on_items(_, _, now) items_at = now or os.clock() end
 -- What each packet Sidekick reads does: (e, ctx, now), `now` maybe nil (packets.handle).
 local READ = {
     [0x028] = function (e, ctx, now)
-        local p = parse_action(e, ctx)
+        local p = parse_action(e, ctx, now)
         if p then packets.action(p, ctx, now or os.clock()) end
     end,
     [0x029] = on_message,
@@ -468,7 +495,8 @@ local READ = {
     [0x00B] = function (_, _, now) zone.out = now or os.clock() end,  -- zoning out: the client tears the zone down
     [0x00A] = function (_, _, now)  -- zoning: a cast in flight is cancelled with no packet
         zone.out, zone.settle = nil, (now or os.clock()) + ZONE_SETTLE
-        cast.active, opening = false, false
+        cast.active = false
+        open_on(0, now)
         hpp_of, icons = {}, {}
         buffs.zoned()
         observed.clear()
@@ -490,9 +518,9 @@ function packets.casting(now)
     return cast.active, cast.active and cast.since or nil
 end
 
--- True from engaging or switching to a target until your first auto-attack at it, hit or miss. It says nothing of
--- whether you're still engaged (core/game.lua: `opening`).
-function packets.opening() return opening end
+-- True from engaging or switching to a target until your first auto-attack at it, hit or miss; and that target's
+-- server id, nil for none. It says nothing of whether you're still engaged (core/game.lua: `opening`).
+function packets.opening() return opening.waiting, opening.target end
 
 -- True while you zone: the client's actors are being torn down or rebuilt, and
 -- calling into it then crashes the game (core/game.lua's battle target).
