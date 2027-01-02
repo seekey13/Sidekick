@@ -119,7 +119,7 @@ test('every note, label and pick-one group in the knowledge table has its Japane
             if use.note and not ja.words[use.note] then missing[#missing + 1] = use.note end
             local base, note = (use.label or ''):match('^(.-) %((.+)%)$')
             if note and not ja.words[note] then missing[#missing + 1] = note end
-            if use.label and base ~= name then missing[#missing + 1] = use.label end
+            if use.label and base ~= name and use.label ~= name then missing[#missing + 1] = use.label end
         end
     end
     eq(missing, {})

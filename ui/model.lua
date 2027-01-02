@@ -114,6 +114,7 @@ end
 -- `a`'s label ('Regen (keep up)') or family as shown: in Japanese the name in it is the DAT's.
 local function label_of(a)
     if not a.label then return family_of(a) end
+    if a.label == a.name then return lang.name(a.name, a.jp) end  -- a tier with a row of its own (Phalanx II)
     local base, note = a.label:match('^(.-) %((.+)%)$')
     if not lang.on or not (base == a.name or base == a.family) then return lang.on and lang.t(a.label) or a.label end
     return lang.f('%s (%s)', base == a.name and lang.name(a.name, a.jp) or family_of(a), lang.t(note))

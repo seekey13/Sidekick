@@ -314,7 +314,9 @@ local K = {
     ['Haste']     = { role = 'buff', priority = 25, duration = 180 },
     ['Refresh']   = { role = 'buff', priority = 50, duration = 150 },
     ['Flurry']    = { role = 'buff', priority = 25, status = 581, duration = 180 },
-    ['Phalanx']   = { role = 'buff' },
+    -- A row each: Phalanx is for you alone, Phalanx II goes on others too.
+    ['Phalanx']    = { role = 'buff' },
+    ['Phalanx II'] = { role = 'buff', label = 'Phalanx II' },
     -- Temper and Temper II (RDM 95, 1200 job points): Multi Strikes on you.
     ['Temper']    = { role = 'buff', status = 'Multi Strikes', duration = 180 },
     -- Crusade (RUN 56): enmity up on you. Endark and Endark II (DRK 85, 100 job points): one status for both.
