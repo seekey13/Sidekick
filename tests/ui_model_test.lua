@@ -316,10 +316,22 @@ test('a Buffs row with a pick goes by its pick\'s priority: Addendum: White\'s 9
     eq(p.addendum > p.Sublimation, true, 'below Sublimation at 50')
 end)
 
-test('RDM 75 / WHM 37: a family reaching others at any tier gets targets', function ()
-    local view = build(fake.catalog(RDM, 75, WHM, 37))
-    local r = row(view, 'buff', 'Phalanx')  -- Phalanx is self-only, Phalanx II is not
-    eq({ r.targets ~= nil, #r.choices }, { true, 3 })
+test('RDM 75 / WHM 37: Phalanx and Phalanx II have a row each, only II with targets', function ()
+    local rdm = fake.catalog(RDM, 75, WHM, 37)
+    local view = build(rdm)
+    local one, two = row(view, 'buff', 'Phalanx'), row(view, 'buff', 'Phalanx II')
+    eq({ one.label, one.targets, one.choices }, { 'Phalanx' })
+    eq({ two.label, two.targets ~= nil, two.choices }, { 'Phalanx II', true })
+    -- Both on: Phalanx on you, Phalanx II on the one picked.
+    local cfg = settings.defaults()
+    cfg.rows['Phalanx'] = { on = true }
+    cfg.rows['Phalanx II'] = { on = true, targets = { [1] = true } }
+    local g = fake.snap({ { name = 'Tank' } })
+    local _, intent = fake.decide(g, rdm, cfg)
+    eq(intent.action.name, 'Phalanx')
+    g.me.buffs[116] = true
+    _, intent = fake.decide(g, rdm, cfg)
+    eq({ intent.action.name, intent.target.name }, { 'Phalanx II', 'Tank' })
     eq(row(view, 'buff', 'enspell').choices[8].label, 'Enfire II')  -- after Auto (core/sky.lua) and the six I's
 end)
 
@@ -1060,6 +1072,8 @@ local function japanese_view(cat, cfg, g, st)
 end
 
 test('in Japanese a row is named from the DAT, its choices and readiness in Japanese; keys and picks stay English', function ()
+    local rdm = japanese_view(fake.catalog(RDM, 75, WHM, 37))
+    eq({ row(rdm, 'buff', 'Phalanx').label, row(rdm, 'buff', 'Phalanx II').label }, { 'ファランクス', 'ファランクスII' })
     local v = japanese_view(whm)
     local cure = row(v, 'heal', 'Cure')
     eq({ cure.key, cure.label, cure.avail, cure.action }, { 'Cure', 'ケアル', '使用可', 'ケアルV' })
