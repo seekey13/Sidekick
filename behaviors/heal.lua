@@ -8,8 +8,8 @@
                  score over critical units
       danger     under heal.danger: HP% restored per second locked out, the cheaper
                  of heals restoring the same (a faster Cure VI doesn't take a Cure
-                 III's need); a Curaga for one member only when nothing else can
-                 heal; holds for a heal nearly off recast
+                 III's need); never a Curaga for one member; holds for a heal
+                 nearly off recast
       efficient  from the danger line to heal.threshold: HP that lands where it's
                  needed, per share of the MP or TP you have; Regen allowed, and
                  counted while it ticks; never a Curaga for one member; never a Ready move, whose charges are kept
@@ -266,17 +266,15 @@ end
 -- same HP the cheaper wins first: speed decides only between different amounts.
 local function close(x, y) return math.abs(x - y) <= EPS * math.max(1, math.abs(y)) end
 
--- A Curaga (or Cura) that helps only one of the band's members. Efficient never sends one (best_of). In
--- danger any other heal goes before it: MP isn't in danger's score, so with the big Cures on recast it
--- would win as the biggest heal left. Critical takes it still, one member or not.
-local function lone_curaga(c)
-    return c.band ~= 'critical' and healing(c.a) and c.a.area > 0 and c.count < 2
+-- Whether `a` is a Curaga (or Cura) that would help only `count` < 2 of the band's members: critical's only,
+-- whatever else can go. MP isn't in danger's score, so with the big Cures on recast it would win as the
+-- biggest heal left.
+local function lone_curaga(band, a, count)
+    return band ~= 'critical' and healing(a) and a.area > 0 and count < 2
 end
 
 local function better(c, best)
     if not best then return true end
-    local lone = lone_curaga(c)
-    if lone ~= lone_curaga(best) then return not lone end
     if c.band ~= 'efficient' and close(c.points, best.points) and not close(c.share, best.share) then
         return c.share < best.share
     end
@@ -301,7 +299,7 @@ local function best_of(band, ctx, ready, members)
                 for _, centre in ipairs(centres(a, ctx.g)) do
                     local c = not (a.tick and (any(centre.buffs, a.status) or ctx.regen_for[centre] ~= a))
                         and rate(band, a, f, centre, amt, ctx, members)
-                    if c and band == 'efficient' and lone_curaga(c) then c = nil end
+                    if c and lone_curaga(band, a, c.count) then c = nil end
                     if c then c.mult = m end
                     if c and amt then
                         -- ponytail: judged on the worst member covered; an area heal's other members may still overheal
@@ -479,8 +477,8 @@ local function want(g, cat, cfg, bands, mem)
             if band == 'danger' then
                 for _, u in ipairs(list) do
                     for _, a in ipairs(waiting) do
-                        -- a waltz the reserve will hold back once ready is no reason to wait
-                        if can.reach(a, u) and not reserved(a, ctx, band) then return { hold = true } end
+                        -- a waltz the reserve will hold back once ready is no reason to wait, nor a Curaga for one
+                        if can.reach(a, u) and not reserved(a, ctx, band) and not lone_curaga(band, a, #list) then return { hold = true } end
                     end
                 end
             end
