@@ -120,6 +120,18 @@ test('each member helped weighs in: Curaga for three, one at a time for two', fu
     eq(decide(snap(three)), '/ma "Regen II" 101')      -- 600 for 180 MP x sqrt 2 does not
 end)
 
+test('efficient: never a Curaga for one member, whoever else is scratched or whatever else can go', function ()
+    local cfg = no_regen()
+    cfg.heal.never = { Cure = true, ['Cure II'] = true, ['Cure III'] = true, ['Cure IV'] = true, ['Cure V'] = true }
+    local function pick(other)
+        local g = snap({ { name = 'A', hpp = 60 }, { name = 'B', hpp = other }, { name = 'C', hpp = 80 } })
+        g.learned = { ma9 = 400 }
+        return (decide(g, cfg))
+    end
+    eq(pick(80), nil)                    -- B and C hurt, but over the heal line (75): A alone counts
+    eq(pick(60), '/ma "Curaga III" 1')  -- two under it
+end)
+
 test('danger: no Curaga for one member while another heal can go; critical still takes it', function ()
     local function pick(others, waits, cfg)
         local g = snap(others, nil, waits)
@@ -590,11 +602,12 @@ test('a row set to Combat goes only in combat, one set to Idle only out of it, w
     eq(decide(snap({ { name = 'A' } }, { combat = true }), cfg), '/ma "Protect II" 101')
 end)
 
-test('a heal row set to Idle leaves combat to the other rows: Curaga heals instead of Cure, in danger too', function ()
+test('a heal row set to Idle leaves combat to the other rows: Curaga heals instead of Cure, one member only in danger', function ()
     local cfg = no_regen()
     eq(decide(snap({ { name = 'A', hpp = 70 } }, { combat = true }), cfg), '/ma "Cure III" 101')
     cfg.gates.Cure = 'idle'
-    eq(decide(snap({ { name = 'A', hpp = 70 } }, { combat = true }), cfg), '/ma "Curaga III" 1')
+    eq({ decide(snap({ { name = 'A', hpp = 70 } }, { combat = true }), cfg) }, { nil, 'nothing to do' })
+    eq(decide(snap(four(70), { combat = true }), cfg), '/ma "Curaga III" 1')
     eq(decide(snap({ { name = 'A', hpp = 45 } }, { combat = true }), cfg), '/ma "Curaga IV" 1')
     eq(decide(snap({ { name = 'A', hpp = 70 } }), cfg), '/ma "Cure III" 101')
 end)

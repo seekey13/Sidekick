@@ -12,7 +12,7 @@
                  heal; holds for a heal nearly off recast
       efficient  from the danger line to heal.threshold: HP that lands where it's
                  needed, per share of the MP or TP you have; Regen allowed, and
-                 counted while it ticks; never a Ready move, whose charges are kept
+                 counted while it ticks; never a Curaga for one member; never a Ready move, whose charges are kept
                  for the pet's attacks; not while you're Invisible
     A waltz leaves heal.tp_reserve TP in each band while its chip is on (can.tp_kept;
     critical's is off unless ticked, and then no boost goes for a waltz it holds back),
@@ -266,11 +266,11 @@ end
 -- same HP the cheaper wins first: speed decides only between different amounts.
 local function close(x, y) return math.abs(x - y) <= EPS * math.max(1, math.abs(y)) end
 
--- A Curaga (or Cura) that helps only one member in danger. MP isn't in danger's score, so with the
--- big Cures on recast it would win as the biggest heal left: any other heal goes before it. Critical
--- takes it still, one member or not.
+-- A Curaga (or Cura) that helps only one of the band's members. Efficient never sends one (best_of). In
+-- danger any other heal goes before it: MP isn't in danger's score, so with the big Cures on recast it
+-- would win as the biggest heal left. Critical takes it still, one member or not.
 local function lone_curaga(c)
-    return c.band == 'danger' and healing(c.a) and c.a.area > 0 and c.count < 2
+    return c.band ~= 'critical' and healing(c.a) and c.a.area > 0 and c.count < 2
 end
 
 local function better(c, best)
@@ -301,6 +301,7 @@ local function best_of(band, ctx, ready, members)
                 for _, centre in ipairs(centres(a, ctx.g)) do
                     local c = not (a.tick and (any(centre.buffs, a.status) or ctx.regen_for[centre] ~= a))
                         and rate(band, a, f, centre, amt, ctx, members)
+                    if c and band == 'efficient' and lone_curaga(c) then c = nil end
                     if c then c.mult = m end
                     if c and amt then
                         -- ponytail: judged on the worst member covered; an area heal's other members may still overheal
