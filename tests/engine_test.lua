@@ -120,6 +120,26 @@ test('each member helped weighs in: Curaga for three, one at a time for two', fu
     eq(decide(snap(three)), '/ma "Regen II" 101')      -- 600 for 180 MP x sqrt 2 does not
 end)
 
+test('danger: no Curaga for one member while another heal can go; critical still takes it', function ()
+    local function pick(others, waits, cfg)
+        local g = snap(others, nil, waits)
+        g.learned = { ma9 = 523, ma10 = 1023 }  -- Curaga III and IV as seen in play, past the table's
+        return (decide(g, cfg))
+    end
+    local function party(hpp, other)
+        return { { name = 'A', hpp = hpp, max_hp = 1500 }, { name = 'B', hpp = other or 88, max_hp = 1500 } }
+    end
+    local v, both = { ['Cure V'] = 5 }, { ['Cure V'] = 5, ['Cure IV'] = 5 }
+    eq(pick(party(35), v), '/ma "Cure IV" 101')
+    eq(pick(party(35), both), '/ma "Cure III" 101')
+    eq(pick(party(35, 40), v), '/ma "Curaga IV" 1')  -- two in danger
+    local cfg = settings.defaults()
+    cfg.heal.never = { Cure = true, ['Cure II'] = true, ['Cure III'] = true }
+    eq(pick(party(35), both, cfg), '/ma "Curaga IV" 1')  -- nothing else to heal with
+    both['Divine Seal'], both.Martyr = 60, 60
+    eq(pick(party(25), both), '/ma "Curaga IV" 1')  -- critical: the biggest heal, one member or not
+end)
+
 test('danger: an instant waltz before a slower, bigger cure', function ()
     local g = snap({ { name = 'A', hpp = 45 } })
     g.me.tp = 400

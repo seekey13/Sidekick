@@ -8,7 +8,8 @@
                  score over critical units
       danger     under heal.danger: HP% restored per second locked out, the cheaper
                  of heals restoring the same (a faster Cure VI doesn't take a Cure
-                 III's need); holds for a heal nearly off recast
+                 III's need); a Curaga for one member only when nothing else can
+                 heal; holds for a heal nearly off recast
       efficient  from the danger line to heal.threshold: HP that lands where it's
                  needed, per share of the MP or TP you have; Regen allowed, and
                  counted while it ticks; never a Ready move, whose charges are kept
@@ -265,8 +266,17 @@ end
 -- same HP the cheaper wins first: speed decides only between different amounts.
 local function close(x, y) return math.abs(x - y) <= EPS * math.max(1, math.abs(y)) end
 
+-- A Curaga (or Cura) that helps only one member in danger. MP isn't in danger's score, so with the
+-- big Cures on recast it would win as the biggest heal left: any other heal goes before it. Critical
+-- takes it still, one member or not.
+local function lone_curaga(c)
+    return c.band == 'danger' and healing(c.a) and c.a.area > 0 and c.count < 2
+end
+
 local function better(c, best)
     if not best then return true end
+    local lone = lone_curaga(c)
+    if lone ~= lone_curaga(best) then return not lone end
     if c.band ~= 'efficient' and close(c.points, best.points) and not close(c.share, best.share) then
         return c.share < best.share
     end
