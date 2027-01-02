@@ -55,7 +55,6 @@ local function spare(m, g, cfg)
 end
 
 local URGENT, CRITICAL, EFFICIENT = { 'critical', 'danger' }, { 'critical' }, { 'efficient' }
-local HOLD_MAX = 15        -- seconds: a heal this close to ready is worth waiting for
 local CURE_POWER = 1.25    -- CatsEyeXI's bonus on healing magic, blue magic and waltzes
 local GEAR_CAP = 50        -- the server caps cure and waltz potency from gear at +50%
 local HEALING, BLUE = 33, 43  -- spell skills
@@ -271,7 +270,7 @@ local function close(x, y) return math.abs(x - y) <= EPS * math.max(1, math.abs(
 -- whatever else can go. MP isn't in danger's score, so with the big Cures on recast it would win as the
 -- biggest heal left. Other area heals (Divine Waltz, blue magic, a pet's, a Cure Majesty spreads) aren't held to it.
 local function lone_curaga(band, a, count)
-    return band ~= 'critical' and healing(a) and a.area > 0 and count < 2
+    return band ~= 'critical' and can.curaga(a) and count < 2
 end
 
 local function better(c, best)
@@ -454,7 +453,7 @@ local function want(g, cat, cfg, bands, mem)
         if a.tick then
             if ok and a.tick > 0 then ready[#ready + 1] = a; ctx.regens[#ctx.regens + 1] = a end
         elseif ok then ready[#ready + 1] = a
-        elseif wait and wait <= HOLD_MAX then waiting[#waiting + 1] = a end
+        elseif wait and wait <= can.HOLD_MAX then waiting[#waiting + 1] = a end
     end
     for _, u in ipairs(g.units) do ctx.regen_for[u] = regen_for(u, ctx) end
 

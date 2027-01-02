@@ -167,6 +167,14 @@ test('danger: never a Curaga for one member, nor a wait for one; critical still 
     eq(pick(party(25), both), '/ma "Curaga IV" 1')  -- critical: the biggest heal, one member or not
 end)
 
+test('danger: Divine Waltz, which costs no MP, still goes for one member', function ()
+    local list = fake.catalog(3, 75, DNC, 37, { 'Divine Waltz' })
+    local g = snap({ { name = 'A', hpp = 45 } }, nil,
+        { Cure = 3, ['Cure II'] = 3, ['Cure III'] = 3, ['Cure IV'] = 3, ['Cure V'] = 3 })
+    g.me.tp = 1000
+    eq(decide(g, nil, nil, list), '/ja "Divine Waltz" 1')
+end)
+
 test('danger: an instant waltz before a slower, bigger cure', function ()
     local g = snap({ { name = 'A', hpp = 45 } })
     g.me.tp = 400

@@ -209,6 +209,12 @@ function can.use(a, g)
     return true
 end
 
+can.HOLD_MAX = 15  -- seconds: a heal this close to ready is worth waiting for (behaviors/heal.lua, wake.lua)
+
+-- A Curaga or Cura: healing magic with an area of its own.
+local HEALING = 33  -- spell skill
+function can.curaga(a) return a.kind == 'ma' and a.skill == HEALING and a.area > 0 end
+
 -- Whether `a` can land on unit `u`. Revives want a corpse; everything else the living.
 function can.reach(a, u)
     if not u.in_zone then return false end
