@@ -12,8 +12,9 @@
                  nearly off recast
       efficient  from the danger line to heal.threshold: HP that lands where it's
                  needed, per share of the MP or TP you have; Regen allowed, and
-                 counted while it ticks; never a Curaga for one member; never a Ready move, whose charges are kept
-                 for the pet's attacks; not while you're Invisible
+                 counted while it ticks; never a Curaga for one member; never a
+                 Ready move, whose charges are kept for the pet's attacks; not
+                 while you're Invisible
     A waltz leaves heal.tp_reserve TP in each band while its chip is on (can.tp_kept;
     critical's is off unless ticked, and then no boost goes for a waltz it holds back),
     never while Contradance is up on you (it would be wasted); one it holds back is
@@ -268,7 +269,7 @@ local function close(x, y) return math.abs(x - y) <= EPS * math.max(1, math.abs(
 
 -- Whether `a` is a Curaga (or Cura) that would help only `count` < 2 of the band's members: critical's only,
 -- whatever else can go. MP isn't in danger's score, so with the big Cures on recast it would win as the
--- biggest heal left.
+-- biggest heal left. Other area heals (Divine Waltz, blue magic, a pet's, a Cure Majesty spreads) aren't held to it.
 local function lone_curaga(band, a, count)
     return band ~= 'critical' and healing(a) and a.area > 0 and count < 2
 end
@@ -475,10 +476,12 @@ local function want(g, cat, cfg, bands, mem)
                 if waived and can.tp(waived.a, g) > 0 then mem.tp_held = { action = waived.a } end
             end
             if band == 'danger' then
+                -- Nothing to send: wait for a heal nearly off recast, if danger would send it then (a Curaga for
+                -- one it wouldn't, nor a waltz the reserve holds back). A critical member's may be that Curaga.
+                if best_of(band, ctx, waiting, members) then return { hold = true } end
                 for _, u in ipairs(list) do
-                    for _, a in ipairs(waiting) do
-                        -- a waltz the reserve will hold back once ready is no reason to wait, nor a Curaga for one
-                        if can.reach(a, u) and not reserved(a, ctx, band) and not lone_curaga(band, a, #list) then return { hold = true } end
+                    for _, a in ipairs(u.hpp < lines(u, ctx) and waiting or {}) do
+                        if can.reach(a, u) and not reserved(a, ctx, band) then return { hold = true } end
                     end
                 end
             end

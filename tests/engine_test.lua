@@ -155,6 +155,14 @@ test('danger: never a Curaga for one member, nor a wait for one; critical still 
     local waits = { Curaga = 5, ['Curaga II'] = 5, ['Curaga III'] = 5, ['Curaga IV'] = 5 }
     eq({ decide(snap(party(35), nil, waits), cfg) }, { nil, 'nothing to do' })  -- no hold for one
     eq({ decide(snap(party(35, 40), nil, waits), cfg) }, { nil, 'waiting for a cure' })
+    -- Two in danger that no one Curaga covers: each is one member. No Curaga, and no wait for one.
+    local apart = party(35, 40)
+    apart[2].pos = { 18, 0, 0 }
+    eq(pick(apart, nil, cfg), nil)
+    eq({ decide(snap(apart, nil, waits), cfg) }, { nil, 'nothing to do' })
+    -- Critical would take the Curaga for one: it waits for it.
+    waits['Divine Seal'], waits.Martyr = 60, 60
+    eq({ decide(snap(party(25), nil, waits), cfg) }, { nil, 'waiting for a cure' })
     both['Divine Seal'], both.Martyr = 60, 60
     eq(pick(party(25), both), '/ma "Curaga IV" 1')  -- critical: the biggest heal, one member or not
 end)
