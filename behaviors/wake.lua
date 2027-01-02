@@ -1,7 +1,8 @@
 --[[
     Wake sleeping members with a heal that wakes (Cure, Curaga, waltzes...): the
     healing rows that are on. Two or more asleep together get an area heal aimed
-    to cover the most; otherwise the cheapest heal that reaches the first sleeper.
+    to cover the most; otherwise the cheapest heal that reaches the first sleeper,
+    a Curaga or Cura only when no other is ready or nearly off recast (it waits).
     The focus member is woken first. An area heal wakes its target's party
     only: you or a member yours, so the alliance's other parties and tracked
     players need one aimed at them. A row's Combat or Idle (cfg.gates) is
@@ -46,11 +47,15 @@ end
 return function (g, cat, cfg)
     local list = sleepers(g, cfg)
     if not list[1] then return nil end
-    local heals = {}
+    local heals, waiting = {}, {}
     -- every heal whose row is on, those healing never uses (heal.never) or gates (cfg.gates) too: the cheapest wakes
     local ungated = util.overlay(g, { gates = false })
     for _, a in ipairs(settings.enabled(cat, cfg, 'heal')) do
-        if can.wakes(a) and can.use(a, ungated) then heals[#heals + 1] = a end
+        if can.wakes(a) then
+            local ok, _, wait = can.use(a, ungated)
+            if ok then heals[#heals + 1] = a
+            elseif wait and wait <= can.HOLD_MAX and not can.curaga(a) then waiting[#waiting + 1] = a end
+        end
     end
     table.sort(heals, function (a, b) return cost(a, g) < cost(b, g) end)
 
@@ -73,9 +78,16 @@ return function (g, cat, cfg)
     end
 
     for _, u in ipairs(list) do
+        local curaga
         for _, a in ipairs(heals) do
             local c = aim(a, u, g)
-            if c then return { action = a, target = c ~= g.me and c or nil, why = ('%s asleep'):format(u.name) } end
+            local intent = c and { action = a, target = c ~= g.me and c or nil, why = ('%s asleep'):format(u.name) }
+            if intent and not can.curaga(a) then return intent end
+            curaga = curaga or intent
         end
+        for _, a in ipairs(curaga and waiting or {}) do
+            if aim(a, u, g) then return { hold = true } end
+        end
+        if curaga then return curaga end
     end
 end

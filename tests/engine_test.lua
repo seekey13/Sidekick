@@ -120,6 +120,61 @@ test('each member helped weighs in: Curaga for three, one at a time for two', fu
     eq(decide(snap(three)), '/ma "Regen II" 101')      -- 600 for 180 MP x sqrt 2 does not
 end)
 
+test('efficient: never a Curaga for one member, whoever else is scratched or whatever else can go', function ()
+    local cfg = no_regen()
+    cfg.heal.never = { Cure = true, ['Cure II'] = true, ['Cure III'] = true, ['Cure IV'] = true, ['Cure V'] = true }
+    local function pick(other)
+        local g = snap({ { name = 'A', hpp = 60 }, { name = 'B', hpp = other }, { name = 'C', hpp = 80 } })
+        g.learned = { ma9 = 400 }
+        return (decide(g, cfg))
+    end
+    eq(pick(80), nil)                    -- B and C hurt, but over the heal line (75): A alone counts
+    eq(pick(60), '/ma "Curaga III" 1')  -- two under it
+end)
+
+test('danger: never a Curaga for one member, nor a wait for one; critical still takes it', function ()
+    local function pick(others, waits, cfg)
+        local g = snap(others, nil, waits)
+        g.learned = { ma9 = 523, ma10 = 1023 }  -- Curaga III and IV as seen in play, past the table's
+        return (decide(g, cfg))
+    end
+    local function party(hpp, other)
+        return { { name = 'A', hpp = hpp, max_hp = 1500 }, { name = 'B', hpp = other or 88, max_hp = 1500 } }
+    end
+    local v, both = { ['Cure V'] = 5 }, { ['Cure V'] = 5, ['Cure IV'] = 5 }
+    eq(pick(party(35), v), '/ma "Cure IV" 101')
+    eq(pick(party(35), both), '/ma "Cure III" 101')
+    eq(pick(party(35, 40), v), '/ma "Curaga IV" 1')  -- two in danger
+    local cfg = settings.defaults()
+    cfg.heal.never = { Cure = true, ['Cure II'] = true, ['Cure III'] = true }
+    eq({ decide(snap(party(35), nil, both), cfg) }, { nil, 'waiting for a cure' })  -- Curagas ready: waits for a Cure
+    cfg.rows.Cura = { on = false }
+    cfg.heal.never['Cure IV'], cfg.heal.never['Cure V'] = true, true
+    eq(pick(party(35), nil, cfg), nil)  -- nothing else to heal with: still none
+    eq(pick(party(35, 40), nil, cfg), '/ma "Curaga IV" 1')
+    local waits = { Curaga = 5, ['Curaga II'] = 5, ['Curaga III'] = 5, ['Curaga IV'] = 5 }
+    eq({ decide(snap(party(35), nil, waits), cfg) }, { nil, 'nothing to do' })  -- no hold for one
+    eq({ decide(snap(party(35, 40), nil, waits), cfg) }, { nil, 'waiting for a cure' })
+    -- Two in danger that no one Curaga covers: each is one member. No Curaga, and no wait for one.
+    local apart = party(35, 40)
+    apart[2].pos = { 18, 0, 0 }
+    eq(pick(apart, nil, cfg), nil)
+    eq({ decide(snap(apart, nil, waits), cfg) }, { nil, 'nothing to do' })
+    -- Critical would take the Curaga for one: it waits for it.
+    waits['Divine Seal'], waits.Martyr = 60, 60
+    eq({ decide(snap(party(25), nil, waits), cfg) }, { nil, 'waiting for a cure' })
+    both['Divine Seal'], both.Martyr = 60, 60
+    eq(pick(party(25), both), '/ma "Curaga IV" 1')  -- critical: the biggest heal, one member or not
+end)
+
+test('danger: Divine Waltz, which costs no MP, still goes for one member', function ()
+    local list = fake.catalog(3, 75, DNC, 37, { 'Divine Waltz' })
+    local g = snap({ { name = 'A', hpp = 45 } }, nil,
+        { Cure = 3, ['Cure II'] = 3, ['Cure III'] = 3, ['Cure IV'] = 3, ['Cure V'] = 3 })
+    g.me.tp = 1000
+    eq(decide(g, nil, nil, list), '/ja "Divine Waltz" 1')
+end)
+
 test('danger: an instant waltz before a slower, bigger cure', function ()
     local g = snap({ { name = 'A', hpp = 45 } })
     g.me.tp = 400
@@ -538,7 +593,7 @@ test('a heal unticked on its own (heal.never) never heals; its row\'s other tier
     eq(decide(snap({ { name = 'A', hpp = 70 } }), cfg), '/ma "Regen" 101')     -- Regen II's 240 of 300 gone
     cfg = no_regen()
     cfg.heal.never = { Cure = true, ['Cure II'] = true, ['Cure III'] = true, ['Cure IV'] = true, ['Cure V'] = true }
-    eq(decide(snap({ { name = 'A', hpp = 40 } }), cfg), '/ma "Curaga IV" 1')  -- in danger too: a Curaga then
+    eq(decide(snap({ { name = 'A', hpp = 40 }, { name = 'B', hpp = 40 } }), cfg), '/ma "Curaga IV" 1')  -- in danger too: a Curaga for two
 end)
 
 test('Cures seen healing more than the table can outscore Regen per MP', function ()
@@ -570,12 +625,14 @@ test('a row set to Combat goes only in combat, one set to Idle only out of it, w
     eq(decide(snap({ { name = 'A' } }, { combat = true }), cfg), '/ma "Protect II" 101')
 end)
 
-test('a heal row set to Idle leaves combat to the other rows: Curaga heals instead of Cure, in danger too', function ()
+test('a heal row set to Idle leaves combat to the other rows: Curaga heals instead of Cure, two members or more', function ()
     local cfg = no_regen()
     eq(decide(snap({ { name = 'A', hpp = 70 } }, { combat = true }), cfg), '/ma "Cure III" 101')
     cfg.gates.Cure = 'idle'
-    eq(decide(snap({ { name = 'A', hpp = 70 } }, { combat = true }), cfg), '/ma "Curaga III" 1')
-    eq(decide(snap({ { name = 'A', hpp = 45 } }, { combat = true }), cfg), '/ma "Curaga IV" 1')
+    eq({ decide(snap({ { name = 'A', hpp = 70 } }, { combat = true }), cfg) }, { nil, 'nothing to do' })
+    eq(decide(snap(four(70), { combat = true }), cfg), '/ma "Curaga III" 1')
+    eq({ decide(snap({ { name = 'A', hpp = 45 } }, { combat = true }), cfg) }, { nil, 'nothing to do' })
+    eq(decide(snap(four(45), { combat = true }), cfg), '/ma "Curaga IV" 1')
     eq(decide(snap({ { name = 'A', hpp = 70 } }), cfg), '/ma "Cure III" 101')
 end)
 

@@ -55,6 +55,28 @@ test('wake: two asleep together get one area heal; spread, the focus member firs
     eq(decide(two(true), cfg_with({ ['heal.focus'] = 'B' }), whm), '/ma "Cure" 102')
 end)
 
+test('wake: one asleep waits for a Cure nearly off recast, never a Curaga meanwhile; two do not wait', function ()
+    local function waits(n)
+        local t = {}
+        for _, c in ipairs({ 'Cure', 'Cure II', 'Cure III', 'Cure IV', 'Cure V' }) do t[c] = n end
+        return t
+    end
+    local function asleep(hpp) return { name = 'A', hpp = hpp, buffs = { [SLEEP] = true } } end
+    local cfg = cfg_with({})
+    cfg.rows.Regen = { on = false }
+    for _, hpp in ipairs({ 45, 60, 100 }) do  -- in danger, under the heal line, full
+        eq({ decide(snap({ asleep(hpp) }, nil, waits(3)), cfg, whm) }, { nil, 'waiting for a cure' })
+    end
+    local one = waits(3)
+    one['Cure IV'] = nil
+    eq(decide(snap({ asleep(100) }, nil, one), cfg, whm), '/ma "Cure IV" 101')    -- ready, if dearer than Cura
+    eq(decide(snap({ asleep(100) }, nil, waits(30)), cfg, whm), '/ma "Cura" <me>')  -- no Cure soon
+    cfg.rows.Cure = { on = false }
+    eq(decide(snap({ asleep(100) }), cfg, whm), '/ma "Cura" <me>')                   -- none at all
+    cfg.rows.Cure = nil
+    eq(decide(snap({ asleep(100), { name = 'B', buffs = { [SLEEP] = true } } }, nil, waits(3)), cfg, whm), '/ma "Cura" <me>')
+end)
+
 test('wake: the cheapest that wakes, one healing never uses (heal.never) too', function ()
     local never = cfg_with({ ['heal.never'] = { Cure = true, Curaga = true, Cura = true } })
     eq(decide(snap({ { name = 'A', buffs = { [SLEEP] = true } } }), never, whm), '/ma "Cure" 101')

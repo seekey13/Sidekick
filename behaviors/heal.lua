@@ -8,11 +8,13 @@
                  score over critical units
       danger     under heal.danger: HP% restored per second locked out, the cheaper
                  of heals restoring the same (a faster Cure VI doesn't take a Cure
-                 III's need); holds for a heal nearly off recast
+                 III's need); never a Curaga for one member; holds for a heal
+                 nearly off recast
       efficient  from the danger line to heal.threshold: HP that lands where it's
                  needed, per share of the MP or TP you have; Regen allowed, and
-                 counted while it ticks; never a Ready move, whose charges are kept
-                 for the pet's attacks; not while you're Invisible
+                 counted while it ticks; never a Curaga for one member; never a
+                 Ready move, whose charges are kept for the pet's attacks; not
+                 while you're Invisible
     A waltz leaves heal.tp_reserve TP in each band while its chip is on (can.tp_kept;
     critical's is off unless ticked, and then no boost goes for a waltz it holds back),
     never while Contradance is up on you (it would be wasted); one it holds back is
@@ -53,7 +55,6 @@ local function spare(m, g, cfg)
 end
 
 local URGENT, CRITICAL, EFFICIENT = { 'critical', 'danger' }, { 'critical' }, { 'efficient' }
-local HOLD_MAX = 15        -- seconds: a heal this close to ready is worth waiting for
 local CURE_POWER = 1.25    -- CatsEyeXI's bonus on healing magic, blue magic and waltzes
 local GEAR_CAP = 50        -- the server caps cure and waltz potency from gear at +50%
 local HEALING, BLUE = 33, 43  -- spell skills
@@ -265,6 +266,13 @@ end
 -- same HP the cheaper wins first: speed decides only between different amounts.
 local function close(x, y) return math.abs(x - y) <= EPS * math.max(1, math.abs(y)) end
 
+-- Whether `a` is a Curaga (or Cura) that would help only `count` < 2 of the band's members: critical's only,
+-- whatever else can go. MP isn't in danger's score, so with the big Cures on recast it would win as the
+-- biggest heal left. Other area heals (Divine Waltz, blue magic, a pet's, a Cure Majesty spreads) aren't held to it.
+local function lone_curaga(band, a, count)
+    return band ~= 'critical' and can.curaga(a) and count < 2
+end
+
 local function better(c, best)
     if not best then return true end
     if c.band ~= 'efficient' and close(c.points, best.points) and not close(c.share, best.share) then
@@ -291,6 +299,7 @@ local function best_of(band, ctx, ready, members)
                 for _, centre in ipairs(centres(a, ctx.g)) do
                     local c = not (a.tick and (any(centre.buffs, a.status) or ctx.regen_for[centre] ~= a))
                         and rate(band, a, f, centre, amt, ctx, members)
+                    if c and lone_curaga(band, a, c.count) then c = nil end
                     if c then c.mult = m end
                     if c and amt then
                         -- ponytail: judged on the worst member covered; an area heal's other members may still overheal
@@ -444,7 +453,7 @@ local function want(g, cat, cfg, bands, mem)
         if a.tick then
             if ok and a.tick > 0 then ready[#ready + 1] = a; ctx.regens[#ctx.regens + 1] = a end
         elseif ok then ready[#ready + 1] = a
-        elseif wait and wait <= HOLD_MAX then waiting[#waiting + 1] = a end
+        elseif wait and wait <= can.HOLD_MAX then waiting[#waiting + 1] = a end
     end
     for _, u in ipairs(g.units) do ctx.regen_for[u] = regen_for(u, ctx) end
 
@@ -466,9 +475,11 @@ local function want(g, cat, cfg, bands, mem)
                 if waived and can.tp(waived.a, g) > 0 then mem.tp_held = { action = waived.a } end
             end
             if band == 'danger' then
+                -- Nothing to send: wait for a heal nearly off recast, if danger would send it then (a Curaga for
+                -- one it wouldn't, nor a waltz the reserve holds back). A critical member's may be that Curaga.
+                if best_of(band, ctx, waiting, members) then return { hold = true } end
                 for _, u in ipairs(list) do
-                    for _, a in ipairs(waiting) do
-                        -- a waltz the reserve will hold back once ready is no reason to wait
+                    for _, a in ipairs(u.hpp < lines(u, ctx) and waiting or {}) do
                         if can.reach(a, u) and not reserved(a, ctx, band) then return { hold = true } end
                     end
                 end
